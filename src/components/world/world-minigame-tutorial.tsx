@@ -357,7 +357,7 @@ export function WorldMinigameControlsSheet({
       aria-modal="true"
       aria-label={`${spec.title} controls`}
       className={cn(
-        "pointer-events-auto fixed inset-0 z-[65] flex items-center justify-center p-2.5 sm:p-4 [@media(max-height:520px)]:p-1.5",
+        "pointer-events-auto fixed inset-0 z-[65] flex items-center justify-center p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.625rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-4 [@media(max-height:520px)]:p-1.5",
         uiFx.scrimClass,
       )}
       onClick={onClose}
@@ -381,13 +381,13 @@ export function WorldMinigameControlsSheet({
             type="button"
             onClick={onClose}
             aria-label="Close controls sheet"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/8 text-white/80 hover:bg-white/18 hover:text-white"
+            className="inline-flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-white/15 bg-white/8 text-white/80 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/18 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-7 [@media(max-height:520px)]:w-7"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </header>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto p-3.5 sm:grid-cols-2 [@media(max-height:520px)]:grid-cols-2">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto overscroll-contain p-3.5 sm:grid-cols-2 [@media(max-height:520px)]:grid-cols-2 [@media(max-height:520px)]:p-2.5">
           <div className="space-y-1.5">
             {spec.rules.map((rule, idx) => (
               <p key={idx} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] leading-snug text-white/90">

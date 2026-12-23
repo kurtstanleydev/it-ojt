@@ -82,7 +82,7 @@ export function WorldKartWinnerMontage({
   return (
     <div className="pointer-events-none absolute inset-0 z-40 flex flex-col justify-between select-none">
       {/* Top Cinema Letterbox Bar */}
-      <div className={cn("pointer-events-auto flex items-center justify-between gap-2 bg-zinc-950/92 px-3 sm:px-5", isCompactLandscape ? "h-10" : "h-12")}>
+      <div className={cn("pointer-events-auto flex items-center justify-between gap-2 bg-zinc-950/92 px-3 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-5", isCompactLandscape ? "min-h-10 py-1" : "min-h-12 py-1.5")}>
         <div className="flex min-w-0 items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-amber-300 uppercase">
             <Film className="h-3 w-3" aria-hidden="true" />
@@ -164,7 +164,7 @@ export function WorldKartWinnerMontage({
 
               {/* Podium Strip (GP Mode) */}
               {!isTimeTrial && podium.length > 0 ? (
-                <div className="grid grid-cols-3 gap-1.5 border-t border-zinc-800 bg-zinc-900/65 px-3 py-2">
+                <div className="grid grid-cols-1 gap-1 border-t border-zinc-800 bg-zinc-900/65 px-3 py-2 sm:grid-cols-3 sm:gap-1.5">
                   {podium.map((entry) => {
                     const gap = entry.position === 1
                       ? fmtRaceTime(winnerTimeSec)
@@ -233,8 +233,9 @@ export function WorldKartWinnerMontage({
         ) : null}
 
         {/* Bottom Cinema Letterbox Bar */}
-        <div className={cn("flex items-center justify-between bg-zinc-950/92 px-4 font-mono text-[10px] text-zinc-400", isCompactLandscape ? "h-6" : "h-8")}>
-          <span>N Next Cut · H Toggle HUD</span>
+        <div className={cn("flex items-center justify-between bg-zinc-950/92 px-4 pb-[env(safe-area-inset-bottom)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] font-mono text-[10px] text-zinc-400", isCompactLandscape ? "min-h-6 py-0.5" : "min-h-8 py-1")}>
+          <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">N Next Cut · H Toggle HUD</span>
+          <span className="[@media(hover:hover)_and_(pointer:fine)]:hidden">Tap Next Cut or Clean View</span>
           {cleanCinema ? (
             <div className="flex items-center gap-2">
               <button type="button" onClick={onRestart} className="font-semibold text-sky-300 hover:text-sky-200">Race Again</button>

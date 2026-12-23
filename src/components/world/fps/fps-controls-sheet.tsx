@@ -81,14 +81,14 @@ export function FpsControlsSheet({
 
   return (
     <div
-      className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-2.5 sm:p-4"
+      className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.625rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-white/15 bg-zinc-950 text-zinc-100 shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-white/15 bg-zinc-950 text-zinc-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3.5 py-2.5 sm:px-4 [@media(max-height:520px)]:py-1.5">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-amber-400" />
             <h3 className="text-sm font-semibold tracking-tight">FPS Controls &amp; HUD</h3>
@@ -113,44 +113,44 @@ export function FpsControlsSheet({
           </div>
         </div>
 
-        <div className="space-y-4 overflow-y-auto p-4 text-xs">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 text-xs sm:p-4">
           {/* Sensitivity */}
           <section className="space-y-2.5">
             <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
               Aim &amp; Sensitivity
             </p>
-            <label className="flex items-center justify-between gap-3">
-              <span>Mouse Sensitivity</span>
-              <div className="flex items-center gap-2">
+            <label className="flex items-center justify-between gap-2.5">
+              <span className="min-w-0">Mouse Sensitivity</span>
+              <div className="flex shrink-0 items-center gap-2">
                 <input
                   type="range" min={0.25} max={3} step={0.05}
                   value={settings.mouseSensitivity}
                   onChange={(e) => onUpdate({ mouseSensitivity: Number(e.target.value) })}
-                  className="w-32 accent-amber-400"
+                  className="w-24 accent-amber-400 sm:w-32"
                 />
                 <span className="w-10 text-right font-mono tabular-nums">{settings.mouseSensitivity.toFixed(2)}x</span>
               </div>
             </label>
-            <label className="flex items-center justify-between gap-3">
-              <span>Touch Look Sensitivity</span>
-              <div className="flex items-center gap-2">
+            <label className="flex items-center justify-between gap-2.5">
+              <span className="min-w-0">Touch Look Sensitivity</span>
+              <div className="flex shrink-0 items-center gap-2">
                 <input
                   type="range" min={0.3} max={3} step={0.05}
                   value={settings.touchSensitivity}
                   onChange={(e) => onUpdate({ touchSensitivity: Number(e.target.value) })}
-                  className="w-32 accent-amber-400"
+                  className="w-24 accent-amber-400 sm:w-32"
                 />
                 <span className="w-10 text-right font-mono tabular-nums">{settings.touchSensitivity.toFixed(2)}x</span>
               </div>
             </label>
-            <label className="flex items-center justify-between gap-3">
-              <span>Scope / ADS Multiplier</span>
-              <div className="flex items-center gap-2">
+            <label className="flex items-center justify-between gap-2.5">
+              <span className="min-w-0">Scope / ADS Multiplier</span>
+              <div className="flex shrink-0 items-center gap-2">
                 <input
                   type="range" min={0.2} max={1} step={0.05}
                   value={settings.adsSensitivityMult}
                   onChange={(e) => onUpdate({ adsSensitivityMult: Number(e.target.value) })}
-                  className="w-32 accent-amber-400"
+                  className="w-24 accent-amber-400 sm:w-32"
                 />
                 <span className="w-10 text-right font-mono tabular-nums">{Math.round(settings.adsSensitivityMult * 100)}%</span>
               </div>
@@ -166,14 +166,14 @@ export function FpsControlsSheet({
                   key={t.key}
                   type="button"
                   onClick={() => onUpdate({ [t.key]: !settings[t.key] })}
-                  className={`flex h-9 items-center justify-between rounded-lg border px-2.5 text-left transition ${
+                  className={`flex min-h-10 touch-manipulation items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition sm:text-xs ${
                     settings[t.key]
                       ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
                       : "border-white/10 bg-white/5 text-zinc-300"
                   }`}
                 >
-                  <span>{t.label}</span>
-                  <span className="font-mono text-[10px] uppercase">{settings[t.key] ? "ON" : "OFF"}</span>
+                  <span className="min-w-0 leading-tight">{t.label}</span>
+                  <span className="shrink-0 font-mono text-[10px] uppercase">{settings[t.key] ? "ON" : "OFF"}</span>
                 </button>
               ))}
             </div>
@@ -195,26 +195,26 @@ export function FpsControlsSheet({
                 </button>
               )}
             </div>
-            <label className="flex items-center justify-between gap-3">
-              <span>Button Scale</span>
-              <div className="flex items-center gap-2">
+            <label className="flex items-center justify-between gap-2.5">
+              <span className="min-w-0">Button Scale</span>
+              <div className="flex shrink-0 items-center gap-2">
                 <input
                   type="range" min={0.75} max={1.35} step={0.05}
                   value={settings.buttonScale}
                   onChange={(e) => onUpdate({ buttonScale: Number(e.target.value) })}
-                  className="w-32 accent-amber-400"
+                  className="w-24 accent-amber-400 sm:w-32"
                 />
                 <span className="w-10 text-right font-mono tabular-nums">{Math.round(settings.buttonScale * 100)}%</span>
               </div>
             </label>
-            <label className="flex items-center justify-between gap-3">
-              <span>Button Opacity</span>
-              <div className="flex items-center gap-2">
+            <label className="flex items-center justify-between gap-2.5">
+              <span className="min-w-0">Button Opacity</span>
+              <div className="flex shrink-0 items-center gap-2">
                 <input
                   type="range" min={0.25} max={1} step={0.05}
                   value={settings.controlOpacity}
                   onChange={(e) => onUpdate({ controlOpacity: Number(e.target.value) })}
-                  className="w-32 accent-amber-400"
+                  className="w-24 accent-amber-400 sm:w-32"
                 />
                 <span className="w-10 text-right font-mono tabular-nums">{Math.round(settings.controlOpacity * 100)}%</span>
               </div>
@@ -226,7 +226,7 @@ export function FpsControlsSheet({
             <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
               Crosshair
             </p>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
               <div className="flex items-center gap-2">
                 {CROSSHAIR_COLORS.map((hex) => (
                   <button
@@ -235,7 +235,7 @@ export function FpsControlsSheet({
                     aria-label={`Crosshair color ${hex}`}
                     onClick={() => onUpdate({ crosshairColor: hex })}
                     style={{ backgroundColor: hex }}
-                    className={`h-6 w-6 rounded-full border-2 ${
+                    className={`h-7 w-7 touch-manipulation rounded-full border-2 ${
                       settings.crosshairColor === hex ? "border-white scale-110" : "border-white/20"
                     }`}
                   />

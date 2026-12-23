@@ -21,6 +21,7 @@ export function BasketballPreMatchSetup({
   choice,
   format,
   kurokoStyle,
+  uiFx,
   onSelectChoice,
   onSelectFormat,
   onSelectKurokoStyle,
@@ -55,14 +56,17 @@ export function BasketballPreMatchSetup({
       role="dialog"
       aria-modal="true"
       aria-label="Basketball Arena Lobby"
-      className="pointer-events-auto fixed inset-0 z-50 flex flex-col bg-[#0B0D10]/96 text-zinc-100 backdrop-blur-md"
+      className={cn(
+        "pointer-events-auto fixed inset-0 z-50 flex flex-col bg-[#0B0D10]/96 text-zinc-100",
+        uiFx.backdropBlur && "backdrop-blur-md",
+      )}
     >
       {/* Top Hardwood Command Bar */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 sm:px-6 [@media(max-height:520px)]:py-1.5">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-orange-500" aria-hidden="true" />
-            <span className="font-mono text-xs font-bold tracking-[0.14em] uppercase text-white sm:text-[13px]">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Trophy className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+            <span className="truncate font-mono text-xs font-bold tracking-[0.14em] uppercase text-white sm:text-[13px]">
               Hardwood Court
             </span>
           </div>
@@ -72,12 +76,12 @@ export function BasketballPreMatchSetup({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {onOpenTutorial ? (
             <button
               type="button"
               onClick={onOpenTutorial}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/10 active:scale-95"
+              className="inline-flex h-9 touch-manipulation items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 text-xs font-medium text-zinc-200 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 active:scale-95 [@media(max-height:520px)]:h-8"
             >
               <GraduationCap className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
               <span>Practice</span>
@@ -87,7 +91,7 @@ export function BasketballPreMatchSetup({
             type="button"
             onClick={onExit}
             aria-label="Close Basketball Lobby"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
+            className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -95,16 +99,16 @@ export function BasketballPreMatchSetup({
       </header>
 
       {/* Main 2-Column Split */}
-      <main className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5 [@media(max-height:520px)]:py-2.5">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 lg:grid-cols-12">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 sm:py-5 [@media(max-height:520px)]:py-2">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3">
           {/* Left: Overhead SVG Hardwood Court Diagram + Mode Cards */}
-          <div className="space-y-4 lg:col-span-7">
+          <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-7 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
               Court Tactical View
             </p>
 
-            <div className="rounded-xl border border-white/12 bg-[#111419] p-4">
-              <div className="flex h-44 items-center justify-center rounded-lg border border-orange-500/20 bg-[#1B140E] p-3 sm:h-52">
+            <div className="rounded-xl border border-white/12 bg-[#111419] p-3 sm:p-4 [@media(max-height:520px)]:p-2.5">
+              <div className="flex h-32 items-center justify-center rounded-lg border border-orange-500/20 bg-[#1B140E] p-2.5 sm:h-52 sm:p-3 [@media(max-height:520px)]:h-24">
                 <svg viewBox="0 0 320 180" className="h-full w-full" aria-hidden="true">
                   {/* Court boundary */}
                   <rect x="12" y="12" width="296" height="156" rx="4" fill="#2A1D12" stroke="#F97316" strokeOpacity="0.45" strokeWidth="2" />
@@ -145,7 +149,7 @@ export function BasketballPreMatchSetup({
             </div>
 
             {/* 3 Mode Cards */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {(
                 [
                   { id: "fullcourt", label: "Full-Court", sub: "vs AI Squad", icon: Trophy },
@@ -161,15 +165,15 @@ export function BasketballPreMatchSetup({
                     aria-pressed={active}
                     onClick={() => onSelectChoice(id)}
                     className={cn(
-                      "flex flex-col items-start rounded-xl border p-3 text-left transition-colors active:scale-[0.98]",
+                      "flex min-w-0 touch-manipulation flex-col items-start rounded-xl border p-2.5 text-left transition-colors active:scale-[0.98] sm:p-3",
                       active
                         ? "border-orange-500/80 bg-orange-500/12 text-white"
-                        : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25",
+                        : "border-white/10 bg-[#111419] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
                     )}
                   >
                     <Icon className="h-4 w-4 text-orange-400" aria-hidden="true" />
-                    <span className="mt-2 text-xs font-bold">{label}</span>
-                    <span className="mt-0.5 font-mono text-[10px] text-zinc-400">{sub}</span>
+                    <span className="mt-1.5 w-full truncate text-xs font-bold sm:mt-2">{label}</span>
+                    <span className="mt-0.5 w-full truncate font-mono text-[9.5px] text-zinc-400 sm:text-[10px]">{sub}</span>
                   </button>
                 );
               })}
@@ -177,7 +181,7 @@ export function BasketballPreMatchSetup({
           </div>
 
           {/* Right: Squad Format OR Kuroko Archetype Showcase */}
-          <div className="space-y-4 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6">
+          <div className="min-w-0 space-y-3.5 sm:space-y-4 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2.5 [@media(max-height:520px)]:border-l [@media(max-height:520px)]:border-white/10 [@media(max-height:520px)]:pl-3">
             {choice !== "kuroko" ? (
               <>
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
@@ -282,7 +286,7 @@ export function BasketballPreMatchSetup({
       </main>
 
       {/* Pinned Bottom Launch Bar */}
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:px-6">
+      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
         <div className="min-w-0 truncate font-mono text-xs text-zinc-300">
           {choice === "kuroko" ? (
             <>

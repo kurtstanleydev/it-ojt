@@ -373,11 +373,11 @@
 - `world-basketball-hud.tsx` ([!484L]) — WorldBasketballHud
 - `world-basketball-multiplayer.tsx` (349L) — WorldBasketballMultiplayer
 - `world-basketball-scorebug.tsx` (284L) — BasketballScorebug, BasketballDesktopActionBar
-- `world-basketball-setup.tsx` (313L) — BasketballPreMatchSetup
+- `world-basketball-setup.tsx` (317L) — BasketballPreMatchSetup
 - `world-basketball-style-bar.tsx` (438L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
-- `world-boxing-setup.tsx` (320L) — BoxingPreMatchSetup
+- `world-boxing-setup.tsx` (324L) — BoxingPreMatchSetup
 - `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (248L) — WorldCorkboardPanel
@@ -397,7 +397,7 @@
 - `world-kart-item-art.tsx` (337L) — ITEM_FRAME_TONE, KartPowerItemArt
 - `world-kart-item-roulette.tsx` (344L) — WorldKartItemRoulette
 - `world-kart-setup.tsx` (450L) — WorldKartSetup
-- `world-kart-winner-montage.tsx` (253L) — WorldKartWinnerMontage
+- `world-kart-winner-montage.tsx` (254L) — WorldKartWinnerMontage
 - `world-live-chatbox.tsx` (403L) — countUnreadChatEntries, WorldLiveChatbox
 - `world-mailbox-panel.tsx` (190L) — WorldMailboxPanel
 - `world-menu-controls-section.tsx` (264L) — WorldMenuControlsSection
@@ -426,8 +426,8 @@
 - `world-racquet-hotbar.tsx` (377L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` (464L) — WorldRacquetHud
 - `world-racquet-mobile-controls.tsx` (215L) — ShuttlecockIcon, SpiritIcon, WorldRacquetMobileControls
-- `world-racquet-setup.tsx` (345L) — WorldRacquetSetup
-- `world-roster-drawer.tsx` ([!474L]) — WorldRosterDrawer
+- `world-racquet-setup.tsx` (349L) — WorldRacquetSetup
+- `world-roster-drawer.tsx` ([!477L]) — WorldRosterDrawer
 - `world-seven-atm-modal.tsx` (450L) — WorldSevenAtmModal
 - `world-seven-cliqq-data.ts` (243L) — CLIQQ_SERVICES, PROVIDERS_BY_SERVICE, CLIQQ_FEATURED_PICKS
 - `world-seven-cliqq-kiosk.tsx` (417L) — WorldSevenCliqqKiosk
@@ -470,7 +470,7 @@
 - `fps/fps-map-blueprint.tsx` (139L) — FpsMapBlueprint
 - `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
 - `fps/fps-pause-menu.tsx` (94L) — FpsPauseMenu
-- `fps/fps-post-match-modal.tsx` (132L) — FpsPostMatchModal
+- `fps/fps-post-match-modal.tsx` (135L) — FpsPostMatchModal
 - `fps/fps-radar-minimap.tsx` (110L) — FpsRadarMinimap
 - `fps/use-fps-controls.ts` (80L) — useFpsControlSettings
 - `fps/world-fps-layer.tsx` (314L) — WorldFpsLayer

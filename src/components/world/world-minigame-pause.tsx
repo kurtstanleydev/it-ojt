@@ -80,21 +80,21 @@ export function MinigameMatchMenu<T extends string = string>({
       aria-label={`${displayTitle} menu`}
       onClick={onResume}
       className={cn(
-        "pointer-events-auto absolute inset-0 z-50 flex items-center justify-center p-4",
+        "pointer-events-auto absolute inset-0 z-50 flex items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-4 [@media(max-height:520px)]:p-2",
         uiFx.scrimClass,
       )}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "w-full max-w-[312px] overflow-hidden rounded-2xl border bg-surface text-foreground",
+          "flex max-h-[92dvh] w-full max-w-[312px] flex-col overflow-hidden rounded-2xl border bg-surface text-foreground [@media(max-height:520px)]:max-h-[95dvh]",
           spec ? spec.cardRingClass : "border-border",
           uiFx.cardShadows && "popover-enter shadow-[var(--shadow-popover)]",
         )}
       >
         <div
           className={cn(
-            "relative overflow-hidden border-b px-4 py-3.5 text-left [@media(max-height:520px)]:py-2.5",
+            "relative shrink-0 overflow-hidden border-b px-4 py-3.5 text-left [@media(max-height:520px)]:py-2",
             spec ? cn(spec.headerBg, spec.headerBorder, "text-white") : "border-border text-center",
           )}
         >
@@ -111,7 +111,7 @@ export function MinigameMatchMenu<T extends string = string>({
           </div>
         </div>
 
-        <div className="space-y-2 p-3.5">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3.5 [@media(max-height:520px)]:space-y-1.5 [@media(max-height:520px)]:p-2.5">
           {formats && formats.length > 0 && onSelectFormat ? (
             <div className="pb-1">
               <p className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">
@@ -130,10 +130,10 @@ export function MinigameMatchMenu<T extends string = string>({
                       onResume();
                     }}
                     className={cn(
-                      "h-7 rounded-md text-xs transition-colors",
+                      "h-8 touch-manipulation rounded-md text-xs transition-colors [@media(max-height:520px)]:h-7",
                       activeFormat === fmt.id
                         ? cn("font-semibold", spec ? spec.activePillClass : "seg-active text-foreground")
-                        : "font-medium text-muted-foreground hover:text-foreground",
+                        : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                     )}
                   >
                     {fmt.label}
@@ -147,7 +147,7 @@ export function MinigameMatchMenu<T extends string = string>({
             type="button"
             onClick={onResume}
             className={cn(
-              "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors active:scale-[0.98]",
+              "inline-flex h-10 w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors active:scale-[0.98] [@media(max-height:520px)]:h-8",
               spec ? spec.ctaClass : "bg-primary text-primary-foreground hover:opacity-92",
             )}
           >
@@ -162,7 +162,7 @@ export function MinigameMatchMenu<T extends string = string>({
                 onResume();
                 onChangeMode();
               }}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas text-xs font-medium text-foreground transition-colors hover:bg-subtle active:scale-[0.98]"
+              className="inline-flex h-9 w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas text-xs font-medium text-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle active:scale-[0.98] [@media(max-height:520px)]:h-8"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               Change Mode
@@ -176,7 +176,7 @@ export function MinigameMatchMenu<T extends string = string>({
                 onResume();
                 onOpenTutorial();
               }}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas text-xs font-medium text-foreground transition-colors hover:bg-subtle active:scale-[0.98]"
+              className="inline-flex h-9 w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas text-xs font-medium text-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle active:scale-[0.98] [@media(max-height:520px)]:h-8"
             >
               {tutorialLabel.toLowerCase().includes("restart") ? (
                 <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
@@ -191,7 +191,7 @@ export function MinigameMatchMenu<T extends string = string>({
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 active:scale-[0.98]"
+              className="inline-flex h-9 w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas text-xs font-medium text-destructive transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-destructive/10 active:scale-[0.98] [@media(max-height:520px)]:h-8"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               {exitLabel}

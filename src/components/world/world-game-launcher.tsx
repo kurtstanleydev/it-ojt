@@ -60,7 +60,7 @@ export function GameLauncherDialog({
       aria-label={title}
       onClick={onClose}
       className={cn(
-        "pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-3 [@media(max-height:520px)]:p-1.5",
+        "pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] [@media(max-height:520px)]:p-1.5",
         uiFx.scrimClass,
       )}
     >
@@ -95,7 +95,7 @@ export function GameLauncherDialog({
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/25 text-white/85 transition-colors hover:bg-black/40 hover:text-white active:scale-95"
+              className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg bg-black/25 text-white/85 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-black/40 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -104,11 +104,11 @@ export function GameLauncherDialog({
 
         {banner}
 
-        <div className="divide-y divide-border/70 overflow-y-auto px-5 py-1 [@media(max-height:520px)]:px-4">
+        <div className="divide-y divide-border/70 overflow-y-auto overscroll-contain px-4 py-1 sm:px-5 [@media(max-height:520px)]:px-4">
           {children}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-canvas/75 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-canvas/75 px-4 py-3 sm:px-5 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2">
           <div className="min-w-0 text-xs text-muted-foreground tabular-nums">
             {footerLeft}
           </div>
@@ -187,7 +187,7 @@ export function GameSegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(opt.id)}
             className={cn(
-              "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 sm:h-7",
+              "inline-flex h-9 touch-manipulation items-center justify-center gap-1.5 rounded-md px-2.5 text-xs transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 sm:h-8 [@media(max-height:520px)]:h-7",
               active
                 ? cn("font-semibold", activeClass)
                 : "font-medium text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",

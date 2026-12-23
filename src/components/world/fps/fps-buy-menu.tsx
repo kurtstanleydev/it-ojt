@@ -161,25 +161,25 @@ export function FpsBuyMenu({
 
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 sm:p-4"
+      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.625rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-4"
       onClick={() => {
         setCategory("root");
         onClose();
       }}
     >
       <div
-        className="flex max-h-[94%] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-white/12 bg-[#0B0D10]/96 text-zinc-100 shadow-2xl"
+        className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-white/12 bg-[#0B0D10]/96 text-zinc-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean Tactical Buy Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#08090C] px-4 py-2.5 [@media(max-height:520px)]:py-1.5">
-          <div className="flex items-center gap-2">
-            <FpsBuyZoneCartIcon className="h-4 w-4 text-emerald-400" />
-            <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-white">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#08090C] px-3.5 py-2 sm:px-4 sm:py-2.5 [@media(max-height:520px)]:py-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <FpsBuyZoneCartIcon className="h-4 w-4 shrink-0 text-emerald-400" />
+            <h3 className="truncate font-mono text-xs font-bold uppercase tracking-[0.12em] text-white">
               Buy Menu {activeCategory ? `/ ${activeCategory.label}` : ""}
             </h3>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <span className="font-mono text-sm font-bold tabular-nums text-emerald-400">
               ${self.money.toLocaleString()}
             </span>
@@ -190,15 +190,15 @@ export function FpsBuyMenu({
                 onClose();
               }}
               aria-label="Close buy menu"
-              className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/10 text-zinc-400 hover:bg-white/10 hover:text-white"
+              className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded border border-white/10 text-zinc-400 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Classic CS Numbered List Left | Desktop Weapon Preview Right (hidden on compact mobile so touch stays 1-screen!) */}
-        <div className="grid flex-1 gap-4 overflow-y-auto p-3.5 [@media(max-height:520px)]:p-2.5 sm:grid-cols-[1.2fr_1fr] sm:p-4">
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-3 [@media(max-height:520px)]:p-2.5 sm:grid-cols-[1.2fr_1fr] sm:p-4">
           <div className="space-y-1.5 font-mono text-xs">
             {category === "root" ? (
               <>
@@ -211,7 +211,7 @@ export function FpsBuyMenu({
                       setCategory(cat.id);
                       setPreviewId(cat.items[0]!);
                     }}
-                    className="flex w-full items-center justify-between rounded border border-amber-400/15 bg-black/40 px-3 py-2 text-left transition hover:border-amber-400/70 hover:bg-amber-400/15"
+                    className="flex min-h-10 w-full touch-manipulation items-center justify-between rounded border border-amber-400/15 bg-black/40 px-3 py-2 text-left transition [@media(hover:hover)_and_(pointer:fine)]:hover:border-amber-400/70 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-400/15 active:scale-[0.99] [@media(max-height:520px)]:min-h-8 [@media(max-height:520px)]:py-1.5"
                   >
                     <span className="flex items-center gap-2.5">
                       <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-amber-400/20 text-[11px] font-bold text-amber-300">
@@ -249,12 +249,12 @@ export function FpsBuyMenu({
                       if (seq.length > 0) onBuyBatch(seq);
                       onClose();
                     }}
-                    className="flex items-center gap-2 rounded border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-left text-emerald-200 hover:bg-emerald-500/25"
+                    className="flex min-h-10 touch-manipulation items-center gap-2 rounded border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-2 text-left text-emerald-200 hover:bg-emerald-500/25 active:scale-[0.98] sm:px-3 [@media(max-height:520px)]:min-h-8 [@media(max-height:520px)]:py-1.5"
                   >
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-emerald-400/25 text-[11px] font-bold">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-emerald-400/25 text-[11px] font-bold">
                       7
                     </span>
-                    <span className="font-semibold">Auto-Buy (F1)</span>
+                    <span className="truncate font-semibold">Auto-Buy <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">(F1)</span></span>
                   </button>
                   <button
                     type="button"
@@ -263,12 +263,12 @@ export function FpsBuyMenu({
                       if (lastPurchased.length > 0) onBuyBatch(lastPurchased);
                       onClose();
                     }}
-                    className="flex items-center gap-2 rounded border border-sky-400/35 bg-sky-500/15 px-3 py-2 text-left text-sky-200 hover:bg-sky-500/25 disabled:opacity-40"
+                    className="flex min-h-10 touch-manipulation items-center gap-2 rounded border border-sky-400/35 bg-sky-500/15 px-2.5 py-2 text-left text-sky-200 hover:bg-sky-500/25 active:scale-[0.98] disabled:opacity-40 sm:px-3 [@media(max-height:520px)]:min-h-8 [@media(max-height:520px)]:py-1.5"
                   >
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-sky-400/25 text-[11px] font-bold">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-sky-400/25 text-[11px] font-bold">
                       8
                     </span>
-                    <span className="font-semibold">Re-Buy (F2)</span>
+                    <span className="truncate font-semibold">Re-Buy <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">(F2)</span></span>
                   </button>
                 </div>
               </>
@@ -277,7 +277,7 @@ export function FpsBuyMenu({
                 <button
                   type="button"
                   onClick={() => setCategory("root")}
-                  className="mb-1 inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-zinc-400 hover:bg-white/10 hover:text-white"
+                  className="mb-1 inline-flex min-h-9 touch-manipulation items-center gap-1.5 rounded px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-white/10 hover:text-white [@media(max-height:520px)]:min-h-7"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   0 / Back to Categories

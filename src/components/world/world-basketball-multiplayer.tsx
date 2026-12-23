@@ -281,8 +281,8 @@ export function WorldBasketballMultiplayer({
       ) : null}
 
       {lobby.status === "lobby" ? (
-        <div className="pointer-events-none absolute inset-x-3 bottom-4 z-30 flex justify-center">
-          <div className={cn("pointer-events-auto w-full max-w-md rounded-xl border border-white/15 p-3.5 text-white", uiFx.panelSurfaceClass)}>
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center pb-[env(safe-area-inset-bottom)] sm:bottom-4">
+          <div className={cn("pointer-events-auto max-h-[82dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-xl border border-white/15 p-3 text-white sm:p-3.5", uiFx.panelSurfaceClass)}>
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex rounded-full bg-white/10 p-0.5">
                 {FORMATS.map((fmt) => (
@@ -318,8 +318,8 @@ export function WorldBasketballMultiplayer({
           </div>
         </div>
       ) : frame.finished ? (
-        <div className={cn("pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-4", uiFx.scrimClass)}>
-          <div className={cn("pointer-events-auto w-full max-w-sm rounded-xl border border-white/20 p-4 text-white", uiFx.panelSurfaceClass)}>
+        <div className={cn("pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4", uiFx.scrimClass)}>
+          <div className={cn("pointer-events-auto max-h-[92dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl border border-white/20 p-4 text-white [@media(max-height:520px)]:p-3", uiFx.panelSurfaceClass)}>
             <BasketballWinHero
               title={(frame.blueScore >= frame.redScore ? "blue" : "red") === frame.localTeam ? "TEAM VICTORY!" : `${frame.blueScore >= frame.redScore ? "BLUE" : "RED"} TEAM WINS`}
               subtitle={`Final ${frame.blueScore} – ${frame.redScore} · Online ${lobby.format.toUpperCase()}`}

@@ -451,8 +451,8 @@ export function WorldBasketballHud({
           onDriveUp={() => { fcBtnRef.current.drive = false; }}
         />
       ) : (
-        <div className={cn("pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-4", uiFx.scrimClass)}>
-          <div className={cn("pointer-events-auto w-full max-w-sm rounded-xl border border-white/20 p-4 text-white", uiFx.panelSurfaceClass)}>
+        <div className={cn("pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4", uiFx.scrimClass)}>
+          <div className={cn("pointer-events-auto max-h-[92dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl border border-white/20 p-4 text-white [@media(max-height:520px)]:p-3", uiFx.panelSurfaceClass)}>
             <BasketballWinHero
               title={fcResult.winner === "blue" ? "COURT CHAMPIONS!" : "RED TEAM WINS"}
               subtitle={`Final ${fcResult.blueScore} – ${fcResult.redScore} · MVP ${fcResult.mvpName} (${fcResult.mvpPoints} PTS)`}

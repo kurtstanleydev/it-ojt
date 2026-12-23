@@ -37,6 +37,7 @@ const SPIRIT_META: Record<BadmintonSpiritId, { label: string; icon: ReactNode }>
 export function WorldRacquetSetup({
   sport,
   title,
+  uiFx,
   setupMode,
   setupDiff,
   setupSpirit,
@@ -71,14 +72,17 @@ export function WorldRacquetSetup({
       role="dialog"
       aria-modal="true"
       aria-label={`${title} Lobby`}
-      className="pointer-events-auto fixed inset-0 z-50 flex flex-col bg-[#0B0D10]/96 text-zinc-100 backdrop-blur-md"
+      className={cn(
+        "pointer-events-auto fixed inset-0 z-50 flex flex-col bg-[#0B0D10]/96 text-zinc-100",
+        uiFx.backdropBlur && "backdrop-blur-md",
+      )}
     >
       {/* Top Court Command Bar */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 sm:px-6 [@media(max-height:520px)]:py-1.5">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Trophy className={cn("h-4 w-4", accentText)} aria-hidden="true" />
-            <span className="font-mono text-xs font-bold tracking-[0.14em] uppercase text-white sm:text-[13px]">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Trophy className={cn("h-4 w-4 shrink-0", accentText)} aria-hidden="true" />
+            <span className="truncate font-mono text-xs font-bold tracking-[0.14em] uppercase text-white sm:text-[13px]">
               {title}
             </span>
           </div>
@@ -92,32 +96,32 @@ export function WorldRacquetSetup({
           type="button"
           onClick={onExit}
           aria-label={`Close ${title} Lobby`}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
+          className="inline-flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </header>
 
       {/* Main 2-Column Court Split */}
-      <main className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5 [@media(max-height:520px)]:py-2.5">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 lg:grid-cols-12">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 sm:py-5 [@media(max-height:520px)]:py-2">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3">
           {/* Left: Custom Overhead Court Blueprint */}
-          <div className="space-y-4 lg:col-span-7">
+          <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-7 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2">
             {pendingHostName ? (
               <div
                 className={cn(
-                  "flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5",
+                  "flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 sm:px-4 sm:py-2.5",
                   isBadminton ? "border-sky-500/45 bg-sky-500/12" : "border-emerald-500/45 bg-emerald-500/12",
                 )}
               >
-                <span className="text-xs font-semibold text-white">
+                <span className="min-w-0 truncate text-xs font-semibold text-white">
                   {pendingHostName} opened a 1v1 court
                 </span>
                 <button
                   type="button"
                   onClick={onJoinPvp}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center rounded-lg px-3 font-mono text-[11px] font-bold uppercase active:scale-95",
+                    "inline-flex h-8 shrink-0 touch-manipulation items-center rounded-lg px-3 font-mono text-[11px] font-bold uppercase active:scale-95",
                     ctaClass,
                   )}
                 >
@@ -130,10 +134,10 @@ export function WorldRacquetSetup({
               {isBadminton ? "Badminton Court Blueprint" : "Pickleball Court Blueprint"}
             </p>
 
-            <div className="rounded-xl border border-white/12 bg-[#111419] p-4">
+            <div className="rounded-xl border border-white/12 bg-[#111419] p-3 sm:p-4 [@media(max-height:520px)]:p-2.5">
               <div
                 className={cn(
-                  "flex h-44 items-center justify-center rounded-lg border p-3 sm:h-52",
+                  "flex h-32 items-center justify-center rounded-lg border p-2.5 sm:h-52 sm:p-3 [@media(max-height:520px)]:h-24",
                   isBadminton ? "border-sky-500/20 bg-[#0C1D24]" : "border-emerald-500/20 bg-[#0D211B]",
                 )}
               >
@@ -194,12 +198,12 @@ export function WorldRacquetSetup({
             </div>
 
             {/* 3 Match Mode Cards */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {(
                 [
                   { id: "practice", label: "Practice", sub: "Free Rally", icon: Sparkles },
                   { id: "bot", label: "vs Bot", sub: "First to 7", icon: Trophy },
-                  { id: "pvp", label: "1v1 Online", sub: "Teammate Duel", icon: Users },
+                  { id: "pvp", label: "1v1 Online", sub: "Teammate", icon: Users },
                 ] as const
               ).map(({ id, label, sub, icon: Icon }) => {
                 const active = setupMode === id;
@@ -210,15 +214,15 @@ export function WorldRacquetSetup({
                     aria-pressed={active}
                     onClick={() => onChangeMode(id)}
                     className={cn(
-                      "flex flex-col items-start rounded-xl border p-3 text-left transition-colors active:scale-[0.98]",
+                      "flex min-w-0 touch-manipulation flex-col items-start rounded-xl border p-2.5 text-left transition-colors active:scale-[0.98] sm:p-3",
                       active
                         ? cn(accentBorder, "text-white")
-                        : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25",
+                        : "border-white/10 bg-[#111419] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
                     )}
                   >
                     <Icon className={cn("h-4 w-4", accentText)} aria-hidden="true" />
-                    <span className="mt-2 text-xs font-bold">{label}</span>
-                    <span className="mt-0.5 font-mono text-[10px] text-zinc-400">{sub}</span>
+                    <span className="mt-1.5 w-full truncate text-xs font-bold sm:mt-2">{label}</span>
+                    <span className="mt-0.5 w-full truncate font-mono text-[9.5px] text-zinc-400 sm:text-[10px]">{sub}</span>
                   </button>
                 );
               })}
@@ -226,7 +230,7 @@ export function WorldRacquetSetup({
           </div>
 
           {/* Right: Difficulty & Spirit Power Cards */}
-          <div className="space-y-5 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6">
+          <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2.5 [@media(max-height:520px)]:border-l [@media(max-height:520px)]:border-white/10 [@media(max-height:520px)]:pl-3">
             {setupMode === "bot" ? (
               <section className="space-y-2">
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
@@ -313,7 +317,7 @@ export function WorldRacquetSetup({
       </main>
 
       {/* Pinned Bottom Launch Bar */}
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:px-6">
+      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
         <div className="min-w-0 truncate font-mono text-xs text-zinc-300">
           <span className="font-semibold text-white">{title}</span>
           <span className="mx-2 text-zinc-600">/</span>

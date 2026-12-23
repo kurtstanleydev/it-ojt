@@ -62,44 +62,44 @@ export function UnoPreMatchSetup({
   return (
     <div className="m-auto flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0B0D10]/96 text-zinc-100 shadow-2xl">
       {/* Top Felt Table Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-3 [@media(max-height:520px)]:py-2">
-        <div className="flex items-center gap-2.5">
-          <Layers className="h-4 w-4 text-rose-500" aria-hidden="true" />
-          <span className="font-mono text-xs font-bold tracking-[0.14em] uppercase text-white">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3.5 py-2.5 sm:px-5 sm:py-3 [@media(max-height:520px)]:py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Layers className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
+          <span className="truncate font-mono text-xs font-bold tracking-[0.14em] uppercase text-white">
             Playroom · UNO Table
           </span>
         </div>
-        <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+        <span className="shrink-0 font-mono text-[11px] text-zinc-400 tabular-nums">
           {effectiveSeats}P · {handSize} Cards
         </span>
       </div>
 
       {/* 2-Column Card Table Split */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 lg:grid-cols-12 [@media(max-height:520px)]:p-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-3.5 sm:gap-5 sm:p-5 lg:grid-cols-12 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3 [@media(max-height:520px)]:p-3">
         {/* Left: Overhead Felt Card Table + Fanned Preview Deck */}
-        <div className="space-y-3 lg:col-span-7">
+        <div className="min-w-0 space-y-3 lg:col-span-7 [@media(max-height:520px)]:col-span-6">
           {setupMode === "solo" && openOnlineMatch && onJoinOpenOnline ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3.5 py-2">
-              <span className="text-xs font-semibold text-white">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3 py-2 sm:px-3.5">
+              <span className="min-w-0 truncate text-xs font-semibold text-white">
                 {openOnlineMatch.players[0]?.name ?? "Teammate"} · {openOnlineMatch.players.length}/4 seated
               </span>
               <button
                 type="button"
                 onClick={onJoinOpenOnline}
-                className="h-7 rounded-lg bg-emerald-500 px-2.5 font-mono text-[10.5px] font-bold text-zinc-950 hover:bg-emerald-400"
+                className="h-8 shrink-0 touch-manipulation rounded-lg bg-emerald-500 px-2.5 font-mono text-[10.5px] font-bold text-zinc-950 hover:bg-emerald-400 active:scale-95"
               >
                 Join Seat
               </button>
             </div>
           ) : null}
 
-          <div className="relative flex min-h-[210px] flex-col items-center justify-between rounded-2xl border border-emerald-500/25 bg-[radial-gradient(ellipse_at_center,#144636_0%,#0B261E_75%,#081914_100%)] p-4">
+          <div className="relative flex min-h-[168px] flex-col items-center justify-between overflow-hidden rounded-2xl border border-emerald-500/25 bg-[radial-gradient(ellipse_at_center,#144636_0%,#0B261E_75%,#081914_100%)] p-3 sm:min-h-[210px] sm:p-4 [@media(max-height:520px)]:min-h-[136px] [@media(max-height:520px)]:p-2.5">
             {/* Top Seat */}
             <div className="flex items-center gap-2">
               {previewSeats[1] ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1 font-mono text-[11px] text-zinc-100">
-                  {previewSeats[1].isBot ? <Bot className="h-3 w-3 text-amber-400" /> : <Users className="h-3 w-3 text-emerald-400" />}
-                  {previewSeats[1].name}
+                <span className="inline-flex max-w-[160px] items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 font-mono text-[10.5px] text-zinc-100 sm:px-3 sm:text-[11px]">
+                  {previewSeats[1].isBot ? <Bot className="h-3 w-3 shrink-0 text-amber-400" /> : <Users className="h-3 w-3 shrink-0 text-emerald-400" />}
+                  <span className="truncate">{previewSeats[1].name}</span>
                 </span>
               ) : (
                 <span className="rounded-full border border-dashed border-white/20 px-3 py-1 font-mono text-[10.5px] text-zinc-400">Open Seat #2</span>
@@ -107,38 +107,38 @@ export function UnoPreMatchSetup({
             </div>
 
             {/* Middle Row: Side Seats + Fanned UNO Cards */}
-            <div className="flex w-full items-center justify-between gap-2 py-3">
-              <div className="w-24 text-left">
+            <div className="flex w-full items-center justify-between gap-1.5 py-2 sm:gap-2 sm:py-3">
+              <div className="min-w-0 flex-1 text-left">
                 {previewSeats[2] ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 font-mono text-[10.5px] text-zinc-100">
-                    {previewSeats[2].isBot ? <Bot className="h-3 w-3 text-amber-400" /> : <Users className="h-3 w-3 text-emerald-400" />}
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2 py-1 font-mono text-[10px] text-zinc-100 sm:px-2.5 sm:text-[10.5px]">
+                    {previewSeats[2].isBot ? <Bot className="h-3 w-3 shrink-0 text-amber-400" /> : <Users className="h-3 w-3 shrink-0 text-emerald-400" />}
                     <span className="truncate">{previewSeats[2].name}</span>
                   </span>
                 ) : setupMode === "online" ? (
-                  <span className="rounded-full border border-dashed border-white/20 px-2.5 py-1 font-mono text-[10px] text-zinc-400">Seat #3</span>
+                  <span className="inline-block truncate rounded-full border border-dashed border-white/20 px-2 py-1 font-mono text-[9.5px] text-zinc-400 sm:px-2.5 sm:text-[10px]">Seat #3</span>
                 ) : null}
               </div>
 
-              <div className="flex items-center justify-center -space-x-4">
+              <div className="flex shrink-0 items-center justify-center -space-x-5 sm:-space-x-4">
                 {PREVIEW_CARDS.map((card, i) => (
                   <div
                     key={card.id}
                     style={{ transform: `rotate(${(i - 1.5) * 9}deg)` }}
-                    className="pointer-events-none scale-75"
+                    className="pointer-events-none scale-[0.64] sm:scale-75 [@media(max-height:520px)]:scale-[0.58]"
                   >
                     <UnoCardFace card={card} size="sm" />
                   </div>
                 ))}
               </div>
 
-              <div className="w-24 text-right">
+              <div className="min-w-0 flex-1 text-right">
                 {previewSeats[3] ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 font-mono text-[10.5px] text-zinc-100">
-                    {previewSeats[3].isBot ? <Bot className="h-3 w-3 text-amber-400" /> : <Users className="h-3 w-3 text-emerald-400" />}
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2 py-1 font-mono text-[10px] text-zinc-100 sm:px-2.5 sm:text-[10.5px]">
+                    {previewSeats[3].isBot ? <Bot className="h-3 w-3 shrink-0 text-amber-400" /> : <Users className="h-3 w-3 shrink-0 text-emerald-400" />}
                     <span className="truncate">{previewSeats[3].name}</span>
                   </span>
                 ) : setupMode === "online" ? (
-                  <span className="rounded-full border border-dashed border-white/20 px-2.5 py-1 font-mono text-[10px] text-zinc-400">Seat #4</span>
+                  <span className="inline-block truncate rounded-full border border-dashed border-white/20 px-2 py-1 font-mono text-[9.5px] text-zinc-400 sm:px-2.5 sm:text-[10px]">Seat #4</span>
                 ) : null}
               </div>
             </div>
@@ -146,9 +146,9 @@ export function UnoPreMatchSetup({
             {/* Bottom Self Seat */}
             <div className="flex items-center gap-2">
               {previewSeats[0] ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/20 px-3 py-1 font-mono text-[11px] font-semibold text-amber-200">
-                  <Users className="h-3 w-3" />
-                  {previewSeats[0].name}
+                <span className="inline-flex max-w-[160px] items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-amber-200 sm:px-3 sm:text-[11px]">
+                  <Users className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{previewSeats[0].name}</span>
                 </span>
               ) : (
                 <span className="rounded-full border border-dashed border-white/20 px-3 py-1 font-mono text-[10.5px] text-zinc-400">Seat #1</span>
@@ -158,7 +158,7 @@ export function UnoPreMatchSetup({
         </div>
 
         {/* Right: Table Rules & Online Seat Controls */}
-        <div className="space-y-4 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-5">
+        <div className="min-w-0 space-y-3.5 sm:space-y-4 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-5 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2.5 [@media(max-height:520px)]:border-l [@media(max-height:520px)]:border-white/10 [@media(max-height:520px)]:pl-3">
           <section className="space-y-1.5">
             <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Mode</p>
             <div className="grid grid-cols-2 gap-2">
@@ -236,7 +236,7 @@ export function UnoPreMatchSetup({
       </div>
 
       {/* Pinned Bottom Deal Bar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#0B0D10] px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#0B0D10] px-3.5 py-2.5 sm:px-5 sm:py-3 [@media(max-height:520px)]:px-3.5 [@media(max-height:520px)]:py-2">
         <div className="flex items-center gap-2">
           {setupMode === "online" && !selfJoined ? (
             <button
@@ -429,7 +429,7 @@ export function UnoFinishedOverlay({
   const isUserWin = match.winnerId === currentUserId;
   return (
     <div className={cn("absolute inset-0 z-30 flex items-center justify-center p-3", uiFx.scrimClass)}>
-      <div className={cn("relative flex w-full max-w-[360px] flex-col items-center gap-3 overflow-hidden rounded-2xl border border-amber-300/45 p-5 text-center", uiFx.panelSurfaceClass)}>
+      <div className={cn("relative flex max-h-[94dvh] w-full max-w-[360px] flex-col items-center gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-amber-300/45 p-4 text-center sm:p-5 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:p-3.5", uiFx.panelSurfaceClass)}>
         <UnoWinHero winnerName={winnerName} isUserWin={isUserWin} uiFx={uiFx} />
         <div className="flex w-full flex-col gap-1 rounded-xl bg-white/5 px-3 py-2 text-xs">
           {match.players.map((p) => (

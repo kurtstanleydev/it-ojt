@@ -228,7 +228,7 @@ export function FpsLeaderboardPanel({
 
       {/* Top-3 Teammate Face Podium Cards */}
       {podium.length > 0 && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           {podium.map((row, idx) => {
             const ring =
               idx === 0
@@ -245,15 +245,15 @@ export function FpsLeaderboardPanel({
             return (
               <div
                 key={row.userId}
-                className={`flex flex-col items-center rounded-xl border p-2.5 text-center font-mono ${border}`}
+                className={`flex min-w-0 flex-col items-center rounded-xl border p-1.5 text-center font-mono sm:p-2.5 ${border}`}
               >
                 <span className="mb-1 text-[10px] font-black text-amber-300">#{idx + 1}</span>
                 <FpsPlayerFaceAvatar name={row.name} avatarStyle={row.avatarStyle} size="lg" ringClass={ring} />
-                <p className="mt-1.5 w-full truncate font-sans text-xs font-bold text-white">{row.name}</p>
-                <span className={`mt-0.5 rounded border px-1.5 py-0.5 text-[9px] font-semibold ${RANK_STYLE[row.rankTier]}`}>
+                <p className="mt-1.5 w-full truncate font-sans text-[11px] font-bold text-white sm:text-xs">{row.name}</p>
+                <span className={`mt-0.5 max-w-full truncate rounded border px-1 py-0.5 text-[8.5px] font-semibold sm:px-1.5 sm:text-[9px] ${RANK_STYLE[row.rankTier]}`}>
                   {row.rankTier}
                 </span>
-                <div className="mt-1.5 flex items-center gap-1.5 text-[10px] tabular-nums text-zinc-300">
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[9.5px] tabular-nums text-zinc-300 sm:mt-1.5 sm:text-[10px]">
                   <span className="font-bold text-emerald-400">{row.viewWins}W</span>
                   <span>{row.viewKills}K</span>
                   <span>{row.viewKd.toFixed(2)}</span>

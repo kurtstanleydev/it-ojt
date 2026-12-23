@@ -169,8 +169,8 @@ export function WorldRosterDrawer({
       className={cn(
         "absolute inset-0 z-40 flex items-center justify-center",
         isCompactLandscape
-          ? "p-1.5 pl-[max(0.4rem,env(safe-area-inset-left))] pr-[max(0.4rem,env(safe-area-inset-right))]"
-          : "p-2 sm:p-4 md:p-6",
+          ? "p-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] pb-[max(0.375rem,env(safe-area-inset-bottom))] pl-[max(0.4rem,env(safe-area-inset-left))] pr-[max(0.4rem,env(safe-area-inset-right))]"
+          : "p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:p-4 md:p-6",
       )}
     >
       {/* Graphics-Tier-Aware Scrim */}
@@ -329,7 +329,10 @@ export function WorldRosterDrawer({
                 onClick={onClose}
                 aria-label="Close island hub"
                 title="Close (Esc)"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 bg-canvas text-muted-foreground transition-colors active:scale-95 hover:bg-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                  "inline-flex touch-manipulation items-center justify-center rounded-lg border border-border/80 bg-canvas text-muted-foreground transition-colors active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isCompactLandscape ? "h-8 w-8" : "h-9 w-9",
+                )}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

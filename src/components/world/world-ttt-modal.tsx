@@ -222,7 +222,7 @@ export function WorldTttModal({
       role="dialog"
       aria-modal="true"
       aria-label="Tic-Tac-Toe Table"
-      className={cn("fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4", uiFx.scrimClass)}
+      className={cn("fixed inset-0 z-50 flex items-center justify-center p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.625rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-4", uiFx.scrimClass)}
       onClick={onClose}
     >
       <div
@@ -258,7 +258,7 @@ export function WorldTttModal({
                 onClick={() => setMenuOpen(true)}
                 aria-label="Open Tic-Tac-Toe menu"
                 title="Match menu"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/25 text-white/85 hover:bg-black/40 hover:text-white"
+                className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg bg-black/25 text-white/85 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-black/40 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
               >
                 <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -267,7 +267,7 @@ export function WorldTttModal({
               type="button"
               onClick={onClose}
               aria-label="Close Tic-Tac-Toe"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/25 text-white/85 hover:bg-black/40 hover:text-white"
+              className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg bg-black/25 text-white/85 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-black/40 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -309,7 +309,7 @@ export function WorldTttModal({
               />
             ) : null}
 
-            <div className="divide-y divide-border/70 overflow-y-auto px-5 py-1 [@media(max-height:520px)]:px-4">
+            <div className="divide-y divide-border/70 overflow-y-auto overscroll-contain px-4 py-1 sm:px-5 [@media(max-height:520px)]:px-4">
               <GameSettingRow label="Opponent">
                 <GameSegmentedControl
                   theme="ttt"
@@ -346,10 +346,10 @@ export function WorldTttModal({
               </GameSettingRow>
             </div>
 
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-canvas/75 px-5 py-3 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-canvas/75 px-4 py-3 sm:px-5 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2">
               <div className="flex items-center gap-2">
                 <MinigameTutorialButton dark={false} onClick={handleStartPractice} label="Practice" />
-                <span className="text-xs text-muted-foreground">
+                <span className="hidden text-xs text-muted-foreground sm:inline">
                   {setupMode === "infinity" ? "No draws" : "3×3 grid"}
                 </span>
               </div>
@@ -357,7 +357,7 @@ export function WorldTttModal({
                 type="button"
                 onClick={() => handleStartMatch()}
                 className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
+                  "inline-flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors active:scale-[0.98]",
                   GAME_THEME_SPECS.ttt.ctaClass,
                 )}
               >

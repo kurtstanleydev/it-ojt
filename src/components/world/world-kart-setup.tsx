@@ -117,10 +117,10 @@ export function WorldKartSetup({
       )}
     >
       {/* Top Motorsport Command Bar */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 sm:px-6 [@media(max-height:520px)]:py-1.5">
-        <div className="flex items-center gap-2.5">
-          <Flag className="h-4 w-4 text-rose-500" aria-hidden="true" />
-          <span className="font-mono text-xs font-bold tracking-[0.14em] uppercase text-white sm:text-[13px]">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Flag className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
+          <span className="truncate font-mono text-xs font-bold tracking-[0.14em] uppercase text-white sm:text-[13px]">
             Karting Grand Prix
           </span>
           <span className="hidden h-4 w-px bg-white/15 sm:block" />
@@ -129,7 +129,7 @@ export function WorldKartSetup({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <span className="hidden rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10.5px] text-zinc-300 tabular-nums md:inline-flex">
             {(track.trackHalfWidth * 2).toFixed(1)}m Road · {track.lengthKmLabel}
           </span>
@@ -137,7 +137,7 @@ export function WorldKartSetup({
             type="button"
             onClick={onClose}
             aria-label="Close Karting Lobby"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
+            className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -145,23 +145,23 @@ export function WorldKartSetup({
       </header>
 
       {/* Main Optimized 2-Column Paddock Split */}
-      <main className="min-h-0 flex-1 overflow-y-auto px-3 py-3.5 sm:px-6 sm:py-4 [@media(max-height:520px)]:py-2">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 sm:py-4 [@media(max-height:520px)]:py-2">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3">
           {/* Left: Circuit Blueprint + 8-Track Grid */}
-          <div className="space-y-3 lg:col-span-6">
+          <div className="min-w-0 space-y-3 lg:col-span-6 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+              <p className="shrink-0 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                 Circuit Select ({KART_TRACK_IDS.length})
               </p>
-              <span className="truncate font-mono text-[10.5px] text-zinc-400 tabular-nums">
-                {track.boostPads.length} Boosts · {track.jumpRamps.length} Ramps · {track.nonLinear.laserGates.length} Lasers · {track.nonLinear.slalomGates.length} Slaloms
+              <span className="truncate font-mono text-[10px] text-zinc-400 tabular-nums sm:text-[10.5px]">
+                {track.boostPads.length} Boosts · {track.jumpRamps.length} Ramps · {track.nonLinear.laserGates.length} Lasers
               </span>
             </div>
 
             {/* Circuit Blueprint Card */}
-            <div className="rounded-xl border border-white/12 bg-[#111419] p-3.5">
-              <div className="grid grid-cols-1 items-center gap-3.5 sm:grid-cols-12">
-                <div className="flex h-36 items-center justify-center rounded-lg border border-white/8 bg-[#090B0E] p-2.5 sm:col-span-5 sm:h-44">
+            <div className="rounded-xl border border-white/12 bg-[#111419] p-3 sm:p-3.5 [@media(max-height:520px)]:p-2.5">
+              <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-12 sm:gap-3.5">
+                <div className="flex h-28 items-center justify-center rounded-lg border border-white/8 bg-[#090B0E] p-2 sm:col-span-5 sm:h-44 [@media(max-height:520px)]:h-24">
                   <svg viewBox={track.radarViewBox} className="h-full w-full" aria-hidden="true">
                     <path d={trackPaths[trackId]} fill="none" stroke="#FFFFFF" strokeOpacity="0.16" strokeWidth="26" strokeLinejoin="round" />
                     <path d={trackPaths[trackId]} fill="none" stroke={track.accentHex} strokeWidth="7" strokeLinejoin="round" />
@@ -204,7 +204,7 @@ export function WorldKartSetup({
             </div>
 
             {/* 8-Track Thumbnail Grid */}
-            <div role="radiogroup" aria-label="Select racing circuit" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div role="radiogroup" aria-label="Select racing circuit" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2 [@media(max-height:520px)]:grid-cols-2">
               {KART_TRACK_IDS.map((id) => {
                 const spec = KART_TRACK_CATALOG[id];
                 const active = id === trackId;
@@ -216,10 +216,10 @@ export function WorldKartSetup({
                     aria-checked={active}
                     onClick={() => setTrackId(id)}
                     className={cn(
-                      "flex items-center gap-2 rounded-xl border p-2 text-left transition-colors active:scale-[0.98]",
+                      "flex min-w-0 touch-manipulation items-center gap-2 rounded-xl border p-2 text-left transition-colors active:scale-[0.98]",
                       active
                         ? "border-rose-500/80 bg-rose-500/12 text-white"
-                        : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25 hover:bg-white/[0.04]",
+                        : "border-white/10 bg-[#111419] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/[0.04]",
                     )}
                   >
                     <div className="flex h-9 w-10 shrink-0 items-center justify-center rounded-md border border-white/8 bg-[#090B0E] p-1">
@@ -300,12 +300,12 @@ export function WorldKartSetup({
           </div>
 
           {/* Right: 14-Vehicle Balanced Garage + Live Spec Sheet */}
-          <div className="space-y-3 lg:col-span-6 lg:border-l lg:border-white/10 lg:pl-5">
+          <div className="min-w-0 space-y-3 lg:col-span-6 lg:border-l lg:border-white/10 lg:pl-5 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2 [@media(max-height:520px)]:border-l [@media(max-height:520px)]:border-white/10 [@media(max-height:520px)]:pl-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                 Kart Garage ({filteredCars.length}/{KART_CHASSIS_IDS.length})
               </p>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {GARAGE_FILTERS.map((f) => (
                   <button
                     key={f.id}
@@ -313,10 +313,10 @@ export function WorldKartSetup({
                     aria-pressed={garageFilter === f.id}
                     onClick={() => setGarageFilter(f.id)}
                     className={cn(
-                      "rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors",
+                      "min-h-7 touch-manipulation rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold transition-colors active:scale-95",
                       garageFilter === f.id
                         ? "border-rose-500/80 bg-rose-500/18 text-white"
-                        : "border-white/10 bg-[#111419] text-zinc-400 hover:border-white/25 hover:text-zinc-200",
+                        : "border-white/10 bg-[#111419] text-zinc-400 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25 [@media(hover:hover)_and_(pointer:fine)]:hover:text-zinc-200",
                     )}
                   >
                     {f.label}
@@ -385,8 +385,8 @@ export function WorldKartSetup({
               </div>
             </div>
 
-            {/* 14-Car Selector Grid */}
-            <div role="radiogroup" aria-label="Select kart chassis" className="grid max-h-[228px] grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3">
+            {/* 14-Car Selector Grid (single-scroll on mobile; bounded scroll on desktop) */}
+            <div role="radiogroup" aria-label="Select kart chassis" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:max-h-[228px] lg:overflow-y-auto lg:pr-0.5 [@media(max-height:520px)]:grid-cols-2">
               {filteredCars.map((id) => {
                 const spec = KART_CHASSIS_CATALOG[id];
                 const active = id === kartId;
@@ -398,10 +398,10 @@ export function WorldKartSetup({
                     aria-checked={active}
                     onClick={() => setKartId(id)}
                     className={cn(
-                      "flex items-center gap-2 rounded-xl border p-2 text-left transition-colors active:scale-[0.98]",
+                      "flex min-w-0 touch-manipulation items-center gap-2 rounded-xl border p-2 text-left transition-colors active:scale-[0.98]",
                       active
                         ? "border-rose-500/85 bg-rose-500/14 text-white"
-                        : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25",
+                        : "border-white/10 bg-[#111419] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
                     )}
                   >
                     <span
@@ -419,7 +419,7 @@ export function WorldKartSetup({
               })}
             </div>
 
-            <p className="font-mono text-[10px] text-zinc-400">
+            <p className="hidden font-mono text-[10px] text-zinc-400 [@media(hover:hover)_and_(pointer:fine)]:block">
               Controls: WASD Drive · SPACE Drift / Air Trick · S Mid-Air Dive · E Item · Q Superpower · ENTER Launch
             </p>
           </div>
@@ -427,7 +427,7 @@ export function WorldKartSetup({
       </main>
 
       {/* Pinned Bottom Launch Bar */}
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:px-6">
+      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
         <div className="min-w-0 truncate font-mono text-xs text-zinc-300">
           <span className="font-semibold text-white">{track.shortName}</span>
           <span className="mx-1.5 text-zinc-600">/</span>
