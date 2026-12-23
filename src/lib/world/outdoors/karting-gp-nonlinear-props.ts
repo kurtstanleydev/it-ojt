@@ -112,7 +112,14 @@ export function createGpNonLinearPropsController(
     dummy.scale.set(zn.halfWidth * 2, zn.halfLen * 2, 1);
     dummy.updateMatrix();
     surfaceZoneInst.setMatrixAt(i, dummy.matrix);
-    const hex = zn.kind === "crosswind" ? 0xf59e0b : zn.kind === "ice-wet" ? 0x93c5fd : zn.kind === "splash" ? 0x14b8a6 : 0x38bdf8;
+    const hex =
+      zn.kind === "magma-vent" ? 0xf97316
+        : zn.kind === "neon-hyper" ? 0xe879f9
+          : zn.kind === "cobble-rumble" ? 0xd97706
+            : zn.kind === "sand-drift" ? 0xfde047
+              : zn.kind === "crosswind" ? 0xf59e0b
+                : zn.kind === "ice-wet" ? 0x93c5fd
+                  : zn.kind === "splash" ? 0x14b8a6 : 0x38bdf8;
     surfaceZoneInst.setColorAt(i, colorScratch.setHex(hex));
   });
   surfaceZoneInst.instanceMatrix.needsUpdate = true;
@@ -131,14 +138,15 @@ export function createGpNonLinearPropsController(
       cannonRingInst.visible = showRings;
       for (let i = 0; i < nl.megaCannons.length; i += 1) {
         const mc = nl.megaCannons[i]!;
-        const unlocked = !mc.lap2Only || frame.lap >= 2;
+        const reqLap = mc.unlockLap ?? (mc.lap2Only ? 2 : 1);
+        const unlocked = frame.lap >= reqLap;
         dummy.rotation.order = "YXZ";
         dummy.position.set(mc.x, mc.y + 0.09, mc.z);
         dummy.rotation.set(0, mc.yaw + (unlocked ? tSec * 1.4 : 0), 0);
         dummy.scale.setScalar(unlocked ? 1 : 0.72);
         dummy.updateMatrix();
         cannonPadInst.setMatrixAt(i, dummy.matrix);
-        cannonPadInst.setColorAt(i, colorScratch.setHex(unlocked ? (mc.lap2Only ? 0x22d3ee : 0xfacc15) : 0x334155));
+        cannonPadInst.setColorAt(i, colorScratch.setHex(unlocked ? (reqLap === 3 ? 0xe879f9 : reqLap === 2 ? 0x22d3ee : 0xfacc15) : 0x334155));
         if (showRings) {
           if (unlocked) {
             const lift = ((tSec * 1.9 + i * 0.5) % 1);
@@ -183,7 +191,7 @@ export function createGpNonLinearPropsController(
       const raceClock = Math.max(frame.totalRaceSec, frame.simTimeSec);
       for (let i = 0; i < nl.laserGates.length; i += 1) {
         const lg = nl.laserGates[i]!;
-        const phase = evalLaserGatePhase(lg, raceClock);
+        const phase = lg.lap3Only && frame.lap < 3 ? "idle" : evalLaserGatePhase(lg, raceClock);
         if (phase === "active" || phase === "warn") {
           anyLaser = true;
           dummy.rotation.order = "YXZ";

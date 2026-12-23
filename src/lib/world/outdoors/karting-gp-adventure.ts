@@ -123,13 +123,14 @@ export function addGpAdventureSetpieces(
   const steelMat = new three.MeshLambertMaterial({ color: track.biome === "neon" ? "#334155" : "#475569" });
   const cableMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
 
-  // 1. Drive-Through Adventure Tunnel Cluster (3 ribbed arches in sequence at idx 28..34) + Second Landmark Arch at idx 82
-  for (const idx of [28, 31, 34, 82] as const) {
-    const k = idx % n;
+  // 1. Unique Per-Course Drive-Through Adventure Tunnel Cluster + Second Landmark Arch
+  const tun = track.tunnelIndices;
+  for (let ti = 0; ti < tun.length; ti += 1) {
+    const k = tun[ti]! % n;
     const p = pts[k]!;
     addDriveThroughArch(
       three, staticGroup, p.x, ys[k] ?? 0, p.z, yaws[k] ?? 0,
-      (hws[k] ?? track.trackHalfWidth) + 0.4, wallMat, accentMat, glowMat, idx <= 34,
+      (hws[k] ?? track.trackHalfWidth) + 0.4, wallMat, accentMat, glowMat, ti < 3,
     );
   }
 
@@ -219,28 +220,47 @@ export function addGpAdventureSetpieces(
     }
   }
 
-  // 4. Iconic Biome Horizon Landmarks (Erupting Volcano Cone, Coastal Islands + Sailboats, Mountain Peaks, Cyber Monoliths)
-  if (track.biome === "volcano") {
-    // Towering Erupting Mayon/Taal Volcano Cone with glowing molten magma caldera in the scenic infield!
-    const cone = new three.Mesh(
-      new three.CylinderGeometry(14, 58, 76, 14),
-      new three.MeshLambertMaterial({ color: "#3A292C" }),
-    );
+  // 4. Unique Iconic Horizon Landmarks for ALL 8 Tracks (merged into staticGroup -> 0 extra draws!)
+  if (track.id === "taal-obsidian-gauntlet") {
+    // Taal Obsidian Caldera: dark crater-lake island ringed by jagged volcanic obsidian spires & crimson fissures!
+    const obsMat = new three.MeshLambertMaterial({ color: "#1F1720" });
+    const lavaGlow = new three.MeshBasicMaterial({ color: "#EF4444" });
+    const calderaLake = new three.Mesh(new three.CircleGeometry(62, 16), new three.MeshBasicMaterial({ color: "#1E293B" }));
+    calderaLake.rotation.x = -Math.PI / 2; calderaLake.position.set(-148, 0.3, -18);
+    const twinSpireA = new three.Mesh(new three.ConeGeometry(22, 74, 6), obsMat);
+    twinSpireA.position.set(-158, 37, -30);
+    const twinSpireB = new three.Mesh(new three.ConeGeometry(16, 56, 6), obsMat);
+    twinSpireB.position.set(-130, 28, -4);
+    const fissure = new three.Mesh(new three.TorusGeometry(24, 1.35, 6, 16), lavaGlow);
+    fissure.rotation.x = Math.PI / 2; fissure.position.set(-148, 1.2, -18);
+    staticGroup.add(calderaLake, twinSpireA, twinSpireB, fissure);
+  } else if (track.biome === "volcano") {
+    // Mayon Lava Ring: iconic perfect-cone Mayon Volcano with glowing molten magma caldera & rising ember plume
+    const cone = new three.Mesh(new three.CylinderGeometry(14, 58, 76, 14), new three.MeshLambertMaterial({ color: "#3A292C" }));
     cone.position.set(-145, 38, -28);
-    const craterGlow = new three.Mesh(
-      new three.CircleGeometry(13.5, 14),
-      new three.MeshBasicMaterial({ color: "#FF6B00" }),
-    );
-    craterGlow.rotation.x = -Math.PI / 2;
-    craterGlow.position.set(-145, 76.2, -28);
-    const plume = new three.Mesh(
-      new three.ConeGeometry(16, 28, 10),
-      new three.MeshBasicMaterial({ color: "#F97316", transparent: true, opacity: 0.42 }),
-    );
+    const craterGlow = new three.Mesh(new three.CircleGeometry(13.5, 14), new three.MeshBasicMaterial({ color: "#FF6B00" }));
+    craterGlow.rotation.x = -Math.PI / 2; craterGlow.position.set(-145, 76.2, -28);
+    const plume = new three.Mesh(new three.ConeGeometry(16, 28, 10), new three.MeshBasicMaterial({ color: "#F97316", transparent: true, opacity: 0.42 }));
     plume.position.set(-145, 88, -28);
     staticGroup.add(cone, craterGlow, plume);
+  } else if (track.id === "siargao-sky-bridge") {
+    // Siargao Tropical Lagoon: iconic Cloud9 timber surf pier, stilt tiki watchtower & turquoise coral sandbars!
+    const timberMat = new three.MeshLambertMaterial({ color: "#92623A" });
+    const reefMat = new three.MeshBasicMaterial({ color: "#2DD4BF" });
+    const thatchMat = new three.MeshLambertMaterial({ color: "#D97706" });
+    const pier = new three.Mesh(softBox(three, 5.2, 1.2, 48, 0.12), timberMat);
+    pier.position.set(-418, 5.5, -24); pier.rotation.y = Math.PI / 2;
+    const tikiTower = new three.Mesh(softBox(three, 9.5, 16, 9.5, 0.2), timberMat);
+    tikiTower.position.set(-446, 8.5, -24);
+    const tikiRoof = new three.Mesh(new three.ConeGeometry(9.2, 7.5, 6), thatchMat);
+    tikiRoof.position.set(-446, 20.2, -24);
+    const reefA = new three.Mesh(new three.CircleGeometry(28, 12), reefMat);
+    reefA.rotation.x = -Math.PI / 2; reefA.position.set(-430, 0.25, 82);
+    const reefB = new three.Mesh(new three.CircleGeometry(22, 12), reefMat);
+    reefB.rotation.x = -Math.PI / 2; reefB.position.set(-412, 0.25, -135);
+    staticGroup.add(pier, tikiTower, tikiRoof, reefA, reefB);
   } else if (track.biome === "coastal") {
-    // Scenic tropical islands, bright sailboats & striped headland lighthouse out in the bay!
+    // Manila Bay Boulevard: striped headland lighthouse, iconic sunset Baywalk Ferris Wheel ("MOA Eye") & sailboats!
     const sandMat = new three.MeshLambertMaterial({ color: "#E7CFA0" });
     const hullMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
     const sailMat = new three.MeshLambertMaterial({ color: "#F97316" });
@@ -250,8 +270,12 @@ export function addGpAdventureSetpieces(
     lhStripe.position.set(-412, 15, -22);
     const lhLantern = new three.Mesh(new three.CylinderGeometry(2.6, 2.8, 4.5, 10), glowMat);
     lhLantern.position.set(-412, 30, -22);
-    staticGroup.add(lhBase, lhStripe, lhLantern);
-    for (const [bx, bz, sc] of [[-415, -140, 1.4], [-435, 95, 1.15], [-395, 210, 1.3]] as const) {
+    const ferrisRing = new three.Mesh(new three.TorusGeometry(24, 1.0, 8, 22), glowMat);
+    ferrisRing.position.set(-402, 30, 118); ferrisRing.rotation.y = Math.PI / 2;
+    const ferrisLeg = new three.Mesh(softBox(three, 2.2, 30, 6.4, 0.1), steelMat);
+    ferrisLeg.position.set(-402, 15, 118);
+    staticGroup.add(lhBase, lhStripe, lhLantern, ferrisRing, ferrisLeg);
+    for (const [bx, bz, sc] of [[-415, -140, 1.4], [-395, 210, 1.3]] as const) {
       const hull = new three.Mesh(softBox(three, 4.2 * sc, 1.8 * sc, 11.5 * sc, 0.4), hullMat);
       hull.position.set(bx, 0.9 * sc, bz);
       const sail = new three.Mesh(new three.ConeGeometry(4.2 * sc, 13 * sc, 3), sailMat);
@@ -262,7 +286,7 @@ export function addGpAdventureSetpieces(
     isle.position.set(-465, 8, -25);
     staticGroup.add(isle);
   } else if (track.biome === "touge" || track.biome === "meadow") {
-    // Distant scenic mountain ridge silhouettes framing the horizon (+ meadow race blimp!)
+    // Distant scenic mountain ridge silhouettes (+ Baguio timber lookout OR OJT championship race blimp!)
     const ridgeMat = new three.MeshLambertMaterial({ color: track.biome === "touge" ? "#264B3B" : "#3E7A48" });
     for (const [mx, mz, rad, h] of [[-140, -340, 68, 62], [-435, -240, 74, 72], [-450, 120, 64, 58], [-120, 345, 72, 54]] as const) {
       const peak = new three.Mesh(new three.ConeGeometry(rad, h, 7), ridgeMat);
@@ -271,27 +295,35 @@ export function addGpAdventureSetpieces(
     }
     if (track.biome === "meadow") {
       const blimp = new three.Mesh(new three.SphereGeometry(11, 12, 8), accentMat);
-      blimp.scale.set(2.3, 0.85, 0.9);
-      blimp.position.set(-130, 56, -42);
+      blimp.scale.set(2.3, 0.85, 0.9); blimp.position.set(-130, 56, -42);
       staticGroup.add(blimp);
+    } else {
+      const lookout = new three.Mesh(softBox(three, 9, 26, 9, 0.25), wallMat);
+      lookout.position.set(-125, 13, 18);
+      const cabin = new three.Mesh(new three.ConeGeometry(8.2, 7.5, 4), accentMat);
+      cabin.position.set(-125, 29.8, 18);
+      staticGroup.add(lookout, cabin);
     }
   } else if (track.biome === "neon") {
-    // Floating BGC Holographic Sky-Ring + twin cyber obelisk monoliths in the infield
+    // Floating BGC Holographic Sky-Ring + cyber skyscraper cluster with glowing cyan rings
     const skyRing = new three.Mesh(new three.TorusGeometry(34, 1.4, 8, 28), glowMat);
-    skyRing.rotation.x = Math.PI / 2 - 0.14;
-    skyRing.position.set(-125, 48, -10);
+    skyRing.rotation.x = Math.PI / 2 - 0.14; skyRing.position.set(-125, 48, -10);
     staticGroup.add(skyRing);
-    for (const [ox, oz] of [[-165, -40], [-85, 22]] as const) {
-      const ob = new three.Mesh(softBox(three, 7, 54, 7, 0.3), steelMat);
-      ob.position.set(ox, 27, oz);
-      staticGroup.add(ob);
+    for (const [ox, oz, oh] of [[-165, -40, 58], [-85, 22, 48], [-128, -68, 66]] as const) {
+      const ob = new three.Mesh(softBox(three, 8, oh, 8, 0.3), steelMat);
+      ob.position.set(ox, oh * 0.5, oz);
+      const band = new three.Mesh(new three.BoxGeometry(8.5, 1.6, 8.5), glowMat);
+      band.position.set(ox, oh * 0.72, oz);
+      staticGroup.add(ob, band);
     }
   } else if (track.biome === "heritage") {
-    // Iconic Intramuros Spanish-colonial stone bell tower crowning the walled city infield
+    // Intramuros Spanish-colonial stone bell tower + twin corner bastion watchtowers
     const bellBase = new three.Mesh(softBox(three, 14, 34, 14, 0.4), wallMat);
     bellBase.position.set(-120, 17, 10);
     const bellDome = new three.Mesh(new three.ConeGeometry(9.5, 11, 8), accentMat);
     bellDome.position.set(-120, 39.5, 10);
-    staticGroup.add(bellBase, bellDome);
+    const bastion = new three.Mesh(new three.CylinderGeometry(7.2, 8.2, 18, 8), wallMat);
+    bastion.position.set(-176, 9, -46);
+    staticGroup.add(bellBase, bellDome, bastion);
   }
 }

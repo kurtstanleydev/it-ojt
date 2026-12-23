@@ -94,4 +94,29 @@ describe("Karting GP Milestone 1 — Gameplay Craft, Bug Fixes & AI Parity", () 
     expect(st.slalomCooldown).toBe(0);
     expect(st.laserCooldown).toBe(0);
   });
+
+  it("gives all 8 courses distinct Lap 3 events, unique tunnel/island layouts & biome-true surfaces", async () => {
+    const { getKartTrackSpec, KART_TRACK_IDS } = await import("@/lib/world/vehicles/kart-gp-tracks");
+    const banners = new Set<string>();
+    const tunnelKeys = new Set<string>();
+    for (const id of KART_TRACK_IDS) {
+      const tr = getKartTrackSpec(id);
+      banners.add(tr.lap3EventBanner);
+      tunnelKeys.add(tr.tunnelIndices.join(","));
+      expect(tr.nonLinear.megaCannons.some((c) => c.unlockLap === 3), `${id} needs a Lap 3 cannon`).toBe(true);
+      const kinds = tr.nonLinear.surfaceZones.map((z) => z.kind);
+      if (tr.biome === "volcano") {
+        expect(kinds).toContain("magma-vent");
+        expect(kinds).not.toContain("splash");
+      }
+      if (tr.biome === "heritage") {
+        expect(kinds).toContain("cobble-rumble");
+        expect(kinds).not.toContain("splash");
+      }
+      if (tr.biome === "neon") expect(kinds).toContain("neon-hyper");
+      if (tr.biome === "coastal") expect(kinds).toContain("sand-drift");
+    }
+    expect(banners.size).toBe(8);
+    expect(tunnelKeys.size).toBe(8);
+  });
 });

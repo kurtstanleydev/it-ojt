@@ -8,15 +8,19 @@
  * - Lap 2 & Lap 3 Dynamic Map Escalation (unlocked hyper-pads & overdrive speed)
  */
 import {
+  getKartCourseProfile,
+  type GpSurfaceZoneKind,
+} from "@/lib/world/vehicles/kart-gp-course-profiles";
+import {
   placeSpotOnSpline,
   projectOntoGpLoopInto,
   type GpPoint2D,
   type GpProjectionOut,
   type PrecomputedGpLoop,
 } from "@/lib/world/vehicles/kart-gp-layout";
-import type { KartTrackBiome } from "@/lib/world/vehicles/kart-gp-track-blueprints";
+import type { KartTrackBiome, KartTrackId } from "@/lib/world/vehicles/kart-gp-track-blueprints";
 
-export type GpSurfaceZoneKind = "wind" | "ice-wet" | "splash" | "crosswind";
+export type { GpSurfaceZoneKind };
 
 export interface GpLaserGateSpec {
   readonly x: number;
@@ -28,6 +32,7 @@ export interface GpLaserGateSpec {
   readonly activeDurSec: number;
   readonly warnDurSec: number;
   readonly phaseOffsetSec: number;
+  readonly lap3Only?: boolean;
 }
 
 export interface GpSlalomGateSpec {
@@ -37,6 +42,7 @@ export interface GpSlalomGateSpec {
   readonly z: number;
   readonly yaw: number;
   readonly halfWidth: number;
+  readonly lap3Only?: boolean;
 }
 
 export interface GpSplitIslandSpec {
@@ -65,8 +71,10 @@ export interface GpMegaCannonSpec {
   readonly z: number;
   readonly yaw: number;
   readonly radius: number;
-  /** If true, activates starting on Lap 2 for dynamic lap escalation. */
+  /** If true, activates starting on Lap 2+ for dynamic lap escalation. */
   readonly lap2Only: boolean;
+  /** Exact lap on which this cannon unlocks (1, 2, or 3). */
+  readonly unlockLap: 1 | 2 | 3;
 }
 
 export interface GpSurfaceZoneSpec {
@@ -115,17 +123,19 @@ export function evalLaserGatePhase(spec: GpLaserGateSpec, elapsedSec: number): "
 
 const _projScratch: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0 };
 
-/** Auto-derives balanced, elevation-seated non-linear adventure features for any of the 8 GP circuits. */
+/** Auto-derives unique per-course, elevation-seated non-linear adventure features for all 8 GP circuits. */
 export function buildTrackNonLinearFeatures(
   pts: readonly GpPoint2D[],
   loop: PrecomputedGpLoop,
-  biome: KartTrackBiome,
+  _biome: KartTrackBiome,
+  trackId: KartTrackId = "ojt-international",
 ): GpNonLinearFeatures {
   const n = pts.length;
+  const profile = getKartCourseProfile(trackId);
 
-  // 1. Two Dual-Lane Split Island Dividers on wide mid-circuit sections (forces Left Turbo vs Right Coin choice!)
+  // 1. Unique Dual-Lane Split Island Dividers per course
   const splitIslands: GpSplitIslandSpec[] = [];
-  for (const idx of [22, 104] as const) {
+  for (const idx of profile.splitIslandIndices) {
     const k = idx % n;
     const p = placeSpotOnSpline(pts, k, 0);
     splitIslands.push({
@@ -163,26 +173,17 @@ export function buildTrackNonLinearFeatures(
     });
   }
 
-  // 3. Two Mega Cannon Launcher Pads (1st active all laps, 2nd unlocks on Lap 2 for dynamic escalation!)
-  const megaCannons: GpMegaCannonSpec[] = ([
-    [60, 0.0, false],
-    [130, 0.0, true],
-  ] as const).map(([idx, lat, lap2Only]) => {
+  // 3. Unique Mega Cannon Launcher Pads (Lap 1 / Lap 2 / Lap 3 dynamic unlocks!)
+  const megaCannons: GpMegaCannonSpec[] = profile.megaCannons.map(([idx, lat, unlockLap]) => {
     const k = idx % n;
     const p = placeSpotOnSpline(pts, k, lat);
-    return { x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw, radius: 2.8, lap2Only };
+    return { x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw, radius: 2.8, lap2Only: unlockLap >= 2, unlockLap };
   });
 
-  // 4. Three Biome Surface Physics Zones (Tailwind, Exposed Crosswind Gust, and Biome Ice/Wet/Splash Grip!)
-  const secondaryKind: GpSurfaceZoneKind =
-    biome === "coastal" ? "splash" : biome === "touge" || biome === "neon" ? "ice-wet" : "splash";
-  const surfaceZones: GpSurfaceZoneSpec[] = ([
-    [36, "wind", 0.0],
-    [84, "crosswind", 0.0],
-    [118, secondaryKind, 0.0],
-  ] as const).map(([idx, kind, lat]) => {
+  // 4. Biome-True Surface Physics Zones (magma vents, neon hyper, cobble rumble, sand drift, wet rain, wind!)
+  const surfaceZones: GpSurfaceZoneSpec[] = profile.surfaceZones.map(([idx, kind]) => {
     const k = idx % n;
-    const p = placeSpotOnSpline(pts, k, lat);
+    const p = placeSpotOnSpline(pts, k, 0.0);
     return {
       kind, x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw,
       halfWidth: Math.max(5.8, (loop.halfWidths[k] ?? 10.6) - 1.4),
@@ -190,40 +191,29 @@ export function buildTrackNonLinearFeatures(
     };
   });
 
-  // 5. Ten Smashable Adventure Crates placed across the widened 21.2m shoulders & split lanes
-  const crateSpecs: ReadonlyArray<readonly [number, number]> = [
-    [16, -5.8], [17, 5.8], [24, 5.6], [42, -6.0], [70, 6.0],
-    [88, -5.6], [105, 5.8], [124, -6.0], [142, 5.8], [156, -5.6],
-  ];
-  const crates: GpDestructibleCrateSpec[] = crateSpecs.map(([idx, lat], id) => {
+  // 5. Unique Smashable Adventure Crates per course
+  const crates: GpDestructibleCrateSpec[] = profile.crates.map(([idx, lat], id) => {
     const k = idx % n;
     const p = placeSpotOnSpline(pts, k, lat);
     return { id, x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw };
   });
 
-  // 6. Two Pulsing Laser Barrier Gates (timing/jump/shield challenge across the road!)
-  const laserGates: GpLaserGateSpec[] = ([
-    [72, 4.9, 1.5, 1.05, 0.3],
-    [140, 4.7, 1.5, 1.0, 2.2],
-  ] as const).map(([idx, periodSec, activeDurSec, warnDurSec, phaseOffsetSec]) => {
+  // 6. Unique Pulsing Laser Barrier Gates per course (with optional Lap 3 Overclock gates!)
+  const laserGates: GpLaserGateSpec[] = profile.laserGates.map(([idx, periodSec, activeDurSec, warnDurSec, phaseOffsetSec, lap3Only]) => {
     const k = idx % n;
     const p = placeSpotOnSpline(pts, k, 0);
     return {
       x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw,
       halfWidth: Math.max(6.2, (loop.halfWidths[k] ?? 10.6) - 0.6),
-      periodSec, activeDurSec, warnDurSec, phaseOffsetSec,
+      periodSec, activeDurSec, warnDurSec, phaseOffsetSec, lap3Only,
     };
   });
 
-  // 7. Three High-Risk Turbo Slalom Boost Gates placed off-line (rewarding precision lines!)
-  const slalomGates: GpSlalomGateSpec[] = ([
-    [30, -5.8],
-    [94, 5.8],
-    [150, -5.6],
-  ] as const).map(([idx, lat], id) => {
+  // 7. Unique High-Risk Turbo Slalom Boost Gates per course (with optional Lap 3 bonus gates!)
+  const slalomGates: GpSlalomGateSpec[] = profile.slalomGates.map(([idx, lat, lap3Only], id) => {
     const k = idx % n;
     const p = placeSpotOnSpline(pts, k, lat);
-    return { id, x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw, halfWidth: 2.35 };
+    return { id, x: p.x, y: loop.pointsY[k] ?? 0, z: p.z, yaw: p.yaw, halfWidth: 2.35, lap3Only };
   });
 
   return { splitIslands, shortcuts, megaCannons, surfaceZones, crates, laserGates, slalomGates };
@@ -332,12 +322,14 @@ export function stepKartNonLinearFeatures(
     state.eventBannerTimer = 1.05;
   }
 
-  // 2. Biome Surface Physics Zones (Tailwind +18 kph, Slippery Ice/Wet, Shallow Splash, Crosswind Gust!)
+  // 2. Biome Surface Physics Zones (Tailwind, Crosswind Gust, Neon Hyper Charge, Magma Thermal, Cobble, Sand, Ice, Splash)
   state.activeSurfaceZone = evalActiveSurfaceZone(features.surfaceZones, state.x, state.z, state.airY);
   if (state.activeSurfaceZone === "crosswind" && state.airY <= 0.25 && state.starTimer <= 0 && !state.heavyBumper) {
     const gust = 1.65 * dt;
     state.x += Math.cos(state.yaw) * gust;
     state.z -= Math.sin(state.yaw) * gust;
+  } else if (state.activeSurfaceZone === "neon-hyper") {
+    state.abilityCharge = Math.min(1, state.abilityCharge + 0.14 * dt);
   }
 
   // 3. Split-Island Central Divider Deflection (gently pushes kart into Left or Right lane — never traps!)
@@ -362,11 +354,12 @@ export function stepKartNonLinearFeatures(
     }
   }
 
-  // 4. Mega Cannon Launcher Pads (Lap 2 unlocks the 2nd Hyper Cannon!)
+  // 4. Mega Cannon Launcher Pads (Lap 1 / Lap 2 / Lap 3 dynamic unlocks!)
   if (state.cannonCooldown <= 0 && state.airY <= 0.18) {
     for (let i = 0; i < features.megaCannons.length; i += 1) {
       const mc = features.megaCannons[i]!;
-      if (mc.lap2Only && state.lap < 2) continue;
+      const reqLap = mc.unlockLap ?? (mc.lap2Only ? 2 : 1);
+      if (state.lap < reqLap) continue;
       if ((state.x - mc.x) ** 2 + (state.z - mc.z) ** 2 <= mc.radius * mc.radius) {
         state.cannonCooldown = 2.4;
         state.airVy = 11.4 * jumpMult;
@@ -374,7 +367,7 @@ export function stepKartNonLinearFeatures(
         state.boostPeakKph = Math.max(state.boostPeakKph, 148);
         state.speedKph = Math.max(state.speedKph, 140);
         state.abilityCharge = Math.min(1, state.abilityCharge + 0.12);
-        state.eventBanner = mc.lap2Only ? "LAP 2 HYPER CANNON!" : "MEGA CANNON!";
+        state.eventBanner = reqLap === 3 ? "LAP 3 HYPER CANNON!" : reqLap === 2 ? "LAP 2 HYPER CANNON!" : "MEGA CANNON!";
         state.eventBannerTimer = 1.25;
         break;
       }
@@ -406,6 +399,7 @@ export function stepKartNonLinearFeatures(
   if (state.airY < 0.85 && laserCd <= 0) {
     for (let i = 0; i < features.laserGates.length; i += 1) {
       const lg = features.laserGates[i]!;
+      if (lg.lap3Only && state.lap < 3) continue;
       if (evalLaserGatePhase(lg, simClock) !== "active") continue;
       const dx = state.x - lg.x;
       const dz = state.z - lg.z;
@@ -438,6 +432,7 @@ export function stepKartNonLinearFeatures(
   if (slalomCd <= 0) {
     for (let i = 0; i < features.slalomGates.length; i += 1) {
       const sg = features.slalomGates[i]!;
+      if (sg.lap3Only && state.lap < 3) continue;
       const dx = state.x - sg.x;
       const dz = state.z - sg.z;
       const c = Math.cos(sg.yaw);

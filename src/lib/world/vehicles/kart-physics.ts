@@ -295,7 +295,8 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     if (state.isDrifting) {
       state.driftBlend = Math.min(1, state.driftBlend + dt * 6.5);
       const sameDir = rawSteer * state.driftDir > 0.15 ? 1.2 : 0.78;
-      state.driftCharge = Math.min(1, state.driftCharge + dt * 0.72 * sameDir * chassis.driftMult);
+      const surfaceDriftBonus = state.activeSurfaceZone === "cobble-rumble" ? 1.18 : state.activeSurfaceZone === "ice-wet" ? 1.22 : 1.0;
+      state.driftCharge = Math.min(1, state.driftCharge + dt * 0.72 * sameDir * chassis.driftMult * surfaceDriftBonus);
       state.turboStage = state.driftCharge >= 0.99 ? 3 : state.driftCharge >= 0.75 ? 2 : state.driftCharge >= 0.42 ? 1 : 0;
     }
   } else {
@@ -334,7 +335,10 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   const coinBonus = state.coins * 1.5 + state.comboCount * 1.4;
   const slopeKphDelta = stepSlopeAndApexCraft(state, loop, dt);
   const finalLapScale = state.lap >= 3 ? 1.05 : 1;
-  const windBonus = state.activeSurfaceZone === "wind" ? 18 : 0;
+  const windBonus =
+    state.activeSurfaceZone === "wind" ? 18
+      : state.activeSurfaceZone === "neon-hyper" ? 20
+        : state.activeSurfaceZone === "magma-vent" ? (state.lap >= 3 ? 22 : 14) : 0;
   const draftBonus = (state.drafting && !state.offTrack ? 11 : 0) + (state.magnetTimer > 0 ? 9 : 0) + windBonus;
   const baseCap = (BASE_MAX_KPH + chassis.topSpeedDeltaKph + coinBonus + slopeKphDelta) * finalLapScale;
   const offroadImmune = state.starTimer > 0 || state.hyperJetTimer > 0 || state.inShortcut || ((state.kartId === "baja-buggy" || state.kartId === "rally-evo") && state.abilityActiveTimer > 0);
@@ -365,7 +369,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   }
 
   const speedNorm = Math.min(1, Math.abs(state.speedKph) / 34);
-  const iceSlip = state.activeSurfaceZone === "ice-wet" ? 1.32 : 1.0;
+  const iceSlip = state.activeSurfaceZone === "ice-wet" ? 1.32 : state.activeSurfaceZone === "sand-drift" ? 1.18 : 1.0;
   if (state.isDrifting && state.driftDir !== 0) {
     const steerAlign = state.smoothedSteer * state.driftDir;
     const mod = Math.max(0.22, Math.min(1.16, 0.56 + 0.56 * steerAlign));
@@ -448,7 +452,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       state.lapSec = 0; state.maxCheckpoint = 0;
       if (state.lap < state.totalLaps) {
         state.lap += 1;
-        triggerBanner(state, state.lap === 3 ? "FINAL LAP · OVERDRIVE!" : "LAP 2 · HYPER CANNON OPEN!", 1.55);
+        triggerBanner(state, state.lap === 3 ? track.lap3EventBanner : "LAP 2 · HYPER CANNON OPEN!", 1.7);
       } else state.status = "finished";
     }
   }

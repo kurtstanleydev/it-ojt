@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (299 files)
+## `src/lib/world` (300 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -234,12 +234,12 @@
 - `outdoors/jeepney-textures.ts` (339L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
 - `outdoors/karting-chassis-kits-extra.ts` (178L) — buildExtraKartChassisHull
 - `outdoors/karting-chassis-kits.ts` (241L) — getChassisWheelTuning, buildKartChassisHull
-- `outdoors/karting-gp-adventure.ts` (297L) — addGpAdventureSetpieces
+- `outdoors/karting-gp-adventure.ts` (329L) — addGpAdventureSetpieces
 - `outdoors/karting-gp-arena-structures.ts` ([!489L]) — addGpPitComplexAndLandmarks, addGpStartGantryStructure, addGpStaticObstacles
 - `outdoors/karting-gp-arena.ts` ([!483L]) — buildFullScaleKartGpArena
 - `outdoors/karting-gp-dizzy-fx.ts` (311L) — createFivePointStarGeometry, createDizzySpiralGeometry, createGpDizzyHeadFx
 - `outdoors/karting-gp-fx.ts` (388L) — evalItemBoxRespawnScale, createExtrudedQuestionMarkGeometry, createGpItemBoxVisuals
-- `outdoors/karting-gp-nonlinear-props.ts` (211L) — createGpNonLinearPropsController
+- `outdoors/karting-gp-nonlinear-props.ts` (219L) — createGpNonLinearPropsController
 - `outdoors/karting-gp-props-extra.ts` (464L) — createGpExtraPropsController
 - `outdoors/karting-gp-props.ts` (448L) — createGpTrackPropsController
 - `outdoors/karting-gp-textures.ts` (378L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
@@ -330,13 +330,14 @@
 - `vehicles/kart-abilities.ts` (140L) — activateKartSignatureAbility
 - `vehicles/kart-collisions.ts` (421L) — computeEasedSpinYaw, computeDizzyIntensity, triggerPlayerSpinOut
 - `vehicles/kart-gameplay-craft.ts` (248L) — updateIncomingThreatAndParryWindow, tryParryIncomingThreat, stepWrongWayAndStuckRescue
+- `vehicles/kart-gp-course-profiles.ts` (137L) — KART_COURSE_PROFILES, getKartCourseProfile
 - `vehicles/kart-gp-hazards.ts` (238L) — GP_AIR_RING_HEIGHT_M, GP_AIR_RING_RADIUS_M, GP_AIR_RING_MIN_AIR_Y
 - `vehicles/kart-gp-layout.ts` ([!479L]) — GP_TRACK_HALF_WIDTH_M, GP_CURB_OUTER_M, GP_WALL_HALF_WIDTH_M
-- `vehicles/kart-gp-nonlinear.ts` (462L) — evalLaserGatePhase, buildTrackNonLinearFeatures, createInitialCrateStates
+- `vehicles/kart-gp-nonlinear.ts` (457L) — evalLaserGatePhase, buildTrackNonLinearFeatures, createInitialCrateStates
 - `vehicles/kart-gp-track-blueprints.ts` (352L) — BIOME_TRACK_BLUEPRINTS
-- `vehicles/kart-gp-tracks.ts` (352L) — KART_TRACK_IDS, KART_TRACK_CATALOG, getKartTrackSpec
+- `vehicles/kart-gp-tracks.ts` (361L) — KART_TRACK_IDS, KART_TRACK_CATALOG, getKartTrackSpec
 - `vehicles/kart-items.ts` ([!488L]) — KART_ROULETTE_DURATION_SEC, KART_ITEM_ROULETTE_CYCLE, KART_ITEM_LABELS
-- `vehicles/kart-physics.ts` ([!494L]) — createKartRaceState, activatePlayerKartItem, activatePlayerKartAbility
+- `vehicles/kart-physics.ts` ([!498L]) — createKartRaceState, activatePlayerKartItem, activatePlayerKartAbility
 - `vehicles/kart-powerups.ts` (413L) — findRaceLeaderId, activateKartPowerItem, stepKartCoins
 - `vehicles/kart-race-init.ts` (305L) — createKartRaceStateImpl, stepKartBoxesAndPads, stepAllRivalsAndBumps
 - `vehicles/kart-rivals-ai.ts` (430L) — createInitialRivals, resolveRivalPackSpacing, stepRivalKart

@@ -2,6 +2,7 @@
  * Complete 6-circuit Grand Prix catalog (1.5–1.85 km enlarged circuits, 12.4m wide asphalt,
  * moving sweepers, aerial boost rings, pulsing biome hazards, and 15 item boxes per track).
  */
+import { getKartCourseProfile } from "@/lib/world/vehicles/kart-gp-course-profiles";
 import {
   buildAirRingAfterRamp,
   type GpAirRingSpec,
@@ -98,6 +99,8 @@ export interface KartTrackSpec {
   readonly coinSlots: readonly GpCoinSlot[];
   readonly itemBoxSlots: readonly GpItemBoxSlot[];
   readonly nonLinear: GpNonLinearFeatures;
+  readonly tunnelIndices: readonly number[];
+  readonly lap3EventBanner: string;
   readonly gravelTraps: readonly GpRunoffTrapSpec[];
   readonly skybridgeSpot: GpOrientedSpot;
   readonly chevronSpots: readonly GpOrientedSpot[];
@@ -228,6 +231,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     bp.skybridgeIdx,
     bp.runoffIndices,
   );
+  const profile = getKartCourseProfile(bp.id);
   const km = (loop.totalLength / 1000).toFixed(2);
   return {
     id: bp.id,
@@ -264,7 +268,9 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     springPads,
     coinSlots,
     itemBoxSlots,
-    nonLinear: buildTrackNonLinearFeatures(splinePoints, loop, bp.biome),
+    nonLinear: buildTrackNonLinearFeatures(splinePoints, loop, bp.biome, bp.id),
+    tunnelIndices: profile.tunnelIndices,
+    lap3EventBanner: profile.lap3EventBanner,
     gravelTraps,
     skybridgeSpot,
     chevronSpots,
@@ -275,6 +281,7 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
 }
 
 // 1. Classic OJT International GP (enlarged 1.6+ km wide-road championship meadow circuit!)
+const OJT_PROFILE = getKartCourseProfile("ojt-international");
 const OJT_DEFAULT_LANDMARKS = deriveLandmarks(GP_SPLINE_POINTS, GP_PRECOMPUTED_LOOP, 136, [25, 70, 114, 158]);
 const OJT_KM = (GP_PRECOMPUTED_LOOP.totalLength / 1000).toFixed(2);
 const OJT_INTERNATIONAL: KartTrackSpec = {
@@ -312,7 +319,9 @@ const OJT_INTERNATIONAL: KartTrackSpec = {
   springPads: GP_SPRING_PADS,
   coinSlots: GP_COIN_SLOTS,
   itemBoxSlots: GP_ITEM_BOX_SLOTS,
-  nonLinear: buildTrackNonLinearFeatures(GP_SPLINE_POINTS, GP_PRECOMPUTED_LOOP, "meadow"),
+  nonLinear: buildTrackNonLinearFeatures(GP_SPLINE_POINTS, GP_PRECOMPUTED_LOOP, "meadow", "ojt-international"),
+  tunnelIndices: OJT_PROFILE.tunnelIndices,
+  lap3EventBanner: OJT_PROFILE.lap3EventBanner,
   gravelTraps: GP_GRAVEL_TRAPS,
   skybridgeSpot: OJT_DEFAULT_LANDMARKS.skybridgeSpot,
   chevronSpots: OJT_DEFAULT_LANDMARKS.chevronSpots,
