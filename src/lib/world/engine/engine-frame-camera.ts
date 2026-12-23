@@ -227,24 +227,24 @@ export function stepCamera(
     }
 
     if (bPose.camView === "broadcast") {
-      const camX = (isDunk ? 11.4 : 13.4) + focusX * 0.22 + shakeX;
-      const camY = (isDunk ? 5.2 : isHighArc ? 6.8 : bPose.inZone ? 5.9 : 6.4) + shakeY;
-      const camZ = -3.6 + focusZ * 0.28;
+      const camX = (isDunk ? 11.4 : 13.6) + focusX * 0.2 + shakeX;
+      const camY = (isDunk ? 5.2 : isHighArc ? 6.8 : bPose.inZone ? 5.8 : 6.3) + shakeY;
+      const camZ = -5.6 + focusZ * 0.26;
       camera.position.lerp(desiredTargetScratch.set(camX, camY, camZ), Math.min(1, dt * 7.2));
       desiredTargetScratch.set(
-        -0.25 + focusX * 0.24,
-        isDunk ? 1.85 : isHighArc ? 2.15 : 1.15,
-        -6.2 + focusZ * 0.26,
+        -0.25 + focusX * 0.22,
+        isDunk ? 1.95 : isHighArc ? 2.2 : 1.25,
+        -7.4 + focusZ * 0.24,
       );
     } else {
       const camX = focusX * 0.44 + shakeX;
       const camY = (isDunk ? 5.4 : isHighArc ? 7.2 : bPose.inZone ? 6.4 : 6.8) + shakeY;
-      const camZ = (isDunk ? 0.8 : 2.6) + Math.max(-4.5, focusZ + 4.5) * 0.36;
+      const camZ = (isDunk ? -0.4 : 1.8) + Math.max(-5.5, focusZ + 5.5) * 0.36;
       camera.position.lerp(desiredTargetScratch.set(camX, camY, camZ), Math.min(1, dt * 7.5));
       desiredTargetScratch.set(
         focusX * 0.28,
-        isDunk ? 1.85 : isHighArc ? 2.1 : 1.15,
-        -6.6 + focusZ * 0.2,
+        isDunk ? 1.95 : isHighArc ? 2.15 : 1.25,
+        -7.8 + focusZ * 0.2,
       );
     }
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 9.2));

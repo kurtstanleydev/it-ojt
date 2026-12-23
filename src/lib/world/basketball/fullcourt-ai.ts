@@ -39,7 +39,7 @@ export const getRimPos = (hoop: FullCourtHoopId) => (hoop === "north" ? FC_NORTH
 export function classifyFullCourtShot(dx: number, dz: number, team: FullCourtTeam) {
   const rim = getRimPos(getAttackHoop(team));
   const distToRim = Math.hypot(dx - rim.dx, dz - rim.dz);
-  const arcZ = team === "blue" ? FC_NORTH_RIM.dz + 1.25 : FC_SOUTH_RIM.dz - 1.25;
+  const arcZ = rim.dz;
   const isThree =
     Math.abs(dx) >= FC_CORNER_THREE_DX ||
     ((team === "blue" ? dz > arcZ - 0.35 : dz < arcZ + 0.35) && Math.hypot(dx, dz - arcZ) >= FC_THREE_RADIUS);

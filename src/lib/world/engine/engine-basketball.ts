@@ -34,11 +34,11 @@ export function ensureBasketballArena(ctx: EngineContext): void {
   const arena = buildFullScaleBasketballArena(ctx.three, ctx.activeQuality, ctx.maxAniso);
   ctx.scene.add(arena.root);
   ctx.activeBasketballArena = arena;
-  ctx.sceneBgColor.set("#0B1120");
+  ctx.sceneBgColor.set("#161E31");
   ctx.scene.background = ctx.sceneBgColor;
-  ctx.sceneFog.color.set("#0B1120");
-  ctx.sceneFog.near = 42;
-  ctx.sceneFog.far = 110;
+  ctx.sceneFog.color.set("#161E31");
+  ctx.sceneFog.near = 48;
+  ctx.sceneFog.far = 125;
   ctx.lastShadowAnchorX = 9999;
   ctx.lastShadowBakeMs = 0;
   updateDynamicSunShadow(ctx, 0, 0, performance.now());

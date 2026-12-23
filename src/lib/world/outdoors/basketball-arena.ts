@@ -1,10 +1,14 @@
 import type * as THREE from "three";
+import { optimizeStaticSubtree } from "@/lib/world/engine/scene-optimizer";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import { ARC_CENTER_DZ, ARC_RADIUS, COURT_RIM_DZ } from "@/lib/world/basketball/kuroko-styles";
 import type { BasketballLivePose, BasketballShotLaunch, KurokoShotKind } from "@/lib/world/basketball/kuroko-types";
 import { isPotatoQuality } from "@/lib/world/graphics-profile";
-import { buildArenaStadiumBowl, buildProArenaHoop, createArenaShotClockTexture } from "@/lib/world/outdoors/basketball-arena-props";
-import { buildBasketballCourtFx, createBasketballTexture, createCourtTexture } from "@/lib/world/outdoors/district-basketball-fx";
+import {
+  ARENA_PAD_L, ARENA_PAD_W, buildArenaStadiumBowl, buildProArenaHoop,
+  createArenaShotClockTexture, createProArenaCourtTexture,
+} from "@/lib/world/outdoors/basketball-arena-props";
+import { buildBasketballCourtFx, createBasketballTexture } from "@/lib/world/outdoors/district-basketball-fx";
 import { buildBasketballTeamPool } from "@/lib/world/outdoors/district-basketball-team";
 import type { getSkyPalette } from "@/lib/world/sky";
 import { disposeObject3DTree } from "@/lib/world/three-utils";
@@ -56,22 +60,22 @@ export function buildFullScaleBasketballArena(
 ): BuiltBasketballArena {
   const root = new three.Group();
 
-  // 1. Pro Varnished Maple Hardwood Floor (18.4m × 27.2m apron)
-  const courtTex = createCourtTexture(three, anisotropy);
+  // 1. Pro Varnished Maple Hardwood Floor (18.4m × 27.6m apron, 1:1 with physics!)
+  const courtTex = createProArenaCourtTexture(three, anisotropy);
   const concreteMat = new three.MeshLambertMaterial({ color: "#1E293B" });
   const floorMat = new three.MeshStandardMaterial({
     map: courtTex,
     roughness: quality === "high" ? 0.34 : 0.55,
     metalness: 0.04,
   });
-  const courtPad = new three.Mesh(new three.BoxGeometry(18.4, 0.04, 27.2), [
+  const courtPad = new three.Mesh(new three.BoxGeometry(ARENA_PAD_W, 0.04, ARENA_PAD_L), [
     concreteMat, concreteMat, floorMat, concreteMat, concreteMat, concreteMat,
   ]);
   courtPad.position.set(0, 0.02, 0);
   courtPad.receiveShadow = true;
   root.add(courtPad);
 
-  // 2. Regulation North & South Championship Hoops (rim center at z = ±9.85, y = 3.05)
+  // 2. Regulation North & South Championship Hoops (placed behind ±12.0m baseline -> rim centers at z = ±10.85, y = 3.05!)
   const boardMat = new three.MeshStandardMaterial({
     color: "#F8FAFC", transparent: true, opacity: 0.58, roughness: 0.08, metalness: 0.2,
   });
@@ -83,13 +87,23 @@ export function buildFullScaleBasketballArena(
   });
 
   const northHoop = buildProArenaHoop(three, "#1D4ED8", boardMat, rimMat, netMat, shotClockMat);
-  northHoop.group.position.set(0, 0, -10.85);
+  northHoop.group.position.set(0, 0, -11.85);
   root.add(northHoop.group);
+  northHoop.group.updateMatrixWorld(true);
+  optimizeStaticSubtree(three, northHoop.group, {
+    liveRoots: new Set<THREE.Object3D>([northHoop.rimPivot]),
+    disposeReplaced: false,
+  });
 
   const southHoop = buildProArenaHoop(three, "#DC2626", boardMat, rimMat, netMat, shotClockMat);
-  southHoop.group.position.set(0, 0, 10.85);
+  southHoop.group.position.set(0, 0, 11.85);
   southHoop.group.rotation.y = Math.PI;
   root.add(southHoop.group);
+  southHoop.group.updateMatrixWorld(true);
+  optimizeStaticSubtree(three, southHoop.group, {
+    liveRoots: new Set<THREE.Object3D>([southHoop.rimPivot]),
+    disposeReplaced: false,
+  });
 
   // 3. Stadium Bowl, LED Ribbons, Benches, Jumbotron & Instanced Crowd
   const crowd = buildArenaStadiumBowl(three, root, quality, anisotropy);

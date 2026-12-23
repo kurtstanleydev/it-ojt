@@ -11,20 +11,20 @@ export const BASKETBALL_SHOT_CLOCK_SEC = 14;
 export const BASKETBALL_ZONE_DURATION_SEC = 12;
 export const BASKETBALL_SWEET_CENTER = 0.74;
 
-/** Expanded Pro Arena half-court bounds in 3D meters (12.8m × 10.6m North half of Pro Arena). */
-export const COURT_MIN_DX = -6.4;
-export const COURT_MAX_DX = 6.4;
-export const COURT_MIN_DZ = -10.8;
-export const COURT_MAX_DZ = -0.2;
+/** Expanded Pro Arena half-court bounds in 3D meters (13.6m × 11.2m North half of Pro Arena). */
+export const COURT_MIN_DX = -6.8;
+export const COURT_MAX_DX = 6.8;
+export const COURT_MIN_DZ = -11.6;
+export const COURT_MAX_DZ = -0.4;
 /** Regulation North Rim center Z offset in 3D meters inside the dedicated Pro Arena. */
-export const COURT_RIM_DZ = -9.85;
-/** Top-of-key check-ball coordinates (cleanly behind the 5.25m 3PT arc). */
-export const CHECK_BALL_DZ = -2.35;
+export const COURT_RIM_DZ = -10.85;
+/** Top-of-key check-ball coordinates (cleanly behind the 5.8m 3PT arc). */
+export const CHECK_BALL_DZ = -4.15;
 
-/** 3-point arc geometry matching the dedicated Pro Arena hardwood markings. */
-export const ARC_CENTER_DZ = -8.6;
-export const ARC_RADIUS = 5.25;
-export const CORNER_THREE_DX = 5.85;
+/** 3-point arc geometry matching the dedicated Pro Arena hardwood markings 1:1. */
+export const ARC_CENTER_DZ = -10.85;
+export const ARC_RADIUS = 5.8;
+export const CORNER_THREE_DX = 6.2;
 
 export interface CourtZoneReading {
   readonly zoneLabel: BasketballZoneLabel;
@@ -39,7 +39,7 @@ export function classifyCourtPosition(dx: number, dz: number): CourtZoneReading 
   const distToArc = Math.hypot(dx, dz - ARC_CENTER_DZ);
   const isThree =
     Math.abs(dx) >= CORNER_THREE_DX || (dz > ARC_CENTER_DZ - 0.2 && distToArc >= ARC_RADIUS);
-  const isPaint = !isThree && Math.abs(dx) <= 2.35 && dz <= -6.0;
+  const isPaint = !isThree && Math.abs(dx) <= 2.4 && dz <= -7.1;
   const zoneLabel: BasketballZoneLabel = isThree
     ? "3PT"
     : isPaint

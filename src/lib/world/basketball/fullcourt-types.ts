@@ -26,22 +26,22 @@ export type FullCourtPlayerAction =
   | "celebrate";
 
 /**
- * Full-scale Pro Arena playable hardwood geometry in 3D meters (14.0m × 22.8m playable,
- * centered at (0, 0, 0) inside the dedicated Basketball Arena).
+ * Full-scale Pro Arena playable hardwood geometry in 3D meters (14.4m × 23.6m playable,
+ * centered at (0, 0, 0) inside the dedicated Basketball Arena, matching painted court lines 1:1).
  */
-export const FC_MIN_DX = -7.0;
-export const FC_MAX_DX = 7.0;
-export const FC_MIN_DZ = -11.4;
-export const FC_MAX_DZ = 11.4;
+export const FC_MIN_DX = -7.2;
+export const FC_MAX_DX = 7.2;
+export const FC_MIN_DZ = -11.8;
+export const FC_MAX_DZ = 11.8;
 export const FC_CENTER_DZ = 0;
 
 /** Blue attacks North Hoop (-Z); Red attacks South Hoop (+Z). Regulation 3.05m rim height. */
-export const FC_NORTH_RIM = { dx: 0, y: 3.05, dz: -9.85 } as const;
-export const FC_SOUTH_RIM = { dx: 0, y: 3.05, dz: 9.85 } as const;
+export const FC_NORTH_RIM = { dx: 0, y: 3.05, dz: -10.85 } as const;
+export const FC_SOUTH_RIM = { dx: 0, y: 3.05, dz: 10.85 } as const;
 
-export const FC_PAINT_DIST = 3.85;
-export const FC_THREE_RADIUS = 5.45;
-export const FC_CORNER_THREE_DX = 5.95;
+export const FC_PAINT_DIST = 4.1;
+export const FC_THREE_RADIUS = 5.8;
+export const FC_CORNER_THREE_DX = 6.2;
 export const FC_SHOT_CLOCK_SEC = 24;
 export const FC_QUARTER_SEC = 120;
 export const FC_SWEET_MIN = 0.58;

@@ -206,8 +206,8 @@
 - `npc/town-npcs.ts` ([!473L]) — buildTownNpcs
 
 ### outdoors
-- `outdoors/basketball-arena-props.ts` (373L) — createArenaShotClockTexture, buildProArenaHoop, buildArenaStadiumBowl
-- `outdoors/basketball-arena.ts` (382L) — buildFullScaleBasketballArena
+- `outdoors/basketball-arena-props.ts` ([!490L]) — ARENA_PAD_W, ARENA_PAD_L, createProArenaCourtTexture
+- `outdoors/basketball-arena.ts` (396L) — buildFullScaleBasketballArena
 - `outdoors/campus-parked-sedan.ts` (212L) — buildCampusParkedSedan, addCampusSculptedHedges
 - `outdoors/coastal-landmarks.ts` (75L) — buildCoastalLandmarks
 - `outdoors/coastal-ocean-wildlife.ts` (356L) — buildCoastalOceanWildlife
