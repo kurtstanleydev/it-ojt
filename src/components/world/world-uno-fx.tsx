@@ -40,18 +40,42 @@ export function toUnoLobbyMeta(s: UnoMatchState): ComparableLobbyMeta {
 export type UnoSeatPos = "bottom" | "left" | "top" | "right";
 export type UnoSetupMode = "solo" | "online";
 
+export interface UnoPlayOrigin {
+  dx: number;
+  dy: number;
+  rot: number;
+}
+
+export function computeUnoCardOrigin(
+  sourceEl: HTMLElement | null,
+  targetEl: HTMLElement | null,
+): UnoPlayOrigin | null {
+  if (!sourceEl || !targetEl) return null;
+  const src = sourceEl.getBoundingClientRect();
+  const dst = targetEl.getBoundingClientRect();
+  const rawDx = src.left + src.width / 2 - (dst.left + dst.width / 2);
+  const rawDy = src.top + src.height / 2 - (dst.top + dst.height / 2);
+  const dx = Math.max(-320, Math.min(320, Math.round(rawDx)));
+  const dy = Math.max(-240, Math.min(280, Math.round(rawDy)));
+  const rot = Math.max(-22, Math.min(22, Math.round(dx * 0.08)));
+  return { dx, dy, rot };
+}
+
 export interface UnoFxState {
   seq: number;
   playFrom: UnoSeatPos | null;
   playCardId: string | null;
+  playOrigin: UnoPlayOrigin | null;
   drawTo: UnoSeatPos | null;
   drawCount: number;
+  newlyDrawnIds: ReadonlySet<string>;
   banner: {
     text: string;
     sub?: string;
     tone: UnoColor | "gold" | "crimson";
   } | null;
   shakeSeat: UnoSeatPos | null;
+  seatTag: { seat: UnoSeatPos; text: string } | null;
   reverseSeq: number;
   dealSeq: number;
 }
@@ -60,30 +84,16 @@ export const EMPTY_UNO_FX: UnoFxState = {
   seq: 0,
   playFrom: null,
   playCardId: null,
+  playOrigin: null,
   drawTo: null,
   drawCount: 0,
+  newlyDrawnIds: new Set<string>(),
   banner: null,
   shakeSeat: null,
+  seatTag: null,
   reverseSeq: 0,
   dealSeq: 0,
 };
-
-const CONFETTI_PIECES = [
-  { left: "10%", color: "#E52521", delay: "0ms", cx: "-28px" },
-  { left: "18%", color: "#F5B700", delay: "120ms", cx: "24px" },
-  { left: "26%", color: "#2EA043", delay: "60ms", cx: "-18px" },
-  { left: "34%", color: "#0072CE", delay: "180ms", cx: "32px" },
-  { left: "42%", color: "#FACC15", delay: "40ms", cx: "-24px" },
-  { left: "50%", color: "#E52521", delay: "140ms", cx: "16px" },
-  { left: "58%", color: "#2EA043", delay: "80ms", cx: "-30px" },
-  { left: "66%", color: "#0072CE", delay: "200ms", cx: "22px" },
-  { left: "74%", color: "#F5B700", delay: "30ms", cx: "-16px" },
-  { left: "82%", color: "#E52521", delay: "160ms", cx: "28px" },
-  { left: "90%", color: "#2EA043", delay: "90ms", cx: "-22px" },
-  { left: "22%", color: "#0072CE", delay: "260ms", cx: "18px" },
-  { left: "46%", color: "#F5B700", delay: "290ms", cx: "-26px" },
-  { left: "70%", color: "#E52521", delay: "240ms", cx: "26px" },
-] as const;
 
 export function resolveUnoSeatPosMap(
   players: readonly UnoPlayer[],
@@ -118,6 +128,7 @@ export function deriveUnoTransitionFx(
   next: UnoMatchState,
   currentUserId: string,
   prevFx: UnoFxState,
+  playOrigin: UnoPlayOrigin | null = null,
 ): UnoFxState {
   if (next.turnSeq === prev.turnSeq && next.status === prev.status) return prevFx;
   const seatMap = resolveUnoSeatPosMap(next.players, currentUserId);
@@ -150,6 +161,16 @@ export function deriveUnoTransitionFx(
     }
   }
 
+  const newlyDrawnIds = new Set<string>();
+  const prevSelf = prev.players.find((p) => p.id === currentUserId);
+  const nextSelf = next.players.find((p) => p.id === currentUserId);
+  if (prevSelf && nextSelf && nextSelf.hand.length > prevSelf.hand.length) {
+    const prevIds = new Set(prevSelf.hand.map((c) => c.id));
+    for (const c of nextSelf.hand) {
+      if (!prevIds.has(c.id)) newlyDrawnIds.add(c.id);
+    }
+  }
+
   const prevTop = prev.discardPile[prev.discardPile.length - 1];
   const nextTop: UnoCard | undefined = next.discardPile[next.discardPile.length - 1];
   const cardPlayed = Boolean(nextTop && nextTop.id !== prevTop?.id);
@@ -158,6 +179,7 @@ export function deriveUnoTransitionFx(
 
   let banner: UnoFxState["banner"] = null;
   let shakeSeat: UnoSeatPos | null = null;
+  let seatTag: UnoFxState["seatTag"] = null;
   let reverseSeq = prevFx.reverseSeq;
 
   if (next.status === "finished" && prev.status !== "finished") {
@@ -176,12 +198,15 @@ export function deriveUnoTransitionFx(
       const skippedIdx = (((prevActorIdx + prev.direction) % next.players.length) + next.players.length) % next.players.length;
       const skipped = next.players[skippedIdx];
       shakeSeat = skipped ? (seatMap.get(skipped.id) ?? null) : null;
+      if (shakeSeat) seatTag = { seat: shakeSeat, text: "SKIP" };
       banner = { text: "SKIPPED!", sub: skipped?.name, tone: next.activeColor };
     } else if (nextTop.value === "draw2") {
       shakeSeat = drawTo;
+      if (drawTo) seatTag = { seat: drawTo, text: "+2" };
       banner = { text: "+2 CARDS!", sub: next.players.find((p) => p.id === gainedId)?.name, tone: next.activeColor };
     } else if (nextTop.value === "wild4") {
       shakeSeat = drawTo;
+      if (drawTo) seatTag = { seat: drawTo, text: "+4" };
       banner = { text: "WILD +4!", sub: UNO_CARD_PALETTE[next.activeColor].label.toUpperCase(), tone: next.activeColor };
     } else if (nextTop.value === "wild") {
       banner = { text: `WILD · ${UNO_CARD_PALETTE[next.activeColor].label.toUpperCase()}`, tone: next.activeColor };
@@ -190,6 +215,7 @@ export function deriveUnoTransitionFx(
     banner = { text: "UNO!", sub: next.lastAction.replace(/\s*shouted UNO!/i, ""), tone: "crimson" };
   } else if (/Caught /i.test(next.lastAction)) {
     shakeSeat = drawTo;
+    if (drawTo) seatTag = { seat: drawTo, text: "CAUGHT +2" };
     banner = { text: "CAUGHT +2!", sub: next.players.find((p) => p.id === gainedId)?.name, tone: "crimson" };
   }
 
@@ -197,20 +223,23 @@ export function deriveUnoTransitionFx(
     seq,
     playFrom,
     playCardId: cardPlayed && nextTop ? nextTop.id : null,
+    playOrigin: playFrom === "bottom" ? playOrigin : null,
     drawTo,
     drawCount: Math.min(4, gainedCount),
+    newlyDrawnIds,
     banner,
     shakeSeat,
+    seatTag,
     reverseSeq,
     dealSeq: prevFx.dealSeq,
   };
 }
 
 const BANNER_TONES: Record<UnoColor | "gold" | "crimson", string> = {
-  red: "border-red-300/75 bg-red-600/95 text-white",
+  red: "border-red-300/80 bg-red-600/95 text-white",
   yellow: "border-amber-200 bg-amber-400 text-zinc-950",
-  green: "border-emerald-300/75 bg-emerald-600/95 text-white",
-  blue: "border-sky-300/75 bg-blue-600/95 text-white",
+  green: "border-emerald-300/80 bg-emerald-600/95 text-white",
+  blue: "border-sky-300/80 bg-blue-600/95 text-white",
   gold: "border-amber-200 bg-amber-400 text-zinc-950",
   crimson: "border-amber-200 bg-red-600 text-amber-100",
 };
@@ -218,11 +247,9 @@ const BANNER_TONES: Record<UnoColor | "gold" | "crimson", string> = {
 export function UnoTableFxOverlay({
   fx,
   uiFx,
-  isFinished,
 }: {
   fx: UnoFxState;
   uiFx: WorldUiFxProfile;
-  isFinished: boolean;
 }) {
   return (
     <>
@@ -237,7 +264,7 @@ export function UnoTableFxOverlay({
               key={idx}
               style={
                 {
-                  "--uno-dur": `${Math.max(200, uiFx.flightDurationMs)}ms`,
+                  "--uno-dur": `${Math.max(220, uiFx.flightDurationMs)}ms`,
                   animationDelay: `${idx * 65}ms`,
                 } as CSSProperties
               }
@@ -253,7 +280,7 @@ export function UnoTableFxOverlay({
         <div
           key={`banner-${fx.seq}`}
           aria-live="polite"
-          className="pointer-events-none absolute inset-x-0 top-[24%] z-30 flex justify-center px-3"
+          className="pointer-events-none absolute inset-x-0 top-[22%] z-30 flex justify-center px-3"
         >
           <div
             className={cn(
@@ -272,26 +299,6 @@ export function UnoTableFxOverlay({
               </span>
             ) : null}
           </div>
-        </div>
-      ) : null}
-
-      {false && isFinished && uiFx.celebrationParticles ? (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-28 overflow-hidden">
-          {CONFETTI_PIECES.map((c, idx) => (
-            <span
-              key={idx}
-              style={
-                {
-                  left: c.left,
-                  top: "6%",
-                  backgroundColor: c.color,
-                  animationDelay: c.delay,
-                  "--uno-cx": c.cx,
-                } as CSSProperties
-              }
-              className="uno-confetti absolute h-3 w-2 rounded-[2px]"
-            />
-          ))}
         </div>
       ) : null}
     </>
@@ -317,14 +324,16 @@ export function UnoTableHeader({
 }) {
   return (
     <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:pt-1.5">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className={cn("inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-black/55 px-2.5 py-1 font-mono text-xs font-black tabular-nums text-amber-200", uiFx.backdropBlur && "backdrop-blur-xs")}>
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <div className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300/45 bg-black/55 px-2.5 py-1 font-mono text-xs font-black tabular-nums text-amber-200", uiFx.backdropBlur && "backdrop-blur-xs")}>
           <Clock className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
           <span>{formatUnoClock(elapsedSec)}</span>
         </div>
-        <span className="hidden max-w-[300px] truncate rounded-full bg-black/40 px-3 py-1 font-mono text-[11px] text-emerald-100/90 sm:inline-block">{lastAction}</span>
+        <span className="max-w-[165px] truncate rounded-full bg-black/40 px-2.5 py-1 font-mono text-[10px] text-emerald-100/90 sm:max-w-[300px] sm:px-3 sm:text-[11px]">
+          {lastAction}
+        </span>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         {status === "lobby" ? (
           <MinigameTutorialButton onClick={onPractice} label="Practice" />
         ) : (
@@ -333,12 +342,17 @@ export function UnoTableHeader({
             onClick={onOpenMenu}
             aria-label="Open UNO table menu"
             title="Table menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-colors hover:bg-white/15"
+            className="inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-[background-color,transform] duration-150 active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/15"
           >
             <Menu className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
-        <button type="button" onClick={onClose} aria-label="Leave UNO table" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-colors hover:bg-red-600/80">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Leave UNO table"
+          className="inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-[background-color,transform] duration-150 active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-red-600/80"
+        >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -359,35 +373,49 @@ export function UnoDrawPileButton({
   uiFx: WorldUiFxProfile;
   onDraw: () => void;
 }) {
+  const mustDraw = isMyTurn && !hasPlayableCard;
   return (
-    <div className="absolute left-1 top-1 flex flex-col items-center sm:left-4 sm:top-2 [@media(max-height:520px)]:left-2 [@media(max-height:520px)]:top-0">
-      {isMyTurn ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mb-1 inline-flex h-5 w-5 rounded-sm rotate-45 border border-amber-100 bg-amber-400 [@media(max-height:520px)]:mb-0.5 [@media(max-height:520px)]:h-3.5 [@media(max-height:520px)]:w-3.5",
-            uiFx.microMotion && "animate-bounce",
-            uiFx.ambientGlow && "shadow-[0_0_12px_rgba(250,204,21,0.85)]",
-            !hasPlayableCard && "scale-110",
-          )}
-        />
-      ) : (
-        <span className="mb-1 h-5" aria-hidden="true" />
-      )}
+    <div className="absolute left-1.5 top-1 flex flex-col items-center sm:left-4 sm:top-2 [@media(max-height:520px)]:left-2 [@media(max-height:520px)]:top-0">
+      <div className="mb-1 flex h-5 items-center justify-center [@media(max-height:520px)]:mb-0.5 [@media(max-height:520px)]:h-4">
+        {mustDraw ? (
+          <span
+            className={cn(
+              "rounded-full border border-amber-200 bg-amber-400 px-2 py-0.5 font-mono text-[9px] font-black tracking-wider text-zinc-950 uppercase",
+              uiFx.microMotion && "uno-draw-nudge",
+              uiFx.ambientGlow && "shadow-[0_0_12px_rgba(250,204,21,0.85)]",
+            )}
+          >
+            DRAW
+          </span>
+        ) : isMyTurn ? (
+          <span className="rounded-full border border-white/20 bg-black/50 px-1.5 py-0.5 font-mono text-[8.5px] font-bold tracking-wider text-amber-200/90 uppercase">
+            DECK
+          </span>
+        ) : null}
+      </div>
       <button
         type="button"
         disabled={!isMyTurn}
         onClick={onDraw}
         aria-label={`Draw card (${drawCount} left)`}
         className={cn(
-          "relative -rotate-12 focus-visible:outline-none",
-          uiFx.microMotion && "transition-transform duration-150",
-          isMyTurn ? "cursor-pointer hover:-translate-y-1 hover:scale-105 active:scale-95" : "cursor-not-allowed opacity-80",
+          "relative -rotate-12 touch-manipulation focus-visible:outline-none",
+          uiFx.microMotion && "transition-transform duration-180 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          isMyTurn
+            ? "cursor-pointer active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-1 [@media(hover:hover)_and_(pointer:fine)]:hover:scale-105"
+            : "cursor-not-allowed opacity-80",
         )}
       >
-        <span className="pointer-events-none absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-[8px] bg-white/80" />
-        <span className="pointer-events-none absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-[8px] bg-zinc-200" />
-        <UnoCardBack size="sm" uiFx={uiFx} className={cn(isMyTurn && !hasPlayableCard && "ring-2 ring-amber-300")} />
+        <span className="pointer-events-none absolute inset-0 translate-x-[6px] translate-y-[6px] rounded-[8px] bg-white/65" />
+        <span className="pointer-events-none absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-[8px] bg-zinc-200" />
+        <UnoCardBack
+          size="sm"
+          uiFx={uiFx}
+          className={cn(
+            mustDraw && "ring-2 ring-amber-300",
+            mustDraw && uiFx.ambientGlow && "shadow-[0_0_18px_rgba(250,204,21,0.65)]",
+          )}
+        />
         <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rotate-12 rounded-full border border-white/30 bg-zinc-950/95 px-1.5 py-0.5 font-mono text-[9.5px] font-black tabular-nums text-amber-200">
           {drawCount}
         </span>

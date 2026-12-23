@@ -1,20 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { UNO_CARD_PALETTE, UnoOpponentSeat, UnoWildColorWheel } from "@/components/world/world-uno-card";
 import {
-  UNO_CARD_PALETTE, UnoCardFace, UnoDirectionRing, UnoOpponentSeat, UnoWildColorWheel,
-} from "@/components/world/world-uno-card";
-import {
-  deriveUnoTransitionFx, EMPTY_UNO_FX, hashUnoCardAngle,
+  computeUnoCardOrigin, deriveUnoTransitionFx, EMPTY_UNO_FX,
   pickNextUnoBotName, toUnoLobbyMeta, UnoDrawPileButton, UnoTableFxOverlay, UnoTableHeader,
-  type UnoFxState, type UnoSetupMode,
+  type UnoFxState, type UnoPlayOrigin, type UnoSetupMode,
 } from "@/components/world/world-uno-fx";
+import { UnoBottomHandTray, UnoDiscardStage } from "@/components/world/world-uno-hand";
 import { MinigameMatchMenu } from "@/components/world/world-minigame-pause";
-import { UnoBottomHandTray, UnoFinishedOverlay, UnoPreMatchSetup } from "@/components/world/world-uno-setup";
+import { UnoFinishedOverlay, UnoPreMatchSetup } from "@/components/world/world-uno-setup";
 import { useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import {
   addUnoSeat, callUnoOrCatch, canPlayUnoCard, chooseBotUnoMove, createUnoLobby, drawUnoCard,
-  leaveUnoPlayer, playUnoCard, removeUnoSeat, startUnoMatch,
+  leaveUnoPlayer, playUnoCard, removeUnoSeat, startUnoMatch, UNO_COLORS,
   type UnoCard, type UnoColor, type UnoMatchState, type UnoPlayer,
 } from "@/lib/world/games/uno-engine";
 import { shouldAdoptRemoteLobby } from "@/lib/world/games/multiplayer-sync";
@@ -34,6 +33,7 @@ interface WorldUnoModalProps {
 }
 
 const FELT_BG = "radial-gradient(ellipse at 50% 48%, #158057 0%, #0D5B40 48%, #073828 84%, #05261C 100%)";
+const EMPTY_ID_SET: ReadonlySet<string> = new Set<string>();
 
 export function WorldUnoModal({
   currentUserId, currentUserName, graphicsQuality = "balanced",
@@ -53,6 +53,8 @@ export function WorldUnoModal({
   const matchRef = useRef(match);
   const fxRef = useRef(fx);
   const setupModeRef = useRef(setupMode);
+  const discardPileRef = useRef<HTMLDivElement | null>(null);
+  const pendingPlayOriginRef = useRef<UnoPlayOrigin | null>(null);
   const fxClearTimerRef = useRef<number | null>(null);
 
   useEffect(() => { matchRef.current = match; fxRef.current = fx; setupModeRef.current = setupMode; }, [match, fx, setupMode]);
@@ -86,16 +88,18 @@ export function WorldUnoModal({
         playWorldChime(1040);
       }
     }
-    const nextFx = deriveUnoTransitionFx(prev, next, currentUserId, fxRef.current);
+    const origin = pendingPlayOriginRef.current;
+    pendingPlayOriginRef.current = null;
+    const nextFx = deriveUnoTransitionFx(prev, next, currentUserId, fxRef.current, origin);
     matchRef.current = next;
     fxRef.current = nextFx;
     setMatch(next);
     setFx(nextFx);
     if (fxClearTimerRef.current !== null) window.clearTimeout(fxClearTimerRef.current);
-    if (nextFx.banner || nextFx.shakeSeat || nextFx.drawTo) {
+    if (nextFx.banner || nextFx.shakeSeat || nextFx.seatTag || nextFx.drawTo || nextFx.newlyDrawnIds.size > 0) {
       const clearSeq = nextFx.seq;
       fxClearTimerRef.current = window.setTimeout(() => {
-        setFx((cur) => (cur.seq === clearSeq ? { ...cur, banner: null, shakeSeat: null, drawTo: null, drawCount: 0 } : cur));
+        setFx((cur) => (cur.seq === clearSeq ? { ...cur, banner: null, shakeSeat: null, seatTag: null, drawTo: null, drawCount: 0, newlyDrawnIds: EMPTY_ID_SET } : cur));
         fxClearTimerRef.current = null;
       }, 1250);
     }
@@ -104,7 +108,6 @@ export function WorldUnoModal({
 
   const broadcastState = useCallback((next: UnoMatchState) => applyMatchTransition(next, setupModeRef.current === "online"), [applyMatchTransition]);
 
-  // Always listen for open online UNO tables; reconcile deterministically & migrate host on leave.
   useEffect(() => {
     sendWorldEvent("playroom_uno", { type: "ping", from: currentUserId });
     return subscribeWorldEvent("playroom_uno", (msg) => {
@@ -157,7 +160,6 @@ export function WorldUnoModal({
     const delayMs = isPracticing ? 1050 : uiFx.cardFlightAnim ? 820 : 620;
     const timer = window.setTimeout(() => {
       const cur = matchRef.current;
-      // Outside Practice Mode, bots can catch a rival who forgot to shout UNO at 1 card!
       const uncaught = !isPracticing
         ? cur.players.find((p) => p.id !== currentActor.id && p.hand.length === 1 && !p.saidUno)
         : null;
@@ -183,12 +185,12 @@ export function WorldUnoModal({
   const topCard = match.discardPile[match.discardPile.length - 1];
   const recentDiscards = match.discardPile.slice(-3);
   const humanCount = match.players.filter((p) => !p.isBot).length;
-  const activeColorPal = UNO_CARD_PALETTE[match.activeColor];
   const hasPlayableCard = Boolean(isMyTurn && selfPlayer?.hand.some((c) => canPlayUnoCard(c, topCard, match.activeColor)));
   const canShoutUno = Boolean(match.status === "playing" && selfPlayer && selfPlayer.hand.length <= 2 && !selfPlayer.saidUno);
   const catchableOpponent = match.status === "playing"
     ? (match.players.find((p) => p.id !== currentUserId && p.hand.length === 1 && !p.saidUno) ?? null)
     : null;
+  const pendingWildCard = pendingWildCardId ? (selfPlayer?.hand.find((c) => c.id === pendingWildCardId) ?? null) : null;
 
   const anchorIdx = selfIdx >= 0 ? selfIdx : 0;
   const opponents: UnoPlayer[] = [];
@@ -287,8 +289,9 @@ export function WorldUnoModal({
     if (!skipAutoPractice && setupMode === "solo") practice.triggerIfFirstTime("uno");
   }
 
-  function handleCardClick(card: UnoCard) {
+  function handleCardClick(card: UnoCard, sourceEl: HTMLElement | null) {
     if (!isMyTurn || !canPlayUnoCard(card, topCard, match.activeColor)) return;
+    pendingPlayOriginRef.current = computeUnoCardOrigin(sourceEl, discardPileRef.current);
     if (card.color === "wild") { setPendingWildCardId(card.id); return; }
     playWorldChime(740);
     practice.recordAction("play");
@@ -307,6 +310,7 @@ export function WorldUnoModal({
   function handleDraw() {
     if (!isMyTurn) return;
     setPendingWildCardId(null);
+    pendingPlayOriginRef.current = null;
     playWorldChime(460);
     practice.recordAction("draw");
     sendOrApply((c) => drawUnoCard(c, currentUserId), { type: "draw", userId: currentUserId });
@@ -349,7 +353,19 @@ export function WorldUnoModal({
   }, [handleCallUno, match.status, pendingWildCardId]);
 
   const renderSeat = (opp: UnoPlayer | null | undefined, pos: "top" | "left" | "right") =>
-    opp ? <UnoOpponentSeat player={opp} position={pos} isActive={match.status === "playing" && currentActor?.id === opp.id} canCatch={catchableOpponent?.id === opp.id} isShaking={fx.shakeSeat === pos} uiFx={uiFx} onCatch={() => handleCallUno(opp.id)} /> : null;
+    opp ? (
+      <UnoOpponentSeat
+        player={opp}
+        position={pos}
+        isActive={match.status === "playing" && currentActor?.id === opp.id}
+        canCatch={catchableOpponent?.id === opp.id}
+        isShaking={fx.shakeSeat === pos}
+        seatTag={fx.seatTag?.seat === pos ? fx.seatTag.text : null}
+        tagSeq={fx.seq}
+        uiFx={uiFx}
+        onCatch={() => handleCallUno(opp.id)}
+      />
+    ) : null;
 
   return (
     <div role="dialog" aria-modal="true" aria-label="UNO Card Table" className={cn("fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4 [@media(max-height:520px)]:p-1", uiFx.scrimClass)} onClick={onClose}>
@@ -357,21 +373,25 @@ export function WorldUnoModal({
         className={cn(
           "relative flex h-[min(95dvh,680px)] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] border-[6px] border-[#4A2B17] bg-[#0B4F37] text-white [@media(max-height:520px)]:h-[97dvh] [@media(max-height:520px)]:rounded-xl [@media(max-height:520px)]:border-[3px]",
           uiFx.cardShadows && "shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_0_0_2px_rgba(255,215,140,0.18)]",
+          uiFx.microMotion && "uno-modal-enter",
         )}
         style={{ backgroundImage: uiFx.quality === "potato" ? undefined : FELT_BG }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Ambient Active-Color Tabletop Glow (Balanced & High tiers only) */}
-        {uiFx.ambientGlow && match.status === "playing" ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-            style={{
-              background: `radial-gradient(circle at 50% 46%, ${activeColorPal.glow} 0%, transparent 56%)`,
-              opacity: uiFx.quality === "high" ? 0.34 : 0.2,
-            }}
-          />
-        ) : null}
+        {/* Compositor-Only Active-Color Tabletop Glow Layers (opacity crossfade only, zero gradient repaint!) */}
+        {uiFx.ambientGlow && match.status === "playing"
+          ? UNO_COLORS.map((col) => (
+              <div
+                key={col}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 transition-opacity duration-500 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                style={{
+                  background: `radial-gradient(circle at 50% 46%, ${UNO_CARD_PALETTE[col].glow} 0%, transparent 56%)`,
+                  opacity: match.activeColor === col ? (uiFx.quality === "high" ? 0.34 : 0.2) : 0,
+                }}
+              />
+            ))
+          : null}
 
         <div aria-hidden="true" className="pointer-events-none absolute inset-4 rounded-[14px] border border-dashed border-amber-200/15" />
         <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[46%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center opacity-[0.09] select-none">
@@ -396,12 +416,12 @@ export function WorldUnoModal({
           />
         ) : null}
 
-        {/* Main Tabletop */}
         <WorldPracticeOverlays
           practice={practice.practice} controlsModalId={practice.controlsModalId} uiFx={uiFx} placement="inline"
           onFinish={handleFinishPractice} onReplay={practice.replayPractice}
           onOpenControls={practice.openControlsSheet} onCloseControls={practice.closeControlsSheet}
         />
+
         <div className="relative flex min-h-0 flex-1 flex-col justify-between px-2.5 pb-2.5 pt-1 sm:px-5 sm:pb-4">
           {match.status === "lobby" ? (
             <UnoPreMatchSetup
@@ -414,7 +434,7 @@ export function WorldUnoModal({
             />
           ) : (
             <>
-              <UnoTableFxOverlay fx={fx} uiFx={uiFx} isFinished={match.status === "finished"} />
+              <UnoTableFxOverlay fx={fx} uiFx={uiFx} />
 
               <div className="relative z-10 flex min-h-[78px] items-start justify-center sm:min-h-[92px] [@media(max-height:520px)]:min-h-[52px]">
                 <UnoDrawPileButton isMyTurn={isMyTurn} hasPlayableCard={hasPlayableCard} drawCount={match.drawPile.length} uiFx={uiFx} onDraw={handleDraw} />
@@ -424,47 +444,14 @@ export function WorldUnoModal({
               {/* Middle Arena: Left Seat + Direction Ring & Animated Discard Pile + Right Seat */}
               <div className="relative flex flex-1 items-center justify-between gap-2 py-1">
                 <div className="z-10 w-[86px] shrink-0 sm:w-[132px]">{renderSeat(leftOpp, "left")}</div>
-                <div className="relative flex flex-1 flex-col items-center justify-center">
-                  <UnoDirectionRing activeColor={match.activeColor} direction={match.direction} reverseSeq={fx.reverseSeq} uiFx={uiFx} />
-                  <div
-                    key={uiFx.cardFlightAnim ? `stack-${fx.seq}` : "stack-static"}
-                    className={cn(
-                      "relative flex h-[116px] w-[104px] items-center justify-center sm:h-[146px] sm:w-[126px] [@media(max-height:520px)]:h-[82px] [@media(max-height:520px)]:w-[74px]",
-                      uiFx.cardFlightAnim && fx.playFrom && "uno-discard-land",
-                    )}
-                  >
-                    {recentDiscards.map((card, i) => {
-                      const isTop = i === recentDiscards.length - 1;
-                      const shiftX = isTop ? 0 : (i - 1) * 7;
-                      const shiftY = isTop ? 0 : i === 0 ? 5 : -4;
-                      const rot = hashUnoCardAngle(card.id, i);
-                      const flyThis = isTop && uiFx.cardFlightAnim && fx.playFrom && fx.playCardId === card.id;
-                      return (
-                        <div
-                          key={card.id}
-                          style={
-                            flyThis
-                              ? ({
-                                  zIndex: i + 2,
-                                  "--uno-dur": `${uiFx.flightDurationMs}ms`,
-                                  "--uno-end-rot": `${rot}deg`,
-                                } as CSSProperties)
-                              : { transform: `translate(${shiftX}px, ${shiftY}px) rotate(${rot}deg)`, zIndex: i + 1 }
-                          }
-                          className={cn("absolute", flyThis ? `uno-fly-${fx.playFrom}` : isTop && "scale-[1.03]")}
-                        >
-                          <UnoCardFace card={card} size="md" uiFx={uiFx} />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className={cn("relative z-10 mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/55 px-3 py-0.5 font-mono text-[10.5px] font-bold", uiFx.backdropBlur && "backdrop-blur-xs")}>
-                    <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white/70" style={{ backgroundColor: activeColorPal.fill }} />
-                    <span className="uppercase">{activeColorPal.label}</span>
-                    <span className="text-white/40">·</span>
-                    <span className="text-emerald-200">{match.direction === 1 ? "CW" : "CCW"}</span>
-                  </div>
-                </div>
+                <UnoDiscardStage
+                  discardPileRef={discardPileRef}
+                  recentDiscards={recentDiscards}
+                  activeColor={match.activeColor}
+                  direction={match.direction}
+                  fx={fx}
+                  uiFx={uiFx}
+                />
                 <div className="z-10 flex w-[86px] shrink-0 justify-end sm:w-[132px]">{renderSeat(rightOpp, "right")}</div>
               </div>
 
@@ -472,14 +459,21 @@ export function WorldUnoModal({
                 match={match} selfPlayer={selfPlayer} currentUserName={currentUserName} currentActorName={currentActor?.name ?? "Opponent"}
                 topCard={topCard} isMyTurn={isMyTurn} hasPlayableCard={hasPlayableCard} canShoutUno={canShoutUno}
                 hasCatchableOpponent={Boolean(catchableOpponent)} highlightUnoPractice={practice.currentStepId === "uno"}
-                dealSeq={fx.dealSeq} isShaking={fx.shakeSeat === "bottom"}
+                dealSeq={fx.dealSeq} newlyDrawnIds={fx.newlyDrawnIds} isShaking={fx.shakeSeat === "bottom"}
                 uiFx={uiFx} onPlayCard={handleCardClick} onCallUno={() => handleCallUno()}
               />
             </>
           )}
         </div>
 
-        {pendingWildCardId ? <UnoWildColorWheel uiFx={uiFx} onSelect={handleConfirmWild} onCancel={() => setPendingWildCardId(null)} /> : null}
+        {pendingWildCardId ? (
+          <UnoWildColorWheel
+            card={pendingWildCard}
+            uiFx={uiFx}
+            onSelect={handleConfirmWild}
+            onCancel={() => { pendingPlayOriginRef.current = null; setPendingWildCardId(null); }}
+          />
+        ) : null}
 
         {match.status === "finished" ? (
           <UnoFinishedOverlay match={match} currentUserId={currentUserId} isHost={isHost} uiFx={uiFx} onPlayAgain={() => handleDealMatch()} onBackToSetup={handleBackToSetup} onClose={onClose} />

@@ -354,7 +354,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (119 files)
+## `src/components/world` (120 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -448,10 +448,11 @@
 - `world-store-ui.tsx` (274L) — StoreModalShell, KioskStepBar, StoreProductImage
 - `world-telemetry-panel.tsx` (243L) — WorldTelemetryPanel
 - `world-ttt-modal.tsx` ([!472L]) — WorldTttModal
-- `world-uno-card.tsx` (367L) — UNO_CARD_PALETTE, UnoCardFace, UnoCardBack
-- `world-uno-fx.tsx` (397L) — pickNextUnoBotName, hashUnoCardAngle, formatUnoClock
-- `world-uno-modal.tsx` ([!490L]) — WorldUnoModal
-- `world-uno-setup.tsx` (459L) — UnoPreMatchSetup, UnoBottomHandTray, UnoFinishedOverlay
+- `world-uno-card.tsx` ([!483L]) — UNO_CARD_PALETTE, UnoCardFace, UnoCardBack
+- `world-uno-fx.tsx` (425L) — pickNextUnoBotName, hashUnoCardAngle, formatUnoClock
+- `world-uno-hand.tsx` (330L) — UnoBottomHandTray, UnoDiscardStage
+- `world-uno-modal.tsx` ([!484L]) — WorldUnoModal
+- `world-uno-setup.tsx` (401L) — UnoPreMatchSetup, UnoFinishedOverlay
 - `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
