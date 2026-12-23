@@ -51,8 +51,8 @@ export interface AiRivalInternal {
   id: string; kartId: KartChassisId; displayName: string; numberText: string; bodyHex: string; accentHex: string;
   arcDist: number; laneOffset: number; baseLane: number; lanePhase: number; baseKph: number; cornerSkill: number;
   speedKph: number; lap: number; passedMid: boolean; finished: boolean; finishSec: number;
-  x: number; y: number; z: number; yaw: number; steerAngle: number; wheelSpin: number;
-  boostTimer: number; bodyRoll: number; airY: number; airVy: number;
+  x: number; y: number; slope: number; z: number; yaw: number; steerAngle: number; wheelSpin: number;
+  boostTimer: number; bodyRoll: number; airY: number; airVy: number; trickTimer: number; abilityCharge: number;
   spinOutTimer: number; spinOutDuration: number; spinOutDir: -1 | 1; dizzyTimer: number;
   bumpCooldown: number; hazardCooldown: number; shieldTimer: number; starTimer: number; freezeTimer: number; inkedTimer: number;
   coins: number; draftTimer: number; cornerCharge: number;
@@ -108,9 +108,9 @@ export function createInitialRivals(
       arcDist: arc, laneOffset: lane, baseLane, lanePhase: phase,
       baseKph: kph + ch.topSpeedDeltaKph * 0.35, cornerSkill: skill,
       speedKph: 0, lap: 1, passedMid: false, finished: false, finishSec: 0,
-      x: _rvSample.x - Math.cos(_rvSample.yaw) * lane, y: _rvSample.y ?? 0,
+      x: _rvSample.x - Math.cos(_rvSample.yaw) * lane, y: _rvSample.y ?? 0, slope: _rvSample.slope ?? 0,
       z: _rvSample.z + Math.sin(_rvSample.yaw) * lane, yaw: _rvSample.yaw,
-      steerAngle: 0, wheelSpin: 0, boostTimer: 0, bodyRoll: 0, airY: 0, airVy: 0,
+      steerAngle: 0, wheelSpin: 0, boostTimer: 0, bodyRoll: 0, airY: 0, airVy: 0, trickTimer: 0, abilityCharge: 0.25,
       spinOutTimer: 0, spinOutDuration: 0.85, spinOutDir: 1, dizzyTimer: 0,
       bumpCooldown: 0, hazardCooldown: 0, shieldTimer: 0, starTimer: 0, freezeTimer: 0, inkedTimer: 0,
       coins: 0, draftTimer: 0, cornerCharge: 0, heldItem: null, itemUseTimer: 0, prevPeakTurn: 0,
@@ -176,8 +176,12 @@ export function stepRivalKart(
   if (rv.bumpCooldown > 0) rv.bumpCooldown = Math.max(0, rv.bumpCooldown - dt);
   if (rv.hazardCooldown > 0) rv.hazardCooldown = Math.max(0, rv.hazardCooldown - dt);
   if (rv.draftTimer > 0) rv.draftTimer = Math.max(0, rv.draftTimer - dt);
+  if (rv.trickTimer > 0) rv.trickTimer = Math.max(0, rv.trickTimer - dt);
 
   if (rv.airY > 0 || rv.airVy > 0) {
+    if (isPro && rv.airY >= 0.45 && rv.airVy > 1.2 && rv.trickTimer <= 0 && rv.spinOutTimer <= 0) {
+      rv.trickTimer = 0.56;
+    }
     rv.airY += rv.airVy * dt;
     rv.airVy -= 18.5 * dt;
     if (rv.airY >= GP_AIR_RING_MIN_AIR_Y) {
@@ -192,23 +196,29 @@ export function stepRivalKart(
     if (rv.airY <= 0) {
       rv.airY = 0;
       rv.airVy = 0;
-      rv.boostTimer = Math.max(rv.boostTimer, isApex ? 1.15 : 0.9);
+      const didTrick = rv.trickTimer > 0;
+      rv.trickTimer = 0;
+      rv.boostTimer = Math.max(rv.boostTimer, didTrick ? (isApex ? 1.5 : 1.25) : (isApex ? 1.15 : 0.9));
     }
   }
 
   sampleGpLoop(loop, rv.arcDist, _rvSample);
 
-  // Boost pads, jump ramps, mega cannons & coins
+  // Boost pads (oriented box), jump ramps (oriented box), mega cannons (Lap 1/2/3 unlock) & coins
   for (let p = 0; p < track.boostPads.length; p += 1) {
     const pad = track.boostPads[p]!;
-    if ((rv.x - pad.x) ** 2 + (rv.z - pad.z) ** 2 < 3.1 * 3.1 && rv.boostTimer <= 0.2) {
+    const dx = rv.x - pad.x; const dz = rv.z - pad.z;
+    const c = Math.cos(pad.yaw); const s = Math.sin(pad.yaw);
+    if (Math.abs(dx * c - dz * s) <= 1.95 && Math.abs(dx * s + dz * c) <= 2.95 && rv.boostTimer <= 0.2) {
       rv.boostTimer = isApex ? 1.4 : 1.2;
     }
   }
   if (rv.airY <= 0.02) {
     for (let r = 0; r < track.jumpRamps.length; r += 1) {
       const ramp = track.jumpRamps[r]!;
-      if ((rv.x - ramp.x) ** 2 + (rv.z - ramp.z) ** 2 < 2.9 * 2.9) {
+      const dx = rv.x - ramp.x; const dz = rv.z - ramp.z;
+      const c = Math.cos(ramp.yaw); const s = Math.sin(ramp.yaw);
+      if (Math.abs(dx * c - dz * s) <= 2.1 && Math.abs(dx * s + dz * c) <= 2.55) {
         rv.airVy = 7.3;
         break;
       }
@@ -217,7 +227,7 @@ export function stepRivalKart(
       const cannons = track.nonLinear.megaCannons;
       for (let c = 0; c < cannons.length; c += 1) {
         const mc = cannons[c]!;
-        if (mc.lap2Only && rv.lap < 2) continue;
+        if (rv.lap < (mc.unlockLap ?? (mc.lap2Only ? 2 : 1))) continue;
         if ((rv.x - mc.x) ** 2 + (rv.z - mc.z) ** 2 <= mc.radius * mc.radius) {
           rv.airVy = 10.6;
           rv.boostTimer = Math.max(rv.boostTimer, 1.9);
@@ -329,7 +339,20 @@ export function stepRivalKart(
     }
   } else if (rv.heldItem && !rv.finished && rv.spinOutTimer <= 0) {
     rv.itemUseTimer -= dt;
-    if (rv.itemUseTimer <= 0) {
+    // Tactical early trigger: reactive defense vs incoming shell, rear trap vs tailgater, or clean forward shot!
+    let tacticalFire = false;
+    if (isPro && extras?.playerX !== undefined && extras.playerZ !== undefined) {
+      const fwdX = Math.sin(rv.yaw); const fwdZ = Math.cos(rv.yaw);
+      const rx = extras.playerX - rv.x; const rz = extras.playerZ - rv.z;
+      const aheadD = rx * fwdX + rz * fwdZ; const sideD = Math.abs(rx * fwdZ - rz * fwdX);
+      const isRearTrap = rv.heldItem === "banana" || rv.heldItem === "oil-bomb" || rv.heldItem === "spring-trap" || rv.heldItem === "fake-box";
+      const isShot = rv.heldItem === "shell" || rv.heldItem === "firework" || rv.heldItem === "boomerang" || rv.heldItem === "turbo-barrage";
+      const isDef = rv.heldItem === "shield" || rv.heldItem === "shockwave" || rv.heldItem === "phantom-cloak";
+      if (isRearTrap && aheadD < -2.5 && aheadD > -14 && sideD < 3.2) tacticalFire = true;
+      else if (isShot && aheadD > 3.5 && aheadD < 26 && sideD < 2.8) tacticalFire = true;
+      else if (isDef && extras.blueShell?.active && extras.blueShell.targetId === rv.id) tacticalFire = true;
+    }
+    if (rv.itemUseTimer <= 0 || tacticalFire) {
       const item = rv.heldItem;
       rv.heldItem = null;
       if (item === "nitro" || item === "triple-nitro" || item === "nitro-vortex") rv.boostTimer = Math.max(rv.boostTimer, item === "triple-nitro" || item === "nitro-vortex" ? 2.5 : 1.5);
@@ -346,11 +369,20 @@ export function stepRivalKart(
       else if (item === "fake-box" && extras?.fakeBoxes) spawnKartFakeBox(extras.fakeBoxes, rv.id, rv.x, rv.z, rv.yaw);
       else if (item === "oil-bomb" && oilBombs) spawnKartOilBomb(oilBombs, rv.id, rv.x, rv.z, rv.yaw);
       else if (item === "firework" && extras?.fireworks) spawnKartFirework(extras.fireworks, rv.id, rv.x, rv.z, rv.yaw);
-      else if (item === "blue-shell" && extras?.blueShell && !extras.blueShell.active && rvProgNow < playerProg - 30) spawnKartBlueShell(extras.blueShell, rv.id, extras.playerId ?? "player", rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
+      else if (item === "blue-shell" && extras?.blueShell && !extras.blueShell.active && rvProgNow < playerProg - 30) spawnKartBlueShell(extras.blueShell, rv.id, extras.playerId ?? "player", rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw, rv.y);
       else if (item === "ink-splat" && isPro && extras?.onPlayerInk && rvProgNow < playerProg) extras.onPlayerInk();
       else if (item === "ice-freeze" && isPro && extras?.onPlayerFreeze && extras.playerX !== undefined && extras.playerZ !== undefined && (rv.x - extras.playerX) ** 2 + (rv.z - extras.playerZ) ** 2 <= 24 * 24) extras.onPlayerFreeze();
       else if (item === "shell" || item === "blue-shell" || item === "firework") spawnKartShell(shells, rv.id, rv.arcDist, rv.laneOffset, rv.x, rv.z, rv.yaw);
       else spawnKartBanana(bananas, rv.id, rv.x, rv.z, rv.yaw);
+    }
+  }
+  // Pro/Apex rivals charge & unleash their chassis Signature Superpower on straights!
+  if (isPro && !rv.finished && rv.spinOutTimer <= 0) {
+    rv.abilityCharge = Math.min(1, rv.abilityCharge + dt * (isApex ? 0.068 : 0.048));
+    if (rv.abilityCharge >= 1 && Math.abs(_rvSample.turnRate) < 0.018 && rv.boostTimer <= 0.1) {
+      rv.abilityCharge = 0;
+      rv.boostTimer = Math.max(rv.boostTimer, isApex ? 2.1 : 1.7);
+      if (getKartChassisSpec(rv.kartId).heavyBumper) rv.shieldTimer = Math.max(rv.shieldTimer, 2.2);
     }
   }
 
@@ -422,6 +454,7 @@ export function stepRivalKart(
   rv.laneOffset += Math.max(-maxLaneStep, Math.min(maxLaneStep, laneDelta));
   rv.x = _rvSample.x - Math.cos(_rvSample.yaw) * rv.laneOffset;
   rv.y = _rvSample.y ?? 0;
+  rv.slope = _rvSample.slope ?? 0;
   rv.z = _rvSample.z + Math.sin(_rvSample.yaw) * rv.laneOffset;
   rv.yaw = _rvSample.yaw;
   rv.steerAngle = Math.max(-0.46, Math.min(0.46, _rvSample.turnRate * 6.4));

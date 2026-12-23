@@ -11,6 +11,7 @@ import { isPotatoQuality } from "@/lib/world/graphics-profile";
 import { softBox } from "@/lib/world/model-geometry";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { evalLaserGatePhase } from "@/lib/world/vehicles/kart-gp-nonlinear";
+import { projectOntoGpLoopInto, type GpProjectionOut } from "@/lib/world/vehicles/kart-gp-layout";
 import type { KartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
@@ -99,16 +100,19 @@ export function createGpNonLinearPropsController(
   const surfaceZoneInst = new three.InstancedMesh(
     new three.PlaneGeometry(1, 1),
     new three.MeshBasicMaterial({
-      color: "#FFFFFF", transparent: true, opacity: 0.34, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      color: "#FFFFFF", transparent: true, opacity: 0.32, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     }),
     zoneCount,
   );
   surfaceZoneInst.visible = nl.surfaceZones.length > 0;
+  const zoneProj: GpProjectionOut = { dist: 0, lateral: 0, segYaw: 0, cx: 0, cy: 0, cz: 0, slope: 0 };
   nl.surfaceZones.forEach((zn, i) => {
+    projectOntoGpLoopInto(track.loop, zn.x, zn.z, zoneProj);
+    const slopePitch = Math.atan(zoneProj.slope ?? 0);
     dummy.rotation.order = "YXZ";
-    dummy.position.set(zn.x, zn.y + 0.047, zn.z);
-    dummy.rotation.set(-Math.PI / 2, zn.yaw, 0);
+    dummy.position.set(zn.x, zn.y + 0.052, zn.z);
+    dummy.rotation.set(-Math.PI / 2 - slopePitch, zn.yaw, 0);
     dummy.scale.set(zn.halfWidth * 2, zn.halfLen * 2, 1);
     dummy.updateMatrix();
     surfaceZoneInst.setMatrixAt(i, dummy.matrix);

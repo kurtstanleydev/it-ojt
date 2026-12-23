@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (301 files)
+## `src/lib/world` (302 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -105,7 +105,7 @@
 ### engine
 - `engine/boot-warmup.ts` (184L) — BOOT_COMPILE_TIMEOUT_MS, DEFAULT_MIN_WARMUP_FRAMES, WARMUP_SWEEP_YAW_OFFSETS
 - `engine/dynamic-resolution.ts` (114L) — DRS_SCALE_STEPS, createDrsState, resetDrsState
-- `engine/engine-activities.ts` ([!488L]) — startKartRace, restartKartRace, stopKartRace
+- `engine/engine-activities.ts` ([!493L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-basketball.ts` (82L) — stepBasketballCourtAvatar
 - `engine/engine-context.ts` (358L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
@@ -234,17 +234,17 @@
 - `outdoors/jeepney-textures.ts` (339L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
 - `outdoors/karting-chassis-kits-extra.ts` (178L) — buildExtraKartChassisHull
 - `outdoors/karting-chassis-kits.ts` (241L) — getChassisWheelTuning, buildKartChassisHull
-- `outdoors/karting-gp-adventure.ts` (329L) — addGpAdventureSetpieces
-- `outdoors/karting-gp-arena-structures.ts` ([!489L]) — addGpPitComplexAndLandmarks, addGpStartGantryStructure, addGpStaticObstacles
-- `outdoors/karting-gp-arena.ts` (459L) — buildFullScaleKartGpArena
+- `outdoors/karting-gp-adventure.ts` (330L) — addGpAdventureSetpieces
+- `outdoors/karting-gp-arena-structures.ts` ([!496L]) — addGpPitComplexAndLandmarks, addGpStartGantryStructure, addGpStaticObstacles
+- `outdoors/karting-gp-arena.ts` ([!471L]) — buildFullScaleKartGpArena
 - `outdoors/karting-gp-dizzy-fx.ts` (311L) — createFivePointStarGeometry, createDizzySpiralGeometry, createGpDizzyHeadFx
 - `outdoors/karting-gp-fx.ts` (388L) — evalItemBoxRespawnScale, createExtrudedQuestionMarkGeometry, createGpItemBoxVisuals
 - `outdoors/karting-gp-item-vfx.ts` (236L) — createGpItemVfxController
-- `outdoors/karting-gp-nonlinear-props.ts` (219L) — createGpNonLinearPropsController
-- `outdoors/karting-gp-props-extra.ts` (464L) — createGpExtraPropsController
+- `outdoors/karting-gp-nonlinear-props.ts` (223L) — createGpNonLinearPropsController
+- `outdoors/karting-gp-props-extra.ts` ([!465L]) — createGpExtraPropsController
 - `outdoors/karting-gp-props.ts` (452L) — createGpTrackPropsController
 - `outdoors/karting-gp-textures.ts` (378L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
-- `outdoors/karting-models.ts` (411L) — makeBoostPadTexture, buildSculptedGoKartMesh, poseSculptedGoKartRig
+- `outdoors/karting-models.ts` (424L) — makeBoostPadTexture, buildSculptedGoKartMesh, poseSculptedGoKartRig
 - `outdoors/karting-track.ts` (455L) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
 - `outdoors/motorcycle-parts.ts` (434L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
 - `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
@@ -332,20 +332,21 @@
 - `vehicles/kart-collisions.ts` (421L) — computeEasedSpinYaw, computeDizzyIntensity, triggerPlayerSpinOut
 - `vehicles/kart-gameplay-craft.ts` (250L) — updateIncomingThreatAndParryWindow, tryParryIncomingThreat, stepWrongWayAndStuckRescue
 - `vehicles/kart-gp-course-profiles.ts` (137L) — KART_COURSE_PROFILES, getKartCourseProfile
-- `vehicles/kart-gp-hazards.ts` (238L) — GP_AIR_RING_HEIGHT_M, GP_AIR_RING_RADIUS_M, GP_AIR_RING_MIN_AIR_Y
+- `vehicles/kart-gp-hazards.ts` (237L) — GP_AIR_RING_HEIGHT_M, GP_AIR_RING_RADIUS_M, GP_AIR_RING_MIN_AIR_Y
 - `vehicles/kart-gp-layout.ts` ([!479L]) — GP_TRACK_HALF_WIDTH_M, GP_CURB_OUTER_M, GP_WALL_HALF_WIDTH_M
-- `vehicles/kart-gp-nonlinear.ts` ([!468L]) — evalLaserGatePhase, buildTrackNonLinearFeatures, createInitialCrateStates
+- `vehicles/kart-gp-nonlinear.ts` ([!476L]) — evalLaserGatePhase, buildTrackNonLinearFeatures, createInitialCrateStates
 - `vehicles/kart-gp-track-blueprints.ts` (352L) — BIOME_TRACK_BLUEPRINTS
-- `vehicles/kart-gp-tracks.ts` (361L) — KART_TRACK_IDS, KART_TRACK_CATALOG, getKartTrackSpec
+- `vehicles/kart-gp-tracks.ts` (363L) — KART_TRACK_IDS, KART_TRACK_CATALOG, getKartTrackSpec
+- `vehicles/kart-intro-montage.ts` (137L) — computeKartIntroCameraInto, applyKartIntroMontageCamera
 - `vehicles/kart-items.ts` ([!495L]) — KART_ROULETTE_DURATION_SEC, KART_ITEM_ROULETTE_CYCLE, KART_ITEM_LABELS
 - `vehicles/kart-physics.ts` ([!490L]) — createKartRaceState, activatePlayerKartItem, activatePlayerKartAbility
 - `vehicles/kart-powerups.ts` (432L) — findRaceLeaderId, activateKartPowerItem, stepKartCoins
-- `vehicles/kart-race-init.ts` (308L) — createKartRaceStateImpl, stepKartBoxesAndPads, stepAllRivalsAndBumps
-- `vehicles/kart-rivals-ai.ts` (430L) — createInitialRivals, resolveRivalPackSpacing, stepRivalKart
-- `vehicles/kart-rivals-hazards.ts` (192L) — resolveKartTrackObstacles
+- `vehicles/kart-race-init.ts` (312L) — createKartRaceStateImpl, stepKartBoxesAndPads, stepAllRivalsAndBumps
+- `vehicles/kart-rivals-ai.ts` (463L) — createInitialRivals, resolveRivalPackSpacing, stepRivalKart
+- `vehicles/kart-rivals-hazards.ts` (196L) — resolveKartTrackObstacles
 - `vehicles/kart-rivals-steer.ts` (184L) — computeRivalSteerBiasInto
 - `vehicles/kart-roster.ts` (409L) — deriveTrueChassisStats, KART_CHASSIS_IDS, KART_CHASSIS_CATALOG
-- `vehicles/kart-snapshot.ts` (334L) — snapshotKartRaceFrame, cloneKartFrameForReact
+- `vehicles/kart-snapshot.ts` (336L) — snapshotKartRaceFrame, cloneKartFrameForReact
 - `vehicles/kart-winner-montage.ts` (278L) — KART_WINNER_MONTAGE_BPM, KART_WINNER_BEAT_SEC, KART_WINNER_SHOTS
 - `vehicles/moto-montage.ts` (359L) — MOTO_MONTAGE_BPM, MOTO_MONTAGE_BEAT_SEC, MOTO_MONTAGE_SHOTS
 - `vehicles/motorcycle-drivetrain-specs.ts` (419L) — MOTO_DRIVETRAIN_SPECS, createInitialMotoDrivetrain, kphToWorldPxPerSec
@@ -392,7 +393,7 @@
 - `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
 - `world-jabili-modal.tsx` (337L) — WorldJabiliModal
 - `world-jabili-secondary-stations.tsx` (158L) — JabiliSecondaryStations
-- `world-kart-hud.tsx` (452L) — WorldKartHud
+- `world-kart-hud.tsx` (462L) — WorldKartHud
 - `world-kart-item-art.tsx` (337L) — ITEM_FRAME_TONE, KartPowerItemArt
 - `world-kart-item-roulette.tsx` (344L) — WorldKartItemRoulette
 - `world-kart-setup.tsx` (450L) — WorldKartSetup

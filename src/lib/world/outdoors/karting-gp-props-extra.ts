@@ -366,6 +366,7 @@ export function createGpExtraPropsController(
       }
 
       // 3b. Firework Rockets, Fake Boxes & Spring Traps
+      dummy.rotation.order = "YXZ";
       const fws = frame.items.fireworks;
       fireworkInst.visible = fws.length > 0;
       if (fireworkInst.visible) {

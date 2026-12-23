@@ -8,7 +8,9 @@ import type { KartChassisId } from "@/lib/world/vehicles/kart-roster";
 
 export interface BuiltGoKartRig {
   readonly group: THREE.Group;
+  readonly chassisPivot: THREE.Group;
   readonly bodyPivot: THREE.Group;
+  readonly shadowMesh: THREE.Mesh;
   readonly frontWheels: readonly THREE.Group[];
   readonly rearWheels: readonly THREE.Group[];
   readonly steerWheelPivot: THREE.Group;
@@ -69,11 +71,17 @@ export function buildSculptedGoKartMesh(
   driverColors?: { suitHex?: string; helmetHex?: string },
 ): BuiltGoKartRig {
   const group = new three.Group();
-  const bodyPivot = new three.Group();
-  group.add(bodyPivot);
-
+  // Grounded contact shadow stays flat on track surface even when chassisPivot hops/flips!
   const shadowTex = sharedShadowTex ?? createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
-  place(group, new three.Mesh(new three.PlaneGeometry(1.56, 2.24), new three.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })), 0, 0.038, 0, -Math.PI / 2);
+  const shadowMesh = place(group, new three.Mesh(new three.PlaneGeometry(1.56, 2.24), new three.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })), 0, 0.038, 0, -Math.PI / 2);
+
+  // Center-of-mass pivot (y = 0.34) holds bodyPivot + all 4 wheels so barrel-roll airtricks & pitch rotate the entire kart!
+  const chassisPivot = new three.Group();
+  chassisPivot.position.set(0, 0.34, 0);
+  group.add(chassisPivot);
+  const bodyPivot = new three.Group();
+  bodyPivot.position.set(0, -0.34, 0);
+  chassisPivot.add(bodyPivot);
 
   // Quantized PBR material tiers so optimizeStaticSubtree collapses bodyPivot into 3 opaque draws + 2 live/tex draws
   const bodyMat = new three.MeshStandardMaterial({ color: bodyHex, roughness: 0.2, metalness: 0.5 });
@@ -108,9 +116,9 @@ export function buildSculptedGoKartMesh(
     place(bodyPivot, new three.Mesh(new three.TorusGeometry(0.044, 0.01, 6, 10), gunMat), s * 0.16, 0.245, -1.01);
     place(bodyPivot, new three.Mesh(new three.BoxGeometry(0.14, 0.016, 0.16), darkMat), s * 0.46, 0.24, 0.72, 0.22, 0, s * -0.18);
   }
-  // Onboard broadcast T-Cam pod atop seat roll-hoop (0 extra draws!)
-  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.018, 0.022, 0.14, 6), gunMat), 0, 0.68, -0.36);
-  place(bodyPivot, new three.Mesh(softBox(three, 0.16, 0.036, 0.05, 0.01), darkMat), 0, 0.75, -0.36);
+  // Onboard broadcast T-Cam pod cleanly behind helmet clearance (0 extra draws!)
+  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.018, 0.022, 0.14, 6), gunMat), 0, 0.72, -0.41);
+  place(bodyPivot, new three.Mesh(softBox(three, 0.16, 0.036, 0.05, 0.01), darkMat), 0, 0.79, -0.41);
 
   // Full Chassis-Specific 3D Vehicle Silhouette (6 distinct vehicles, 0 extra draw calls!)
   buildKartChassisHull(three, bodyPivot, chassisId, {
@@ -126,7 +134,7 @@ export function buildSculptedGoKartMesh(
     place(bodyPivot, new three.Mesh(softBox(three, 0.07, 0.28, 0.22, 0.02), seatMat), s * 0.23, 0.34, -0.16);
   }
   place(bodyPivot, new three.Mesh(softBox(three, 0.44, 0.09, 0.4, 0.03), seatMat), 0, 0.205, -0.08);
-  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.024, 0.028, 0.46, 7), gunMat), 0, 0.365, 0.29, -0.68);
+  place(bodyPivot, new three.Mesh(new three.CylinderGeometry(0.024, 0.028, 0.36, 7), gunMat), 0, 0.36, 0.32, -0.68);
 
   // Live Sculpted D-Shaped F1 Steering Wheel w/ shift telemetry screen (batched to 1 draw!)
   const steerWheelPivot = new three.Group();
@@ -162,16 +170,16 @@ export function buildSculptedGoKartMesh(
     const helmetPbr = new three.MeshStandardMaterial({ color: driverColors?.helmetHex || accentHex, roughness: 0.2, metalness: 0.5 });
     const visorMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.2, metalness: 0.5 });
     driverHeadPivot = new three.Group();
-    driverHeadPivot.position.set(0, 0.36, -0.15);
-    // Torso, contoured shoulders, racing harness stripes, bent steering arms & gloves (relative to waist pivot y=0.36)
+    driverHeadPivot.position.set(0, 0.325, -0.15);
+    // Torso seated flush on cushion, shoulders, harness, bent steering arms & gloves (1 draw total!)
     place(driverHeadPivot, new three.Mesh(softBox(three, 0.37, 0.36, 0.24, 0.06), suitPbr), 0, 0.105, 0, -0.16);
-    place(driverHeadPivot, new three.Mesh(softBox(three, 0.46, 0.12, 0.22, 0.045), suitPbr), 0, 0.23, -0.01, -0.14);
+    place(driverHeadPivot, new three.Mesh(softBox(three, 0.44, 0.12, 0.22, 0.045), suitPbr), 0, 0.23, -0.01, -0.14);
     const armGeo = new three.CylinderGeometry(0.042, 0.038, 0.34, 7);
     const gloveGeo = softBox(three, 0.065, 0.055, 0.075, 0.018);
     for (const s of [-1, 1] as const) {
       place(driverHeadPivot, new three.Mesh(new three.BoxGeometry(0.048, 0.32, 0.255), accentMat), s * 0.085, 0.115, 0.005, -0.16);
-      place(driverHeadPivot, new three.Mesh(armGeo, suitPbr), s * 0.19, 0.14, 0.17, Math.PI * 0.42, 0, -s * 0.24);
-      place(driverHeadPivot, new three.Mesh(gloveGeo, visorMat), s * 0.115, 0.155, 0.315);
+      place(driverHeadPivot, new three.Mesh(armGeo, suitPbr), s * 0.18, 0.16, 0.17, Math.PI * 0.42, 0, -s * 0.24);
+      place(driverHeadPivot, new three.Mesh(gloveGeo, visorMat), s * 0.11, 0.185, 0.31);
     }
     place(driverHeadPivot, new three.Mesh(new three.BoxGeometry(0.08, 0.06, 0.05), visorMat), 0, 0.08, 0.13);
     // Aero finned helmet, racing crest, wraparound F1 visor, brow strip & neck collar (same PBR tier -> stays 1 draw!)
@@ -206,14 +214,14 @@ export function buildSculptedGoKartMesh(
   const wt = getChassisWheelTuning(chassisId);
   const buildFrontWheel = (x: number): THREE.Group => {
     const pivot = new three.Group();
-    pivot.position.set(x, wt.frontR, 0.54);
+    pivot.position.set(x, wt.frontR - 0.34, 0.54);
     addF1WheelParts(pivot, wt.frontR, wt.frontW, 0);
     optimizeStaticSubtree(three, pivot, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
-    group.add(pivot);
+    chassisPivot.add(pivot);
     return pivot;
   };
   const rearAxle = new three.Group();
-  rearAxle.position.set(0, wt.rearR, -0.54);
+  rearAxle.position.set(0, wt.rearR - 0.34, -0.54);
   addF1WheelParts(rearAxle, wt.rearR, wt.rearW, -wt.rearX);
   addF1WheelParts(rearAxle, wt.rearR, wt.rearW, wt.rearX);
   // Steel rear axle shaft + cross-drilled spinning brake disc
@@ -221,7 +229,7 @@ export function buildSculptedGoKartMesh(
   place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.135, 0.135, 0.024, 14), rimMat), -0.26, 0, 0, 0, 0, Math.PI / 2);
   place(rearAxle, new three.Mesh(new three.CylinderGeometry(0.07, 0.07, 0.03, 10), gunMat), -0.26, 0, 0, 0, 0, Math.PI / 2);
   optimizeStaticSubtree(three, rearAxle, { mergeVertexColors: true, keepRootDynamic: true, freezeMatrices: false, disposeReplaced: true });
-  group.add(rearAxle);
+  chassisPivot.add(rearAxle);
   const frontWheels = [buildFrontWheel(-wt.frontX), buildFrontWheel(wt.frontX)];
   const rearWheels = [rearAxle];
 
@@ -307,47 +315,52 @@ export function buildSculptedGoKartMesh(
     }
   };
 
-  return { group, bodyPivot, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity, setStarOverdrive, setCloakMode };
+  return { group, chassisPivot, bodyPivot, shadowMesh, frontWheels, rearWheels, steerWheelPivot, driverHeadPivot, boostGlowMat, flamePair, setBoostIntensity, setStarOverdrive, setCloakMode };
 }
 
 /** Zero-GC per-frame pose & expressive driver animation for a `BuiltGoKartRig`. */
 export function poseSculptedGoKartRig(
-  rig: BuiltGoKartRig, x: number, y: number, z: number, yaw: number, steer: number,
+  rig: BuiltGoKartRig, x: number, elevY: number, hopY: number, z: number, yaw: number, steer: number,
   spin: number, roll: number, pitch: number, trickRoll: number, boost: number, stage: 0 | 1 | 2 | 3,
   starActive: boolean, megaActive: boolean, cloakActive: boolean, celebrate: boolean,
   dizzy: number, nowSec: number, idx: number,
 ): void {
-  rig.group.position.set(x, 0.03 + y, z);
+  // Keep root & contact shadow firmly grounded at track elevation while chassisPivot lifts & barrel-rolls with ALL 4 wheels!
+  rig.group.position.set(x, 0.03 + elevY, z);
   rig.group.rotation.y = yaw;
   const targetScale = megaActive ? 1.42 : 1.0;
   const curScale = rig.group.scale.x + (targetScale - rig.group.scale.x) * 0.18;
   rig.group.scale.setScalar(Math.abs(curScale - targetScale) < 0.005 ? targetScale : curScale);
-  rig.bodyPivot.rotation.z = roll + trickRoll;
-  rig.bodyPivot.rotation.x = pitch;
+  const shadowScale = Math.max(0.42, 1 - hopY * 0.1);
+  rig.shadowMesh.scale.setScalar(shadowScale);
+  rig.chassisPivot.position.y = 0.34 + hopY;
+  rig.chassisPivot.rotation.z = roll + trickRoll;
+  rig.chassisPivot.rotation.x = pitch;
   rig.steerWheelPivot.rotation.z = -steer * 1.45;
   if (rig.driverHeadPivot) {
-    const normalY = steer * 0.54;
-    const normalZ = -steer * 0.42 - roll * 0.55;
-    const boostTuck = boost > 0.65 ? 0.14 : 0;
+    const normalY = steer * 0.24;
+    const normalZ = -steer * 0.22 - roll * 0.32;
+    const boostTuck = boost > 0.65 ? 0.1 : 0;
     if (dizzy > 0.005) {
-      rig.driverHeadPivot.position.y = 0.36;
-      rig.driverHeadPivot.rotation.y = normalY * (1 - dizzy) + Math.sin(nowSec * 10.5 + idx) * 0.58 * dizzy;
-      rig.driverHeadPivot.rotation.z = normalZ * (1 - dizzy) + Math.sin(nowSec * 14.2 + idx * 1.7) * 0.44 * dizzy;
-      rig.driverHeadPivot.rotation.x = Math.cos(nowSec * 11.4 + idx) * 0.24 * dizzy;
+      rig.driverHeadPivot.position.y = 0.325;
+      rig.driverHeadPivot.rotation.y = normalY * (1 - dizzy) + Math.sin(nowSec * 10.5 + idx) * 0.38 * dizzy;
+      rig.driverHeadPivot.rotation.z = normalZ * (1 - dizzy) + Math.sin(nowSec * 14.2 + idx * 1.7) * 0.28 * dizzy;
+      rig.driverHeadPivot.rotation.x = Math.cos(nowSec * 11.4 + idx) * 0.16 * dizzy;
     } else if (celebrate) {
-      rig.driverHeadPivot.position.y = 0.36 + Math.abs(Math.sin(nowSec * 7.5)) * 0.085;
-      rig.driverHeadPivot.rotation.y = Math.sin(nowSec * 3.8) * 0.45;
-      rig.driverHeadPivot.rotation.z = Math.sin(nowSec * 7.5) * 0.16;
-      rig.driverHeadPivot.rotation.x = -0.08;
+      rig.driverHeadPivot.position.y = 0.325 + Math.abs(Math.sin(nowSec * 7.5)) * 0.045;
+      rig.driverHeadPivot.rotation.y = Math.sin(nowSec * 3.8) * 0.26;
+      rig.driverHeadPivot.rotation.z = Math.sin(nowSec * 7.5) * 0.1;
+      rig.driverHeadPivot.rotation.x = -0.05;
     } else {
-      rig.driverHeadPivot.position.y = 0.36;
+      rig.driverHeadPivot.position.y = 0.325;
       rig.driverHeadPivot.rotation.y = normalY;
       rig.driverHeadPivot.rotation.z = normalZ;
       rig.driverHeadPivot.rotation.x = boostTuck;
     }
   }
-  for (let i = 0; i < rig.frontWheels.length; i += 1) { rig.frontWheels[i]!.rotation.y = steer; rig.frontWheels[i]!.rotation.x = spin; }
-  for (let i = 0; i < rig.rearWheels.length; i += 1) rig.rearWheels[i]!.rotation.x = spin;
+  const wheelSpinFinal = trickRoll > 0.01 ? spin + trickRoll * 2.5 : spin;
+  for (let i = 0; i < rig.frontWheels.length; i += 1) { rig.frontWheels[i]!.rotation.y = steer; rig.frontWheels[i]!.rotation.x = wheelSpinFinal; }
+  for (let i = 0; i < rig.rearWheels.length; i += 1) rig.rearWheels[i]!.rotation.x = wheelSpinFinal;
   rig.setBoostIntensity(boost, stage);
   rig.setStarOverdrive(starActive, nowSec);
   rig.setCloakMode(cloakActive, nowSec);

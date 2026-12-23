@@ -168,7 +168,7 @@ export function activateKartPowerItem(
     setBanner(state, "SHELL FIRED!", 0.95);
   } else if (item === "blue-shell") {
     const targetId = state.rivals.length > 0 ? findRaceLeaderId(state.rivals, len) : "player";
-    spawnKartBlueShell(state.blueShell, "player", targetId, state.arcDist, state.lateral, state.x, state.z, state.yaw);
+    spawnKartBlueShell(state.blueShell, "player", targetId, state.arcDist, state.lateral, state.x, state.z, state.yaw, state.elevationY);
     state.globalChaosCooldown = 18;
     setBanner(state, "SPINY SHELL LAUNCHED!", 1.25);
   } else if (item === "shield") {

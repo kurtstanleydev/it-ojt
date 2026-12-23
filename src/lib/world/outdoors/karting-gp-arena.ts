@@ -76,8 +76,14 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
   for (let i = 0; i <= count; i += 1) {
     const k = i % count; const p = ring[k]!; const v = arcA[i]! * 0.19;
     const py = ys[k] ?? 0; const hw = hws[k] ?? track.trackHalfWidth;
+    // True slope-aligned normal for crisp sun shading across 14m viaducts & hills (0 extra draws!)
+    const prevK = (k - 1 + count) % count; const nxtK = (k + 1) % count;
+    const sl = ((ys[nxtK] ?? 0) - (ys[prevK] ?? 0)) / Math.max(1, Math.hypot(ring[nxtK]!.x - ring[prevK]!.x, ring[nxtK]!.z - ring[prevK]!.z));
+    const tx = -rzA[k]!; const tz = rxA[k]!;
+    const nLen = Math.hypot(tx * sl, 1, tz * sl) || 1;
+    const nx = (-tx * sl) / nLen; const ny = 1 / nLen; const nz = (-tz * sl) / nLen;
     pos.push(p.x - rxA[k]! * hw, py + 0.03, p.z - rzA[k]! * hw, p.x + rxA[k]! * hw, py + 0.03, p.z + rzA[k]! * hw);
-    norm.push(0, 1, 0, 0, 1, 0); uvs.push(0, v, 1, v);
+    norm.push(nx, ny, nz, nx, ny, nz); uvs.push(0, v, 1, v);
     if (i < count) {
       idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
       const nxt = (i + 1) % count;
@@ -87,19 +93,25 @@ function buildGpRibbonAndCurbs(three: typeof THREE, track: KartTrackSpec, anisot
         const p2 = ring[nxt]!;
         const railH = 0.88;
         for (const s of [-1, 1] as const) {
-          const edge0 = hw + 0.72;
-          const edge1 = hw2 + 0.72;
+          const edge0 = hw + 0.72; const edge1 = hw2 + 0.72;
           const x0 = p.x + rxA[k]! * edge0 * s; const z0 = p.z + rzA[k]! * edge0 * s;
           const x1 = p2.x + rxA[nxt]! * edge1 * s; const z1 = p2.z + rzA[nxt]! * edge1 * s;
-          // Outer viaduct skirt + raised 0.88m safety parapet guardrail (both faces visible from track!)
+          // Outer viaduct skirt + raised 0.88m safety parapet guardrail
           wallPos.push(x0, py + railH, z0, x0, 0, z0, x1, py2 + railH, z1, x1, 0, z1);
           for (let q = 0; q < 4; q += 1) wallNorm.push(rxA[k]! * s, 0, rzA[k]! * s);
           wallIdx.push(...(s > 0 ? [wv, wv + 1, wv + 2, wv + 1, wv + 3, wv + 2] : [wv, wv + 2, wv + 1, wv + 1, wv + 2, wv + 3]));
           wv += 4;
-          // Inner facing guardrail wall facing inward toward the asphalt so drivers clearly see bridge boundaries
+          // Inner facing guardrail wall
           wallPos.push(x0, py + railH, z0, x0, py + 0.02, z0, x1, py2 + railH, z1, x1, py2 + 0.02, z1);
           for (let q = 0; q < 4; q += 1) wallNorm.push(-rxA[k]! * s, 0, -rzA[k]! * s);
           wallIdx.push(...(s > 0 ? [wv, wv + 2, wv + 1, wv + 1, wv + 2, wv + 3] : [wv, wv + 1, wv + 2, wv + 1, wv + 3, wv + 2]));
+          wv += 4;
+          // Continuous viaduct shoulder deck closing the 0.72m edge gap + top rail cap (0 extra draws!)
+          const ix0 = p.x + rxA[k]! * hw * s; const iz0 = p.z + rzA[k]! * hw * s;
+          const ix1 = p2.x + rxA[nxt]! * hw2 * s; const iz1 = p2.z + rzA[nxt]! * hw2 * s;
+          wallPos.push(ix0, py + 0.025, iz0, x0, py + 0.025, z0, ix1, py2 + 0.025, iz1, x1, py2 + 0.025, z1);
+          for (let q = 0; q < 4; q += 1) wallNorm.push(0, 1, 0);
+          wallIdx.push(...(s > 0 ? [wv, wv + 1, wv + 2, wv + 1, wv + 3, wv + 2] : [wv, wv + 2, wv + 1, wv + 1, wv + 2, wv + 3]));
           wv += 4;
         }
       }
@@ -251,12 +263,12 @@ export function buildFullScaleKartGpArena(
   const padTex = makeBoostPadTexture(three, anisotropy);
   const boostPadMat = new three.MeshStandardMaterial({
     map: padTex, emissive: "#38BDF8", emissiveMap: padTex, emissiveIntensity: 0.72, roughness: 0.35,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
   });
   for (const pad of track.boostPads) {
     const padMesh = new three.Mesh(new three.PlaneGeometry(3.2, 5.4), boostPadMat);
     padMesh.rotation.order = "YXZ"; padMesh.rotation.y = pad.yaw + Math.PI; padMesh.rotation.x = -Math.PI / 2;
-    padMesh.position.set(pad.x, (pad.y ?? 0) + 0.046, pad.z);
+    padMesh.position.set(pad.x, (pad.y ?? 0) + 0.058, pad.z);
     staticGroup.add(padMesh);
   }
 
@@ -390,7 +402,7 @@ export function buildFullScaleKartGpArena(
         ? 0.78 + Math.sin(nowSec * 6) * 0.18
         : frame.boostActive ? 1 : frame.turboStage > 0 ? 0.54 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
       poseSculptedGoKartRig(
-        playerRig, frame.player.x, frame.player.elevationY + frame.player.hopY, frame.player.z, frame.player.visualYaw,
+        playerRig, frame.player.x, frame.player.elevationY, frame.player.hopY, frame.player.z, frame.player.visualYaw,
         frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch,
         frame.player.trickRoll, boostT, isVictory && winnerIsPlayer ? 2 : frame.turboStage,
         frame.player.starActive, frame.player.megaActive, frame.player.cloakActive, isVictory && winnerIsPlayer,
@@ -402,7 +414,7 @@ export function buildFullScaleKartGpArena(
         rig.group.visible = Boolean(rv);
         const isWinningRival = isVictory && frame.winnerRivalIndex === i;
         if (rv) poseSculptedGoKartRig(
-          rig, rv.x, rv.elevationY + rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, 0,
+          rig, rv.x, rv.elevationY, rv.hopY, rv.z, rv.visualYaw, rv.steerAngle, rv.wheelSpin, rv.bodyRoll, rv.bodyPitch, rv.trickRoll,
           isWinningRival ? 0.85 : rv.boostActive ? 0.9 : 0, isWinningRival ? 2 : 1,
           rv.starActive, rv.megaActive, rv.cloakActive, isWinningRival, rv.dizzyIntensity, nowSec, i + 1,
         );

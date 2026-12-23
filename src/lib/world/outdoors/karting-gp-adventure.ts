@@ -166,6 +166,7 @@ export function addGpAdventureSetpieces(
     staticGroup.add(g);
   }
   for (const sg of track.nonLinear.slalomGates) {
+    if (sg.lap3Only) continue;
     const g = new three.Group();
     g.position.set(sg.x, sg.y, sg.z);
     g.rotation.y = sg.yaw;

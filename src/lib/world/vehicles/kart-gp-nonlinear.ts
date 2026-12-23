@@ -164,12 +164,12 @@ export function buildTrackNonLinearFeatures(
     if (pickedShort.length >= 2) break;
     if (pickedShort.some((p) => Math.min(Math.abs(p - cand.idx), n - Math.abs(p - cand.idx)) < 34)) continue;
     pickedShort.push(cand.idx);
-    const entry = placeSpotOnSpline(pts, (cand.idx - 4 + n) % n, cand.side * 8.6);
-    const apex = placeSpotOnSpline(pts, cand.idx, cand.side * 12.2);
+    const entry = placeSpotOnSpline(pts, (cand.idx - 3 + n) % n, cand.side * 10.8);
+    const apex = placeSpotOnSpline(pts, (cand.idx - 1 + n) % n, cand.side * 15.2);
     projectOntoGpLoopInto(loop, entry.x, entry.z, _projScratch);
     shortcuts.push({
       entryX: entry.x, entryY: _projScratch.cy ?? 0, entryZ: entry.z, entryYaw: entry.yaw,
-      midX: apex.x, midY: 0, midZ: apex.z, radius: 10.6,
+      midX: apex.x, midY: 0, midZ: apex.z, radius: 7.4,
     });
   }
 
@@ -337,8 +337,8 @@ export function stepKartNonLinearFeatures(
     state.abilityCharge = Math.min(1, state.abilityCharge + 0.14 * dt);
   }
 
-  // 3. Split-Island Central Divider Deflection (gently pushes kart into Left or Right lane — never traps!)
-  if (state.airY < 1.2) {
+  // 3. Split-Island Central Divider Deflection (matches full 2.45m visual height + smooth minimum-axis push!)
+  if (state.airY < 2.45) {
     for (let i = 0; i < features.splitIslands.length; i += 1) {
       const isl = features.splitIslands[i]!;
       const dx = state.x - isl.x;
@@ -347,14 +347,22 @@ export function stepKartNonLinearFeatures(
       const s = Math.sin(isl.yaw);
       const lx = dx * c - dz * s;
       const lz = dx * s + dz * c;
-      const padX = isl.halfWidth + 0.85;
-      const padZ = isl.halfLen + 0.85;
+      const padX = isl.halfWidth + 0.82;
+      const padZ = isl.halfLen + 0.82;
       if (Math.abs(lx) < padX && Math.abs(lz) < padZ) {
-        const pushSign = lx >= 0 ? 1 : -1;
-        const pushOut = (padX - Math.abs(lx) + 0.12) * pushSign;
-        state.x += pushOut * c;
-        state.z -= pushOut * s;
-        state.speedKph *= 0.92;
+        const penX = padX - Math.abs(lx);
+        const penZ = padZ - Math.abs(lz);
+        if (penZ < penX && penZ < 1.1) {
+          const pushZ = (penZ + 0.14) * (lz >= 0 ? 1 : -1);
+          state.x += pushZ * s;
+          state.z += pushZ * c;
+        } else {
+          const pushSign = lx >= 0 ? 1 : -1;
+          const pushOut = Math.min(1.4, penX + 0.12) * pushSign;
+          state.x += pushOut * c;
+          state.z -= pushOut * s;
+        }
+        state.speedKph *= 0.88;
       }
     }
   }

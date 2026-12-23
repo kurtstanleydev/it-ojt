@@ -147,4 +147,52 @@ describe("Karting GP Milestone 1 — Gameplay Craft, Bug Fixes & AI Parity", () 
     snap = snapshotKartRaceFrame(st);
     expect(snap.items.vfxEventKind).toBe("frost");
   });
+
+  it("flips all 4 wheels inside chassisPivot during airtricks, keeps shadow grounded, and choreographs 3-2-1 intro montage", async () => {
+    const prevDoc = globalThis.document;
+    const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop: () => {} }) });
+    (globalThis as unknown as { document: unknown }).document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => noopCtx }),
+    };
+    try {
+    const THREE = await import("three");
+    const { buildSculptedGoKartMesh, poseSculptedGoKartRig } = await import("@/lib/world/outdoors/karting-models");
+    const { computeKartIntroCameraInto } = await import("@/lib/world/vehicles/kart-intro-montage");
+    const { evalCrusherInto } = await import("@/lib/world/vehicles/kart-gp-hazards");
+    const { snapshotKartRaceFrame } = await import("@/lib/world/vehicles/kart-snapshot");
+
+    const rig = buildSculptedGoKartMesh(THREE, "#EF4444", "#F8FAFC", "01", true, 1, undefined, "apex-f1");
+    expect(rig.frontWheels.every((w) => w.parent === rig.chassisPivot)).toBe(true);
+    expect(rig.rearWheels.every((w) => w.parent === rig.chassisPivot)).toBe(true);
+    expect(rig.shadowMesh.parent).toBe(rig.group);
+
+    poseSculptedGoKartRig(rig, 10, 4.0, 2.5, 20, 0, 0, 1.0, 0, -0.1, Math.PI, 0.8, 2, false, false, false, false, 0, 1.0, 0);
+    expect(rig.group.position.y).toBeCloseTo(4.03, 2); // shadow stays grounded at elevationY!
+    expect(rig.chassisPivot.position.y).toBeCloseTo(2.84, 2); // kart + wheels lift by hopY!
+    expect(rig.chassisPivot.rotation.z).toBeCloseTo(Math.PI, 2); // entire kart + wheels flip!
+    expect(rig.frontWheels[0]!.rotation.x).toBeGreaterThan(1.0); // wheels spin fast during airtrick!
+    expect(rig.shadowMesh.scale.x).toBeLessThan(0.9);
+
+    // Crusher does not phantom-crush when 4.6m overhead (t = 0)
+    const crOut = { phase: "up" as const, heightY: 4.6, crushing: false, warnIntensity: 0 };
+    evalCrusherInto({ x: 0, z: 0, yaw: 0, halfWidth: 2.8, periodSec: 4.6, downDurSec: 1.4, warnDurSec: 1.0, phaseOffsetSec: 0 }, 0, crOut);
+    expect(crOut.crushing).toBe(false);
+
+    // 3-2-1 Pre-race Intro Montage smoothly converges across 3 shots to chase-cam at cd=0
+    const st = createKartRaceState({ mode: "gp", difficulty: "pro", trackId: "ojt-international" });
+    const cam = { camX: 0, camY: 0, camZ: 0, lookX: 0, lookY: 0, lookZ: 0, upX: 0, upY: 1, upZ: 0, fov: 46 };
+    st.countdownSec = 2.8;
+    computeKartIntroCameraInto(cam, snapshotKartRaceFrame(st), 16 / 9, false);
+    expect(cam.camY).toBeGreaterThan(3.0); // Shot 1 high grid flyover
+    st.countdownSec = 1.5;
+    computeKartIntroCameraInto(cam, snapshotKartRaceFrame(st), 16 / 9, false);
+    expect(cam.camY).toBeLessThan(2.0); // Shot 2 low hero close-up
+    st.countdownSec = 0.0;
+    const snap0 = snapshotKartRaceFrame(st);
+    computeKartIntroCameraInto(cam, snap0, 16 / 9, false);
+    expect(cam.camY).toBeCloseTo(snap0.player.elevationY + 2.75, 2); // Exact chase-cam lock!
+    } finally {
+      (globalThis as unknown as { document: unknown }).document = prevDoc;
+    }
+  });
 });

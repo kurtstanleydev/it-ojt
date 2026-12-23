@@ -303,10 +303,10 @@ export function spawnKartShell(
   s.x = kx + Math.sin(kyaw) * 2.4; s.z = kz + Math.cos(kyaw) * 2.4; s.yaw = kyaw; s.speedMps = 40; s.lifeTimer = 6.5;
 }
 export function spawnKartBlueShell(
-  shell: KartBlueShellProjectile, ownerId: string, targetId: string, arcDist: number, laneOffset: number, kx: number, kz: number, kyaw: number,
+  shell: KartBlueShellProjectile, ownerId: string, targetId: string, arcDist: number, laneOffset: number, kx: number, kz: number, kyaw: number, elevY = 0,
 ): void {
   shell.active = true; shell.ownerId = ownerId; shell.targetId = targetId; shell.arcDist = arcDist + 3.0; shell.laneOffset = laneOffset;
-  shell.x = kx + Math.sin(kyaw) * 2.6; shell.y = 2.6; shell.z = kz + Math.cos(kyaw) * 2.6; shell.yaw = kyaw;
+  shell.x = kx + Math.sin(kyaw) * 2.6; shell.y = elevY + 2.6; shell.z = kz + Math.cos(kyaw) * 2.6; shell.yaw = kyaw;
   shell.diving = false; shell.diveTimer = 0; shell.lifeTimer = 11.0;
 }
 
@@ -329,7 +329,7 @@ export function stepKartShellProjectiles(pool: KartShellProjectile[], loop: Prec
     let bestAhead = 42; let targetLane = sh.laneOffset;
     for (let r = 0; r < racers.length; r += 1) {
       const target = racers[r]!;
-      if (target.id === sh.ownerId) continue;
+      if (target.id === sh.ownerId || target.airY > 1.85) continue;
       const ahead = ((target.arcDist - sh.arcDist) % len + len) % len;
       if (ahead > 0.5 && ahead < bestAhead) { bestAhead = ahead; targetLane = target.laneOffset; }
     }
@@ -340,7 +340,7 @@ export function stepKartShellProjectiles(pool: KartShellProjectile[], loop: Prec
     sh.yaw = _shellSample.yaw;
     for (let r = 0; r < racers.length; r += 1) {
       const target = racers[r]!;
-      if (target.id === sh.ownerId) continue;
+      if (target.id === sh.ownerId || target.airY > 1.85) continue;
       if ((target.x - sh.x) ** 2 + (target.z - sh.z) ** 2 <= 1.85 * 1.85) {
         sh.active = false;
         if (target.starActive || target.shielded) target.onBlocked(); else target.onHit();
@@ -360,7 +360,7 @@ export function stepKartFireworks(pool: KartFireworkProjectile[], racers: Readon
     fw.z += Math.cos(fw.yaw) * fw.speedMps * dt;
     for (let r = 0; r < racers.length; r += 1) {
       const target = racers[r]!;
-      if (target.id === fw.ownerId) continue;
+      if (target.id === fw.ownerId || target.airY > 1.85) continue;
       if ((target.x - fw.x) ** 2 + (target.z - fw.z) ** 2 <= 2.35 * 2.35) {
         fw.active = false;
         for (let k = 0; k < racers.length; k += 1) {

@@ -199,9 +199,11 @@ function compileTrack(bp: RawTrackBlueprint): KartTrackSpec {
     const p = placeSpotOnSpline(splinePoints, idx, lat);
     return { x: p.x, z: p.z, radius: 0.72 };
   });
-  const sweepers = bp.sweepers.map(([idx, amp, speedRad, phase]) =>
-    placeSweeperOnSpline(splinePoints, idx, amp * 1.32, speedRad, phase),
-  );
+  const sweepers = bp.sweepers.map(([idx, amp, speedRad, phase]) => {
+    const localHw = loop.halfWidths[((idx % loop.halfWidths.length) + loop.halfWidths.length) % loop.halfWidths.length] ?? GP_TRACK_HALF_WIDTH_M;
+    const safeAmp = Math.min(amp * 1.32, Math.max(3.2, localHw - 1.55));
+    return placeSweeperOnSpline(splinePoints, idx, safeAmp, speedRad, phase);
+  });
   const pulseHazards = bp.pulseHazards.map(
     ([idx, lat, radius, periodSec, activeDurSec, warnDurSec, phaseOffsetSec]) => {
       const p = placeSpotOnSpline(splinePoints, idx, lat);

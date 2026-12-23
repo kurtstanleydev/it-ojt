@@ -258,9 +258,11 @@ export function snapshotKartRaceFrame(state: KartRaceState, out?: KartRaceLiveFr
     const rv = state.rivals[i]!;
     const rvSpin = computeEasedSpinYaw(rv.spinOutTimer, rv.spinOutDuration, rv.spinOutDir);
     const rvWobble = rv.spinOutTimer > 0 ? Math.sin(rv.spinOutTimer * 24 + i) * 0.16 : 0;
+    const rvSlopePitch = -Math.atan(rv.slope ?? 0) * 0.85;
+    const rvTrickRoll = (rv.trickTimer ?? 0) > 0 ? (1 - (rv.trickTimer ?? 0) / 0.56) * Math.PI * 2 : 0;
     writePose(
       t.rivals[i]!, rv.x, rv.y, rv.z, rv.yaw, rv.yaw + rvSpin, rv.steerAngle, rv.wheelSpin, rv.airY,
-      rv.bodyRoll + rvWobble, rv.airY > 0.05 ? -0.15 : rv.boostTimer > 0 ? -0.04 : 0, 0, rv.speedKph,
+      rv.bodyRoll + rvWobble, (rv.airY > 0.05 ? -0.15 : rv.boostTimer > 0 ? -0.04 : 0) + rvSlopePitch, rvTrickRoll, rv.speedKph,
       rv.boostTimer > 0 || rv.starTimer > 0, rv.shieldTimer > 0, rv.starTimer > 0, false, false,
       false, false, rv.freezeTimer > 0,
       rv.spinOutTimer > 0, computeDizzyIntensity(rv.dizzyTimer),

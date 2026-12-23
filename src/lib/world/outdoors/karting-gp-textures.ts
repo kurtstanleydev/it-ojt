@@ -56,11 +56,11 @@ export function makeGpGroundTex(three: typeof THREE, biome: KartTrackBiome, anis
         ctx.fillRect(hash2d(i, 1, 117) * 256, hash2d(i, 2, 117) * 256, 2, 2);
       }
     } else {
-      ctx.fillStyle = "#478C49"; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = "#539E54";
+      ctx.fillStyle = "#4A8F4C"; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = "#509752";
       for (let x = 0; x < 256; x += 64) ctx.fillRect(x, 0, 32, 256);
       for (let i = 0; i < 900; i += 1) {
-        ctx.fillStyle = i % 3 === 0 ? "rgba(210,248,165,0.1)" : i % 3 === 1 ? "rgba(18,52,24,0.12)" : "rgba(72,144,68,0.14)";
+        ctx.fillStyle = i % 3 === 0 ? "rgba(210,248,165,0.09)" : i % 3 === 1 ? "rgba(18,52,24,0.11)" : "rgba(72,144,68,0.12)";
         ctx.fillRect(hash2d(i, 1, 119) * 256, hash2d(i, 2, 119) * 256, 3, 2);
       }
     }
@@ -101,7 +101,7 @@ export function makeGpAsphaltTex(three: typeof THREE, biome: KartTrackBiome, ani
         ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.055)" : i % 3 === 1 ? "rgba(0,0,0,0.14)" : "rgba(110,124,142,0.07)";
         ctx.fillRect(x, y, i % 5 === 0 ? 2.5 : 1.6, 1.8);
       }
-      // Dual feathered dark rubbered racing grooves + subtle marble specks near shoulders
+      // Dual feathered dark rubbered racing grooves + shoulder marble wear (no harsh repeating seam!)
       for (const rx of [118, 326] as const) {
         const g = ctx.createLinearGradient(rx, 0, rx + 72, 0);
         g.addColorStop(0, "rgba(10,13,19,0)");
@@ -110,11 +110,11 @@ export function makeGpAsphaltTex(three: typeof THREE, biome: KartTrackBiome, ani
         ctx.fillStyle = g;
         ctx.fillRect(rx, 0, 72, 512);
       }
-      ctx.strokeStyle = "rgba(10,12,18,0.28)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 256); ctx.lineTo(512, 256);
-      ctx.stroke();
+      for (let i = 0; i < 420; i += 1) {
+        const sx = i % 2 === 0 ? 22 + hash2d(i, 3, 127) * 58 : 432 + hash2d(i, 3, 127) * 58;
+        ctx.fillStyle = "rgba(15,23,42,0.18)";
+        ctx.fillRect(sx, hash2d(i, 4, 127) * 512, 3, 3);
+      }
     }
     if (biome === "touge") {
       ctx.fillStyle = "#FACC15";
@@ -176,11 +176,11 @@ export function makeGpRunoffTex(three: typeof THREE, biome: KartTrackBiome, anis
     } else {
       ctx.fillStyle = biome === "coastal" ? "#EBD5A7" : "#C9B796";
       ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = "rgba(130,108,78,0.22)";
-      for (let y = 0; y < 128; y += 8) ctx.fillRect(0, y, 128, 3);
-      for (let i = 0; i < 320; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,248,232,0.25)" : "rgba(92,76,54,0.24)";
-        ctx.fillRect((i * 37) % 128, (i * 61) % 128, 2, 2);
+      ctx.fillStyle = "rgba(130,108,78,0.16)";
+      for (let y = 0; y < 128; y += 8) ctx.fillRect(0, y, 128, 2);
+      for (let i = 0; i < 380; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,248,232,0.28)" : "rgba(92,76,54,0.25)";
+        ctx.fillRect(hash2d(i, 1, 131) * 128, hash2d(i, 2, 131) * 128, 2.2, 2.2);
       }
     }
   }, { anisotropy });

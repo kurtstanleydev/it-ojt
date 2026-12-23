@@ -189,18 +189,20 @@ export function addGpPitComplexAndLandmarks(
   sbGroup.add(span, brFront, brBack);
   staticGroup.add(sbGroup);
 
-  // 4. Corner Warning Chevron Boards auto-placed outside the 4 sharpest turns (seated on local elevation)
+  // 4. Corner Warning Chevron Boards auto-placed outside the 4 sharpest turns (grounded w/ twin iron legs!)
   const chevTex = makeChevronBoardTex(three, anisotropy);
   const chevMat = new three.MeshLambertMaterial({ map: chevTex });
   for (const c of track.chevronSpots) {
-    const cy = (c.y ?? 0) + 1.5;
+    const g = new three.Group();
+    g.position.set(c.x, c.y ?? 0, c.z); g.rotation.y = c.yaw;
     const board = new three.Mesh(new three.BoxGeometry(6.8, 1.45, 0.18), ironMat);
-    board.position.set(c.x, cy, c.z);
-    board.rotation.y = c.yaw;
+    board.position.set(0, 1.5, 0);
     const face = new three.Mesh(new three.PlaneGeometry(6.5, 1.24), chevMat);
-    face.position.set(c.x + Math.sin(c.yaw) * 0.1, cy, c.z + Math.cos(c.yaw) * 0.1);
-    face.rotation.y = c.yaw;
-    staticGroup.add(board, face);
+    face.position.set(0, 1.5, 0.1);
+    const legL = new three.Mesh(new three.BoxGeometry(0.16, 1.55, 0.16), ironMat); legL.position.set(-2.4, 0.77, 0);
+    const legR = new three.Mesh(new three.BoxGeometry(0.16, 1.55, 0.16), ironMat); legR.position.set(2.4, 0.77, 0);
+    g.add(board, face, legL, legR);
+    staticGroup.add(g);
   }
 
   // 5. Stadium Floodlights cleanly outside the perimeter
@@ -378,10 +380,15 @@ export function buildBiomePerimeterScenery(
     enableInstancedFrustumCulling(trunks); enableInstancedFrustumCulling(fronds);
     const bayWater = new three.Mesh(
       new three.PlaneGeometry(340, 1080),
-      new three.MeshStandardMaterial({ color: "#0EA5E9", roughness: 0.22, metalness: 0.28 }),
+      new three.MeshStandardMaterial({
+        color: track.id === "siargao-sky-bridge" ? "#06B6D4" : "#0284C7",
+        roughness: 0.2,
+        metalness: 0.28,
+      }),
     );
     bayWater.rotation.x = -Math.PI / 2;
-    bayWater.position.set(-485, 0.05, 0);
+    // Shifted west (east edge x=-395) so coastal tracks (west to x=-366) never flood or z-fight!
+    bayWater.position.set(-565, -0.05, 0);
     group.add(trunks, fronds, bayWater);
   } else if (track.biome === "neon") {
     const towers = new three.InstancedMesh(

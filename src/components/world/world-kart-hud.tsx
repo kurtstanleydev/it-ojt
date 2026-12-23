@@ -299,7 +299,17 @@ export function WorldKartHud({
       ) : null}
 
       {!paused && (frame.status === "countdown" || showGo) ? (
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5">
+          {frame.status === "countdown" ? (
+            <div className="rounded-xl border border-zinc-700/80 bg-zinc-950/88 px-4 py-1.5 text-center shadow-lg">
+              <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-sky-300 uppercase">
+                {track.name} · {track.lengthKmLabel}
+              </div>
+              <div className="font-mono text-[10px] font-semibold tracking-wider text-zinc-300">
+                Hold Gas on 2 for Perfect Start
+              </div>
+            </div>
+          ) : null}
           <div className={cn("rounded-2xl border bg-zinc-950/92 px-7 py-3 font-mono text-5xl font-black tabular-nums shadow-2xl", showGo ? "border-emerald-400/80 text-emerald-400" : "border-amber-400/75 text-amber-300")}>
             {showGo ? "GO!" : Math.max(1, Math.ceil(frame.countdownSec))}
           </div>

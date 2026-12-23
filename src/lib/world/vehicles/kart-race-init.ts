@@ -166,7 +166,7 @@ export function stepKartBoxesAndPads(state: KartRaceState, track: KartTrackSpec,
     const chaosAllowed = state.globalChaosCooldown <= 0;
     for (let i = 0; i < state.itemBoxes.length; i += 1) {
       const box = state.itemBoxes[i]!;
-      if (box.respawnTimer > 0) continue;
+      if (box.respawnTimer > 0 || state.airY > 2.1) continue;
       if ((state.x - box.x) ** 2 + (state.z - box.z) ** 2 <= 2.15 * 2.15) {
         box.respawnTimer = state.lap >= 3 ? 3.5 : 5.0;
         state.boxSmashSeq += 1;
@@ -190,7 +190,11 @@ export function stepKartBoxesAndPads(state: KartRaceState, track: KartTrackSpec,
   if (state.status === "racing" && state.padCooldown <= 0 && state.airY <= 0.05) {
     for (let p = 0; p < track.boostPads.length; p += 1) {
       const pad = track.boostPads[p]!;
-      if ((state.x - pad.x) ** 2 + (state.z - pad.z) ** 2 <= 3.0 * 3.0) {
+      const dx = state.x - pad.x;
+      const dz = state.z - pad.z;
+      const c = Math.cos(pad.yaw);
+      const s = Math.sin(pad.yaw);
+      if (Math.abs(dx * c - dz * s) <= 1.95 && Math.abs(dx * s + dz * c) <= 2.95) {
         state.boostTimer = Math.max(state.boostTimer, 1.25);
         state.boostPeakKph = Math.max(state.boostPeakKph, 126);
         state.speedKph = Math.max(state.speedKph, 114);

@@ -206,7 +206,6 @@ export function evalCrusherInto(
   const liftTime = 0.55;
   if (t < spec.downDurSec) {
     out.phase = "down";
-    out.crushing = true;
     out.warnIntensity = 1;
     if (t < slamTime) {
       const u = t / slamTime;
@@ -214,10 +213,10 @@ export function evalCrusherInto(
     } else if (t > spec.downDurSec - liftTime) {
       const u = (t - (spec.downDurSec - liftTime)) / liftTime;
       out.heightY = GP_CRUSHER_DOWN_Y + (GP_CRUSHER_UP_Y - GP_CRUSHER_DOWN_Y) * u;
-      if (u > 0.35) out.crushing = false;
     } else {
       out.heightY = GP_CRUSHER_DOWN_Y;
     }
+    out.crushing = out.heightY <= 1.25;
     return out;
   }
   const warnStart = period - spec.warnDurSec;

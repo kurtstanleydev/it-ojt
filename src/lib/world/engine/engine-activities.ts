@@ -23,6 +23,7 @@ import {
 } from "@/lib/world/vehicles/kart-physics";
 import { cloneKartFrameForReact } from "@/lib/world/vehicles/kart-snapshot";
 import { getKartTrackSpec } from "@/lib/world/vehicles/kart-gp-tracks";
+import { applyKartIntroMontageCamera } from "@/lib/world/vehicles/kart-intro-montage";
 import { applyKartWinnerMontageCamera, resetActiveKartWinnerMontage, startActiveKartWinnerMontage } from "@/lib/world/vehicles/kart-winner-montage";
 
 const KART_INPUT_SCRATCH: KartRaceInput = { throttle: 0, brake: 0, drift: 0, steer: 0, useItem: false };
@@ -370,6 +371,10 @@ export function applyActivityCamera(ctx: EngineContext, dt: number): boolean {
   if (!ctx.activeInterior && ctx.activeKartFrame) {
     if (ctx.activeKartFrame.status === "finished") {
       applyKartWinnerMontageCamera(camera, orbit.lookAt, ctx.activeKartFrame, dt, ctx.reducedMotion);
+      return true;
+    }
+    if (ctx.activeKartFrame.status === "countdown") {
+      applyKartIntroMontageCamera(camera, orbit.lookAt, ctx.activeKartFrame, dt, ctx.reducedMotion);
       return true;
     }
     const p = ctx.activeKartFrame.player;

@@ -92,7 +92,7 @@ export function resolveKartTrackObstacles(
       evalSweeperWorldPosInto(sw, elapsedSec, _swPos);
       const dx = x - _swPos.x;
       const dz = z - _swPos.z;
-      const minD = sw.radius + 0.82;
+      const minD = Math.min(sw.radius, 0.88) + 0.78;
       const dSq = dx * dx + dz * dz;
       if (dSq < minD * minD) {
         res.sweeperVelDir = _swPos.velDir >= 0 ? 1 : -1;
@@ -138,18 +138,22 @@ export function resolveKartTrackObstacles(
     const s = Math.sin(cr.yaw);
     const lx = dx * c - dz * s;
     const lz = dx * s + dz * c;
-    if (Math.abs(lx) <= cr.halfWidth + 0.65 && Math.abs(lz) <= 1.85) {
+    if (Math.abs(lx) <= cr.halfWidth + 0.65 && Math.abs(lz) <= 1.85 && airY <= _crusherEval.heightY + 1.0) {
       if (shielded) res.crusherShieldBlocked = true;
       else res.hitCrusher = true;
       break;
     }
   }
 
-  // 4. Grounded Jump Ramps, Spring Launch Pads, Oil Slicks & Slalom Chicane Cones
+  // 4. Grounded Jump Ramps (exact 3.6m x 4.6m oriented box), Spring Launch Pads, Oil Slicks & Chicane Cones
   if (airY <= 0.04) {
     for (let i = 0; i < track.jumpRamps.length; i += 1) {
       const r = track.jumpRamps[i]!;
-      if ((x - r.x) ** 2 + (z - r.z) ** 2 <= 2.9 * 2.9) {
+      const dx = x - r.x;
+      const dz = z - r.z;
+      const c = Math.cos(r.yaw);
+      const s = Math.sin(r.yaw);
+      if (Math.abs(dx * c - dz * s) <= 2.1 && Math.abs(dx * s + dz * c) <= 2.55) {
         res.hitRamp = true;
         break;
       }
@@ -177,7 +181,7 @@ export function resolveKartTrackObstacles(
       const c = track.chicaneCones[i]!;
       const dx = x - c.x;
       const dz = z - c.z;
-      const minD = c.radius + 0.72;
+      const minD = Math.min(c.radius, 0.48) + 0.62;
       const dSq = dx * dx + dz * dz;
       if (dSq > 1e-5 && dSq < minD * minD) {
         const d = Math.sqrt(dSq);
