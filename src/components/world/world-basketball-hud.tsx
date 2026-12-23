@@ -70,7 +70,7 @@ export function WorldBasketballHud({
   const [fcResult, setFcResult] = useState<FullCourtMatchResult | null>(null);
   const fcKeysRef = useRef<Set<string>>(new Set());
   const fcStickRef = useRef({ mx: 0, mz: 0 });
-  const fcBtnRef = useRef({ shoot: false, drive: false, pass: false, steal: false, block: false, sw: false });
+  const fcBtnRef = useRef({ shoot: false, drive: false, pass: false, steal: false, block: false, sw: false, skill: false, fake: false });
 
   const [initK] = useState(() => createBasketballMatchState("kuroko"));
   const kSimRef = useRef(initK);
@@ -176,13 +176,17 @@ export function WorldBasketballHud({
         if (k === " " || k.startsWith("arrow")) e.preventDefault();
         fcKeysRef.current.add(k);
         if (k === " " && !e.repeat) fcBtnRef.current.block = true;
-        if (k === "shift" && !e.repeat) fcBtnRef.current.steal = true;
       } else if (!e.repeat && k === "q") { e.preventDefault(); fcBtnRef.current.pass = true; fcBtnRef.current.sw = true; }
-      else if (!e.repeat && k === "e") { e.preventDefault(); fcBtnRef.current.steal = true; fcBtnRef.current.drive = true; }
+      else if (!e.repeat && k === "e") { e.preventDefault(); fcBtnRef.current.skill = true; fcBtnRef.current.steal = true; }
+      else if (!e.repeat && k === "f") { e.preventDefault(); fcBtnRef.current.fake = true; }
+      else if (!e.repeat && k === "c") {
+        e.preventDefault();
+        camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast";
+        fcSimRef.current.camView = camViewRef.current;
+      }
     }
     function onUp(e: KeyboardEvent) {
-      const k = e.key.toLowerCase(); fcKeysRef.current.delete(k);
-      if (k === "e") fcBtnRef.current.drive = false;
+      fcKeysRef.current.delete(e.key.toLowerCase());
     }
     const clear = () => { fcKeysRef.current.clear(); fcBtnRef.current.shoot = false; fcBtnRef.current.drive = false; };
     window.addEventListener("keydown", onDown); window.addEventListener("keyup", onUp); window.addEventListener("blur", clear);
@@ -200,9 +204,12 @@ export function WorldBasketballHud({
       if (k.has("w") || k.has("arrowup")) mz -= 1; if (k.has("s") || k.has("arrowdown")) mz += 1;
       const inp: FullCourtInput = {
         moveX: mx, moveZ: mz, drive: k.has("shift") || fcBtnRef.current.drive, shootHeld: k.has(" ") || fcBtnRef.current.shoot,
-        passPressed: fcBtnRef.current.pass, stealPressed: fcBtnRef.current.steal, blockPressed: fcBtnRef.current.block, switchPressed: fcBtnRef.current.sw,
+        passPressed: fcBtnRef.current.pass, stealPressed: fcBtnRef.current.steal, blockPressed: fcBtnRef.current.block,
+        switchPressed: fcBtnRef.current.sw, skillPressed: fcBtnRef.current.skill, pumpFakePressed: fcBtnRef.current.fake,
+        camView: camViewRef.current,
       };
-      fcBtnRef.current.pass = false; fcBtnRef.current.steal = false; fcBtnRef.current.block = false; fcBtnRef.current.sw = false;
+      fcBtnRef.current.pass = false; fcBtnRef.current.steal = false; fcBtnRef.current.block = false;
+      fcBtnRef.current.sw = false; fcBtnRef.current.skill = false; fcBtnRef.current.fake = false;
       const sim = fcSimRef.current;
       const pState = practice.practiceRef.current;
       const practicingFc = pState?.id === "basketball-fullcourt";
@@ -427,6 +434,11 @@ export function WorldBasketballHud({
         frame={fcFrame}
         uiFx={uiFx}
         mode="solo"
+        onToggleCam={() => {
+          camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast";
+          fcSimRef.current.camView = camViewRef.current;
+          setFcFrame(snapshotFullCourtFrame(fcSimRef.current));
+        }}
         onOpenMenu={togglePause}
         onExit={onExit}
       />
@@ -447,8 +459,10 @@ export function WorldBasketballHud({
           onShootDown={() => { fcBtnRef.current.shoot = true; fcBtnRef.current.block = true; }}
           onShootUp={() => { fcBtnRef.current.shoot = false; }}
           onPassOrSwitch={() => { fcBtnRef.current.pass = true; fcBtnRef.current.sw = true; }}
-          onDriveDown={() => { fcBtnRef.current.drive = true; fcBtnRef.current.steal = true; }}
+          onDriveDown={() => { fcBtnRef.current.drive = true; }}
           onDriveUp={() => { fcBtnRef.current.drive = false; }}
+          onSkillMove={() => { fcBtnRef.current.skill = true; fcBtnRef.current.steal = true; }}
+          onPumpFake={() => { fcBtnRef.current.fake = true; }}
         />
       ) : (
         <div className={cn("pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4", uiFx.scrimClass)}>

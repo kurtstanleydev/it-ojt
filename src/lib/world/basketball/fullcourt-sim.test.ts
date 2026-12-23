@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import {
+  classifyFullCourtShot,
+  createFullCourtMatch,
+  EMPTY_FC_INPUT,
+  snapshotFullCourtFrame,
+  stepFullCourtMatch,
+} from "@/lib/world/basketball/fullcourt-sim";
+import {
+  FC_MAX_DX,
+  FC_MAX_DZ,
+  FC_MIN_DX,
+  FC_MIN_DZ,
+  FC_NORTH_RIM,
+  FC_SOUTH_RIM,
+} from "@/lib/world/basketball/fullcourt-types";
+
+describe("Pro Arena Full-Court Basketball simulation & realistic moves", () => {
+  it("uses expanded Pro Arena regulation court dimensions (14m × 22.8m, 3.05m rims)", () => {
+    expect(FC_MAX_DX - FC_MIN_DX).toBeGreaterThanOrEqual(14);
+    expect(FC_MAX_DZ - FC_MIN_DZ).toBeGreaterThanOrEqual(22);
+    expect(FC_NORTH_RIM.y).toBe(3.05);
+    expect(FC_SOUTH_RIM.y).toBe(3.05);
+
+    expect(classifyFullCourtShot(0, FC_NORTH_RIM.dz + 2.0, "blue")).toMatchObject({ inPaint: true, points: 2 });
+    expect(classifyFullCourtShot(0, FC_NORTH_RIM.dz + 7.2, "blue")).toMatchObject({ isThree: true, points: 3 });
+    expect(classifyFullCourtShot(0, FC_SOUTH_RIM.dz - 7.2, "red")).toMatchObject({ isThree: true, points: 3 });
+  });
+
+  it("triggers Euro-Step, Step-Back, Spin Move, Pump Fake, and Fadeaway cleanly", () => {
+    const sim = createFullCourtMatch("3v3", "solo", "u1", "Kurt", undefined, 777);
+    const me = sim.players.find((p) => p.id === sim.controlledPlayerId)!;
+
+    // 1. Step-Back when pulling away from North hoop in 2K view (+moveZ)
+    me.dx = 0;
+    me.dz = FC_NORTH_RIM.dz + 5.8;
+    stepFullCourtMatch(sim, 0.016, {
+      [me.id]: { ...EMPTY_FC_INPUT, moveZ: 1, skillPressed: true, camView: "2k" },
+    });
+    expect(me.action).toBe("stepback");
+
+    // 2. Euro-Step when driving toward rim inside 5.1m
+    me.crossCd = 0;
+    me.action = "dribble";
+    me.actionDur = 0;
+    me.dx = 0.4;
+    me.dz = FC_NORTH_RIM.dz + 4.2;
+    stepFullCourtMatch(sim, 0.016, {
+      [me.id]: { ...EMPTY_FC_INPUT, moveZ: -1, skillPressed: true, camView: "2k" },
+    });
+    expect(me.action).toBe("eurostep");
+
+    // 3. Pump Fake action
+    me.crossCd = 0;
+    me.action = "dribble";
+    me.actionDur = 0;
+    stepFullCourtMatch(sim, 0.016, {
+      [me.id]: { ...EMPTY_FC_INPUT, pumpFakePressed: true, camView: "2k" },
+    });
+    expect(me.action).toBe("pump-fake");
+
+    // 4. Fadeaway shot when pulling away from rim while releasing jumper
+    me.action = "dribble";
+    me.actionDur = 0;
+    me.dz = FC_NORTH_RIM.dz + 5.2;
+    stepFullCourtMatch(sim, 0.016, { [me.id]: { ...EMPTY_FC_INPUT, shootHeld: true, camView: "2k" } });
+    expect(me.charging).toBe(true);
+    me.meter = 0.68;
+    stepFullCourtMatch(sim, 0.016, { [me.id]: { ...EMPTY_FC_INPUT, moveZ: 1, shootHeld: false, camView: "2k" } });
+    expect(sim.ball.kind).toBe("shot");
+    expect(sim.ball.shotKind).toBe("fadeaway");
+  });
+
+  it("supports Broadcast <-> 2K camera view switching and smart bot spacing", () => {
+    const sim = createFullCourtMatch("3v3", "solo", "u1", "Kurt", undefined, 909);
+    stepFullCourtMatch(sim, 0.032, { [sim.controlledPlayerId]: { ...EMPTY_FC_INPUT, camView: "2k" } });
+    const snap = snapshotFullCourtFrame(sim);
+    expect(snap.camView).toBe("2k");
+    expect(snap.players).toHaveLength(6);
+  });
+});

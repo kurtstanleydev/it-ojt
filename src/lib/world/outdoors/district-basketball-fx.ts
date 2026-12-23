@@ -233,6 +233,8 @@ export function buildBasketballCourtFx(
   parent: THREE.Object3D,
   courtX: number,
   courtZ: number,
+  arcCenterDz = -1.72,
+  arcRadius = 2.65,
 ): BasketballCourtFxHandles {
   const dummy = new three.Object3D();
   const colorScratch = new three.Color("#38BDF8");
@@ -327,12 +329,12 @@ export function buildBasketballCourtFx(
     depthWrite: false,
   });
   const clearArcRing = new three.Mesh(
-    new three.RingGeometry(2.58, 2.72, 48, 1, 0, Math.PI),
+    new three.RingGeometry(arcRadius - 0.08, arcRadius + 0.08, 56, 1, 0, Math.PI),
     clearArcMat,
   );
   clearArcRing.rotation.x = -Math.PI / 2;
   clearArcRing.rotation.z = Math.PI;
-  clearArcRing.position.set(courtX, 0.043, courtZ - 1.72);
+  clearArcRing.position.set(courtX, 0.043, courtZ + arcCenterDz);
   clearArcRing.visible = false;
   parent.add(clearArcRing);
 

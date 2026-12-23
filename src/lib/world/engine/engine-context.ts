@@ -236,6 +236,7 @@ export function createInitialEngineContext(
     lastWorkoutImpactSeq: 0,
     workoutLeftProp: null,
     workoutRightProp: null,
+    activeBasketballArena: null,
     activeBasketballPose: null,
     activeFullCourtFrame: null,
     lastFullCourtShakeSeq: 0,

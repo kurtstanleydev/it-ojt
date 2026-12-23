@@ -180,9 +180,9 @@ export function stepBasketballMatch(
     const playerOff = state.possession === "check-player";
     const a = Math.min(1, dt * 8.5);
     state.playerDx += (0 - state.playerDx) * a;
-    state.playerDz += ((playerOff ? CHECK_BALL_DZ : 0.45) - state.playerDz) * a;
+    state.playerDz += ((playerOff ? CHECK_BALL_DZ : CHECK_BALL_DZ - 2.4) - state.playerDz) * a;
     state.botDx += (0 - state.botDx) * a;
-    state.botDz += ((playerOff ? 0.45 : CHECK_BALL_DZ) - state.botDz) * a;
+    state.botDz += ((playerOff ? CHECK_BALL_DZ - 2.4 : CHECK_BALL_DZ) - state.botDz) * a;
     state.playerVx = 0;
     state.playerVz = 0;
     state.botVx = 0;
@@ -223,8 +223,8 @@ export function stepBasketballMatch(
 
   if (canMove && moveMag > 0.06) {
     state.started = true;
-    const baseSpeed = (onDefense ? 2.85 : 2.8) * spec.speedMult * (state.inZone ? 1.24 : 1);
-    const maxSpeed = state.isSprinting ? baseSpeed * 1.46 : state.isClamping ? baseSpeed * 1.15 : baseSpeed;
+    const baseSpeed = (onDefense ? 4.45 : 4.5) * spec.speedMult * (state.inZone ? 1.24 : 1);
+    const maxSpeed = state.isSprinting ? baseSpeed * 1.44 : state.isClamping ? baseSpeed * 1.16 : baseSpeed;
     const accel = Math.min(1, dt * (state.inZone ? 16 : 13));
     state.playerVx += (courtX * maxSpeed - state.playerVx) * accel;
     state.playerVz += (courtZ * maxSpeed - state.playerVz) * accel;

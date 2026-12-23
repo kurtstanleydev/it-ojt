@@ -101,6 +101,7 @@ export function applyRenderQuality(
   vfx.setQuality(quality);
   ctx.activeInterior?.setQuality(quality);
   ctx.activeKartArena?.setQuality(quality);
+  ctx.activeBasketballArena?.setQuality(quality);
   if (ctx.activeKartArena) {
     sceneFog.far = Math.max(sceneFog.far, 600);
     ctx.camera.far = Math.max(ctx.camera.far, 680);

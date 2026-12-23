@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, Pause, Play, X } from "lucide-react";
+import { Camera, Menu, Pause, Play, X } from "lucide-react";
 import { useRef } from "react";
 import type { FullCourtLiveFrame } from "@/lib/world/basketball/fullcourt-types";
 import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
@@ -20,12 +20,14 @@ export function FullCourtScorebug({
   frame,
   uiFx = DEFAULT_UI_FX,
   mode = "solo",
+  onToggleCam,
   onOpenMenu,
   onExit,
 }: {
   frame: FullCourtLiveFrame;
   uiFx?: WorldUiFxProfile;
   mode?: "solo" | "online";
+  onToggleCam?: () => void;
   onOpenMenu: () => void;
   onExit: () => void;
 }) {
@@ -66,6 +68,18 @@ export function FullCourtScorebug({
       </div>
 
       <div className={cn("pointer-events-auto flex h-9 shrink-0 items-center gap-0.5 justify-self-end rounded-xl p-1", glassSurface)}>
+        {onToggleCam ? (
+          <button
+            type="button"
+            onClick={onToggleCam}
+            aria-label={`Switch camera (${frame.camView === "2k" ? "2K" : "TV"})`}
+            title="Toggle Camera (C)"
+            className={cn("inline-flex h-7 items-center gap-1 rounded-lg px-2 font-mono text-[10px] font-bold text-white/80 transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white", FOCUS_RING)}
+          >
+            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{frame.camView === "2k" ? "2K" : "TV"}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onOpenMenu}
@@ -92,12 +106,14 @@ export function FullCourtScorebug({
 /** Desktop corner control bars + Touch-only mobile thumbstick & circular buttons. */
 export function FullCourtControlsOverlay({
   frame, uiFx = DEFAULT_UI_FX, onStickChange, onShootDown, onShootUp, onPassOrSwitch, onDriveDown, onDriveUp,
+  onSkillMove, onPumpFake,
 }: {
   frame: FullCourtLiveFrame;
   uiFx?: WorldUiFxProfile;
   onStickChange: (mx: number, mz: number) => void;
   onShootDown: () => void; onShootUp: () => void;
   onPassOrSwitch: () => void; onDriveDown: () => void; onDriveUp: () => void;
+  onSkillMove?: () => void; onPumpFake?: () => void;
 }) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const knobRef = useRef<HTMLDivElement | null>(null);
@@ -170,7 +186,7 @@ export function FullCourtControlsOverlay({
         </div>
 
         <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-          <span className="px-1 font-mono text-[10px] font-medium text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">WASD Move</span>
+          <span className="px-1 font-mono text-[10px] font-medium text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">WASD Move · C Cam</span>
           <div className={cn("flex items-center gap-1 rounded-xl p-1", glassSurface)}>
             <button
               type="button" onPointerDown={onPassOrSwitch}
@@ -179,14 +195,32 @@ export function FullCourtControlsOverlay({
               <span>{onOffense ? "Pass" : "Switch"}</span>
               <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">Q</kbd>
             </button>
+            {onSkillMove ? (
+              <button
+                type="button" onPointerDown={onSkillMove}
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-500/14 px-2.5 font-mono text-[10.5px] font-semibold text-amber-100 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-500/24", FOCUS_RING)}
+              >
+                <span>{onOffense ? "Move" : "Steal"}</span>
+                <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-amber-200/80">E</kbd>
+              </button>
+            ) : null}
+            {onPumpFake && onOffense ? (
+              <button
+                type="button" onPointerDown={onPumpFake}
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[10.5px] font-semibold text-white/90 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]", HOVER_CHIP, FOCUS_RING)}
+              >
+                <span>Fake</span>
+                <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">F</kbd>
+              </button>
+            ) : null}
             <button
               type="button"
               onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onDriveDown(); }}
               onPointerUp={onDriveUp} onPointerCancel={onDriveUp}
-              className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-500/14 px-2.5 font-mono text-[10.5px] font-semibold text-amber-100 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-500/24", FOCUS_RING)}
+              className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.06] px-2.5 font-mono text-[10.5px] font-semibold text-white/90 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]", HOVER_CHIP, FOCUS_RING)}
             >
-              <span>{onOffense ? "Drive" : "Steal"}</span>
-              <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-amber-200/80">SHIFT</kbd>
+              <span>{onOffense ? "Sprint" : "Clamp"}</span>
+              <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">SHIFT</kbd>
             </button>
             <button
               type="button"
@@ -233,29 +267,47 @@ export function FullCourtControlsOverlay({
         </div>
       </div>
 
-      <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2.5 select-none [@media(hover:hover)_and_(pointer:fine)]:hidden [@media(max-height:520px)]:bottom-[max(0.45rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5">
-        <button
-          type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onShootDown(); }} onPointerUp={onShootUp} onPointerCancel={onShootUp}
-          className={cn("pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-sky-300/85 bg-slate-950/92 text-white active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-15 [@media(max-height:520px)]:w-15", uiFx.cardShadows && "shadow-2xl")}
-        >
-          <span className="font-mono text-[10px] font-black tracking-wider text-sky-200 [@media(max-height:520px)]:text-[9px]">{onOffense ? (frame.canDunk ? "DUNK" : "SHOOT") : "BLOCK"}</span>
-          <svg viewBox="0 0 36 32" className="mt-0.5 h-7 w-8 stroke-white [@media(max-height:520px)]:h-5 [@media(max-height:520px)]:w-6" fill="none" strokeWidth="2.1" aria-hidden="true">
-            <rect x="4" y="3" width="28" height="17" rx="2" /><rect x="13" y="10" width="10" height="7" />
-            <ellipse cx="18" cy="21" rx="6.5" ry="2.2" stroke="#F97316" /><path d="M12.5 22 L15 29 M18 23 L18 29 M23.5 22 L21 29" strokeOpacity="0.85" />
-          </svg>
-        </button>
-        <div className="flex items-center gap-3 [@media(max-height:520px)]:gap-2">
+      <div className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 select-none [@media(hover:hover)_and_(pointer:fine)]:hidden [@media(max-height:520px)]:bottom-[max(0.45rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5">
+        <div className="flex items-center gap-2">
+          {onPumpFake && onOffense ? (
+            <button
+              type="button" onPointerDown={onPumpFake}
+              className={cn("pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-slate-950/90 font-mono text-[9px] font-black text-white active:scale-95 [touch-action:manipulation]", uiFx.cardShadows && "shadow-lg")}
+            >
+              FAKE
+            </button>
+          ) : null}
+          <button
+            type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onShootDown(); }} onPointerUp={onShootUp} onPointerCancel={onShootUp}
+            className={cn("pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-sky-300/85 bg-slate-950/92 text-white active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-15 [@media(max-height:520px)]:w-15", uiFx.cardShadows && "shadow-2xl")}
+          >
+            <span className="font-mono text-[10px] font-black tracking-wider text-sky-200 [@media(max-height:520px)]:text-[9px]">{onOffense ? (frame.canDunk ? "DUNK" : "SHOOT") : "BLOCK"}</span>
+            <svg viewBox="0 0 36 32" className="mt-0.5 h-7 w-8 stroke-white [@media(max-height:520px)]:h-5 [@media(max-height:520px)]:w-6" fill="none" strokeWidth="2.1" aria-hidden="true">
+              <rect x="4" y="3" width="28" height="17" rx="2" /><rect x="13" y="10" width="10" height="7" />
+              <ellipse cx="18" cy="21" rx="6.5" ry="2.2" stroke="#F97316" /><path d="M12.5 22 L15 29 M18 23 L18 29 M23.5 22 L21 29" strokeOpacity="0.85" />
+            </svg>
+          </button>
+        </div>
+        <div className="flex items-center gap-2.5 [@media(max-height:520px)]:gap-2">
           <button
             type="button" onPointerDown={onPassOrSwitch}
-            className={cn("pointer-events-auto flex h-[66px] w-[66px] flex-col items-center justify-center rounded-full border-2 border-sky-200/75 bg-slate-950/90 text-white active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[52px] [@media(max-height:520px)]:w-[52px]", uiFx.cardShadows && "shadow-xl")}
+            className={cn("pointer-events-auto flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border-2 border-sky-200/75 bg-slate-950/90 text-white active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[50px] [@media(max-height:520px)]:w-[50px]", uiFx.cardShadows && "shadow-xl")}
           >
             <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "PASS" : "SWITCH"}</span>
           </button>
+          {onSkillMove ? (
+            <button
+              type="button" onPointerDown={onSkillMove}
+              className={cn("pointer-events-auto flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-slate-950/90 text-amber-200 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[50px] [@media(max-height:520px)]:w-[50px]", uiFx.cardShadows && "shadow-xl")}
+            >
+              <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "MOVE" : "STEAL"}</span>
+            </button>
+          ) : null}
           <button
             type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onDriveDown(); }} onPointerUp={onDriveUp} onPointerCancel={onDriveUp}
-            className={cn("pointer-events-auto flex h-[66px] w-[66px] flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-slate-950/90 text-amber-200 active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[52px] [@media(max-height:520px)]:w-[52px]", uiFx.cardShadows && "shadow-xl")}
+            className={cn("pointer-events-auto flex h-[62px] w-[62px] flex-col items-center justify-center rounded-full border-2 border-white/45 bg-slate-950/90 text-white active:scale-95 [touch-action:manipulation] [@media(max-height:520px)]:h-[50px] [@media(max-height:520px)]:w-[50px]", uiFx.cardShadows && "shadow-xl")}
           >
-            <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "DRIVE" : "STEAL"}</span>
+            <span className="font-mono text-[9.5px] font-black tracking-wider [@media(max-height:520px)]:text-[8.5px]">{onOffense ? "SPRINT" : "CLAMP"}</span>
           </button>
         </div>
       </div>

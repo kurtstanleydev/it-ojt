@@ -35,21 +35,25 @@ export function stepAvatarsAndAmbient(
   activeRigIdsScratch.add(currentUser.id);
   labelAnchorsScratch.length = 0;
 
-  // Dedicated full-scale Karting GP Arena owns the entire scene (0 overworld CPU/GPU overhead!)
+  // Dedicated full-scale Karting GP or Pro Basketball Arena owns the scene (0 overworld overhead!)
   if (ctx.activeKartArena && ctx.activeKartFrame) {
     for (const rig of avatarRigs.values()) rig.root.visible = false;
     for (const entry of ctx.remoteBikeMeshes.values()) entry.built.group.visible = false;
     if (rippleMesh.visible) rippleMesh.visible = false;
     const kp = ctx.activeKartFrame.player;
-    ctx.framePlayerX = kp.x;
-    ctx.framePlayerZ = kp.z;
-    ctx.frameGroundY = 0;
+    ctx.framePlayerX = kp.x; ctx.framePlayerZ = kp.z; ctx.frameGroundY = 0;
     updateDynamicSunShadow(ctx, kp.x, kp.z, nowMs);
-    if (nowMs - ctx.lastSpatialAudioMs >= 100) {
-      ctx.lastSpatialAudioMs = nowMs;
-      updatePandesalSpatialAudioTick(ctx, kp.x, kp.z, kp.yaw);
-    }
+    if (nowMs - ctx.lastSpatialAudioMs >= 100) { ctx.lastSpatialAudioMs = nowMs; updatePandesalSpatialAudioTick(ctx, kp.x, kp.z, kp.yaw); }
     vfx.update(dt, reducedMotion);
+    return;
+  }
+  if (ctx.activeBasketballArena && ctx.activeFullCourtFrame?.active) {
+    for (const rig of avatarRigs.values()) rig.root.visible = false;
+    for (const entry of ctx.remoteBikeMeshes.values()) entry.built.group.visible = false;
+    if (rippleMesh.visible) rippleMesh.visible = false;
+    ctx.activeBasketballArena.animate(nowSec, dt, reducedMotion, ctx.activeQuality);
+    ctx.framePlayerX = ctx.activeFullCourtFrame.cameraFocusDx; ctx.framePlayerZ = ctx.activeFullCourtFrame.cameraFocusDz; ctx.frameGroundY = 0;
+    updateDynamicSunShadow(ctx, 0, 0, nowMs); vfx.update(dt, reducedMotion);
     return;
   }
 
@@ -91,7 +95,7 @@ export function stepAvatarsAndAmbient(
     }
   }
 
-  const targetSelfGroundY = ctx.activeInterior
+  const targetSelfGroundY = ctx.activeInterior || ctx.activeBasketballArena
     ? 0
     : getGroundElevation(selfAvatar.x, selfAvatar.y);
   ctx.selfGroundY += (targetSelfGroundY - ctx.selfGroundY) * Math.min(1, dt * 18);
@@ -421,27 +425,35 @@ export function stepAvatarsAndAmbient(
       }
     }
 
-    outdoors.syncBasketballMode(ctx.activeBasketballPose);
-    outdoors.syncFullCourtFrame(ctx.activeFullCourtFrame);
-    updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ, nowMs);
-    const listenerYaw = isFirstPerson ? ctx.fpCam.yaw + Math.PI : ctx.orbit.yaw;
-    const { arrivedStop, drama } = outdoors.animate(
-      nowSec, dt, ctx.currentSky.isNight, reducedMotion,
-      playerWorldX, playerWorldZ, Boolean(ctx.activeVehicle), listenerYaw, false, inCourtMatch,
-    );
-    if (arrivedStop) handleJeepneyArrival(ctx, arrivedStop);
-    if (!inCourtMatch && nowMs - ctx.lastSpatialAudioMs >= 100) {
-      ctx.lastSpatialAudioMs = nowMs;
-      const jeep = outdoors.getJeepneyState();
-      updateWorldSpatialAmbience({
-        listenerX3d: playerWorldX, listenerZ3d: playerWorldZ, listenerYaw,
-        isInterior: false, isRidingVehicle: Boolean(ctx.activeVehicle),
-        traffic: { x3d: jeep.x3d, z3d: jeep.z3d, vx3d: Math.sin(jeep.yaw) * 7.5, vz3d: Math.cos(jeep.yaw) * 7.5, moving: jeep.moving },
-      });
-      updatePandesalSpatialAudioTick(ctx, playerWorldX, playerWorldZ, listenerYaw);
-    }
-    if (!inCourtMatch) {
-      ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality);
+    if (ctx.activeBasketballArena) {
+      for (const [id, rig] of avatarRigs) {
+        if (id !== currentUser.id) rig.root.visible = false;
+      }
+      ctx.activeBasketballArena.animate(nowSec, dt, reducedMotion, ctx.activeQuality);
+      updateDynamicSunShadow(ctx, 0, -5, nowMs);
+    } else {
+      outdoors.syncBasketballMode(ctx.activeBasketballPose);
+      outdoors.syncFullCourtFrame(ctx.activeFullCourtFrame);
+      updateDynamicSunShadow(ctx, playerWorldX, playerWorldZ, nowMs);
+      const listenerYaw = isFirstPerson ? ctx.fpCam.yaw + Math.PI : ctx.orbit.yaw;
+      const { arrivedStop, drama } = outdoors.animate(
+        nowSec, dt, ctx.currentSky.isNight, reducedMotion,
+        playerWorldX, playerWorldZ, Boolean(ctx.activeVehicle), listenerYaw, false, inCourtMatch,
+      );
+      if (arrivedStop) handleJeepneyArrival(ctx, arrivedStop);
+      if (!inCourtMatch && nowMs - ctx.lastSpatialAudioMs >= 100) {
+        ctx.lastSpatialAudioMs = nowMs;
+        const jeep = outdoors.getJeepneyState();
+        updateWorldSpatialAmbience({
+          listenerX3d: playerWorldX, listenerZ3d: playerWorldZ, listenerYaw,
+          isInterior: false, isRidingVehicle: Boolean(ctx.activeVehicle),
+          traffic: { x3d: jeep.x3d, z3d: jeep.z3d, vx3d: Math.sin(jeep.yaw) * 7.5, vz3d: Math.cos(jeep.yaw) * 7.5, moving: jeep.moving },
+        });
+        updatePandesalSpatialAudioTick(ctx, playerWorldX, playerWorldZ, listenerYaw);
+      }
+      if (!inCourtMatch) {
+        ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality);
+      }
     }
     // Post-traffic pushout ensures moving vehicles/NPCs never clip into a player on the frame they advance
     if (

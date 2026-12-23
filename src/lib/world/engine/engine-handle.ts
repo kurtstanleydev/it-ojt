@@ -14,6 +14,9 @@ import {
   startOutdoorWalk, toggleSitAtMyDesk, triggerJump, triggerNearbyInteract, unseatInteriorPlayer, unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
 import { restartKartRace, startKartRace, stopKartRace } from "@/lib/world/engine/engine-activities";
+import {
+  handleLaunchKurokoShot, handleSetBasketballPose, handleSetFullCourtFrame, teardownBasketballArena,
+} from "@/lib/world/engine/engine-basketball";
 import { createFpsHandleMethods, stopFpsMatch } from "@/lib/world/engine/engine-fps";
 import {
   nextMotoMontageShot, stopMotoMontage, toggleMotoMontage, toggleMotoMontageMute,
@@ -251,32 +254,10 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       }
       return res;
     },
-    setBasketballPose(pose: BasketballLivePose | null) {
-      ctx.activeBasketballPose = pose;
-      ctx.outdoors.syncBasketballMode(pose);
-    },
-    setFullCourtFrame(frame) {
-      ctx.activeFullCourtFrame = frame;
-      ctx.outdoors.syncFullCourtFrame(frame);
-      if (frame && frame.cameraShakeSeq > ctx.lastFullCourtShakeSeq) {
-        ctx.lastFullCourtShakeSeq = frame.cameraShakeSeq;
-        ctx.basketballCameraShake = Math.max(ctx.basketballCameraShake, frame.cameraShakePower);
-      }
-    },
-    launchKurokoShot(shot: BasketballShotLaunch) {
-      if (ctx.activeInterior) return;
-      ctx.outdoors.launchKurokoShot(shot);
-      if (!ctx.reducedMotion && shot.made && (shot.shotKind === "meteor-jam" || shot.inZone || shot.perfect)) {
-        const hx = to3dX(BASKETBALL_HOOP_POS.x);
-        const hz = to3dZ(BASKETBALL_HOOP_POS.y) + 0.9;
-        ctx.vfx.spawnLandingRing(hx, 0.045, hz, shot.accentHex);
-      }
-    },
-    finishBasketballMatch() {
-      ctx.activeBasketballPose = null; ctx.activeFullCourtFrame = null; ctx.basketballCameraShake = 0;
-      ctx.outdoors.syncBasketballMode(null); ctx.outdoors.syncFullCourtFrame(null);
-      broadcastCurrentMove(ctx, true);
-    },
+    setBasketballPose(pose: BasketballLivePose | null) { handleSetBasketballPose(ctx, pose); },
+    setFullCourtFrame(frame) { handleSetFullCourtFrame(ctx, frame); },
+    launchKurokoShot(shot: BasketballShotLaunch) { handleLaunchKurokoShot(ctx, shot); },
+    finishBasketballMatch() { teardownBasketballArena(ctx); },
     setRacquetFrame(frame) {
       if (frame?.active && !ctx.activeRacquetFrame?.active) {
         if (ctx.activeVehicle) dismountVehicle(ctx);
@@ -479,6 +460,7 @@ export function destroyEngine(
   ctx.vfx.dispose();
   ctx.townNpcs.dispose();
   stopKartRace(ctx);
+  teardownBasketballArena(ctx);
   stopFpsMatch(ctx);
   stopMotoMontage(ctx, false);
   stopMotoAudio();

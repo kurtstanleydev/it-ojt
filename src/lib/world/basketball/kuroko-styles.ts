@@ -11,20 +11,20 @@ export const BASKETBALL_SHOT_CLOCK_SEC = 14;
 export const BASKETBALL_ZONE_DURATION_SEC = 12;
 export const BASKETBALL_SWEET_CENTER = 0.74;
 
-/** Widened playable half-court bounds in 3D meters relative to BASKETBALL_COURT_POS (7.8m x 7.4m). */
-export const COURT_MIN_DX = -3.45;
-export const COURT_MAX_DX = 3.45;
-export const COURT_MIN_DZ = -2.32;
-export const COURT_MAX_DZ = 3.12;
-/** Rim center Z offset in 3D meters relative to BASKETBALL_COURT_POS. */
-export const COURT_RIM_DZ = -2.55;
-/** Top-of-key check-ball coordinates. */
-export const CHECK_BALL_DZ = 2.02;
+/** Expanded Pro Arena half-court bounds in 3D meters (12.8m × 10.6m North half of Pro Arena). */
+export const COURT_MIN_DX = -6.4;
+export const COURT_MAX_DX = 6.4;
+export const COURT_MIN_DZ = -10.8;
+export const COURT_MAX_DZ = -0.2;
+/** Regulation North Rim center Z offset in 3D meters inside the dedicated Pro Arena. */
+export const COURT_RIM_DZ = -9.85;
+/** Top-of-key check-ball coordinates (cleanly behind the 5.25m 3PT arc). */
+export const CHECK_BALL_DZ = -2.35;
 
-/** 3-point arc geometry matching widened createCourtTexture in district-basketball.ts. */
-const ARC_CENTER_DZ = -1.72;
-const ARC_RADIUS = 2.65;
-const CORNER_THREE_DX = 2.85;
+/** 3-point arc geometry matching the dedicated Pro Arena hardwood markings. */
+export const ARC_CENTER_DZ = -8.6;
+export const ARC_RADIUS = 5.25;
+export const CORNER_THREE_DX = 5.85;
 
 export interface CourtZoneReading {
   readonly zoneLabel: BasketballZoneLabel;
@@ -38,8 +38,8 @@ export function classifyCourtPosition(dx: number, dz: number): CourtZoneReading 
   const distToRim = Math.hypot(dx, dz - COURT_RIM_DZ);
   const distToArc = Math.hypot(dx, dz - ARC_CENTER_DZ);
   const isThree =
-    Math.abs(dx) >= CORNER_THREE_DX || (dz > ARC_CENTER_DZ - 0.1 && distToArc >= ARC_RADIUS);
-  const isPaint = !isThree && Math.abs(dx) <= 1.25 && dz <= -0.32;
+    Math.abs(dx) >= CORNER_THREE_DX || (dz > ARC_CENTER_DZ - 0.2 && distToArc >= ARC_RADIUS);
+  const isPaint = !isThree && Math.abs(dx) <= 2.35 && dz <= -6.0;
   const zoneLabel: BasketballZoneLabel = isThree
     ? "3PT"
     : isPaint
@@ -116,8 +116,8 @@ export const KUROKO_STYLES: Record<KurokoStyleId, KurokoStyleSpec> = {
     contestResistance: 0.65,
     zoneGainMult: 1.25,
     speedMult: 1.04,
-    dunkRangeMeters: 1.5,
-    ankleBreakMeters: 2.35,
+    dunkRangeMeters: 2.35,
+    ankleBreakMeters: 2.85,
     zoneCallout: "DIRECT DRIVE ZONE",
     signatureCallout: "PHANTOM SHOT",
   },
@@ -135,8 +135,8 @@ export const KUROKO_STYLES: Record<KurokoStyleId, KurokoStyleSpec> = {
     contestResistance: 0.7,
     zoneGainMult: 1.18,
     speedMult: 1.08,
-    dunkRangeMeters: 2.55,
-    ankleBreakMeters: 1.9,
+    dunkRangeMeters: 3.65,
+    ankleBreakMeters: 2.45,
     zoneCallout: "DEEP ZONE IGNITED",
     signatureCallout: "METEOR JAM",
   },
@@ -154,8 +154,8 @@ export const KUROKO_STYLES: Record<KurokoStyleId, KurokoStyleSpec> = {
     contestResistance: 0.58,
     zoneGainMult: 1.12,
     speedMult: 0.98,
-    dunkRangeMeters: 1.5,
-    ankleBreakMeters: 1.8,
+    dunkRangeMeters: 2.2,
+    ankleBreakMeters: 2.35,
     zoneCallout: "LIMITLESS RANGE",
     signatureCallout: "HIGH-PROJECTILE 3",
   },
@@ -173,8 +173,8 @@ export const KUROKO_STYLES: Record<KurokoStyleId, KurokoStyleSpec> = {
     contestResistance: 0.94,
     zoneGainMult: 1.15,
     speedMult: 1.15,
-    dunkRangeMeters: 2.2,
-    ankleBreakMeters: 2.15,
+    dunkRangeMeters: 3.25,
+    ankleBreakMeters: 2.75,
     zoneCallout: "ONLY I CAN BEAT ME",
     signatureCallout: "FORMLESS SHOT",
   },
@@ -192,8 +192,8 @@ export const KUROKO_STYLES: Record<KurokoStyleId, KurokoStyleSpec> = {
     contestResistance: 0.74,
     zoneGainMult: 1.15,
     speedMult: 1.06,
-    dunkRangeMeters: 1.7,
-    ankleBreakMeters: 2.95,
+    dunkRangeMeters: 2.55,
+    ankleBreakMeters: 3.45,
     zoneCallout: "EMPEROR EYE ZONE",
     signatureCallout: "ABSOLUTE SWISH",
   },

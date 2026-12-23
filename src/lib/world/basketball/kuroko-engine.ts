@@ -64,7 +64,7 @@ export function createBasketballMatchState(
     greenFlashSec: 0, streak: 0, bestStreak: 0, makes: 0, attempts: 0,
     perfects: 0, ankleBreaks: 0, steals: 0, blocks: 0, rebounds: 0,
     zonesEntered: 0, zoneGauge: 0, inZone: false, zoneTimeLeft: 0,
-    botDx: 0, botDz: 0.42, botVx: 0, botVz: 0, botYaw: 0, botDribbleHand: 1,
+    botDx: 0, botDz: CHECK_BALL_DZ - 2.35, botVx: 0, botVz: 0, botYaw: 0, botDribbleHand: 1,
     botStunSec: 0, botFakeBiteSec: 0, botContestFlash: 0, botCrossoverTimer: 0,
     botCrossoverCooldown: 0, botCrossoverVx: 0, botCrossoverVz: 0,
     botChargeTimer: 0, botChargeDur: 0.5, botShotLockSec: 0, botShotLockDur: 0.8,
@@ -131,7 +131,7 @@ export function triggerBasketballCrossover(
     dirZ /= mag;
   }
 
-  const burstSpeed = (state.inZone ? 6.9 : 5.6) * spec.speedMult;
+  const burstSpeed = (state.inZone ? 8.6 : 7.2) * spec.speedMult;
   state.crossoverBurstVx = dirX * burstSpeed;
   state.crossoverBurstVz = dirZ * burstSpeed;
   state.crossoverDir = dirX < -0.15 ? -1 : dirX > 0.15 ? 1 : (state.dribbleHand === 1 ? -1 : 1);
@@ -390,11 +390,11 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
     shotKind === "meteor-jam" ? "dunk" : shotKind === "formless" ? "fadeaway" : "release";
 
   const reboundDx = botBlocked
-    ? clampBasketballValue(state.playerDx + (state.playerDx - state.botDx) * 1.4, -2.0, 2.0)
-    : clampBasketballValue((nextRand(state) - 0.5) * 2.8, -1.9, 1.9);
+    ? clampBasketballValue(state.playerDx + (state.playerDx - state.botDx) * 1.4, -4.5, 4.5)
+    : clampBasketballValue((nextRand(state) - 0.5) * 5.2, -4.2, 4.2);
   const reboundDz = botBlocked
-    ? clampBasketballValue(state.playerDz + 0.85, -0.8, 2.1)
-    : clampBasketballValue(-0.9 + nextRand(state) * 1.9, -1.1, 1.5);
+    ? clampBasketballValue(state.playerDz + 1.4, COURT_RIM_DZ + 1.0, CHECK_BALL_DZ + 1.5)
+    : clampBasketballValue(COURT_RIM_DZ + 2.2 + nextRand(state) * 3.4, COURT_RIM_DZ + 1.0, CHECK_BALL_DZ + 1.5);
 
   state.pendingShot = {
     shooter: "player",

@@ -61,6 +61,7 @@ import type {
   MotoTurnSignal,
 } from "@/lib/world/vehicles/motorcycle-physics";
 import type { VehicleHumpSuspensionState } from "@/lib/world/vehicles/speed-hump-physics";
+import type { BuiltBasketballArena } from "@/lib/world/outdoors/basketball-arena";
 import type { BuiltKartGpArena } from "@/lib/world/outdoors/karting-gp-arena";
 import type { KartRaceConfig, KartRaceLiveFrame, KartRaceState } from "@/lib/world/vehicles/kart-physics";
 import type { FpsEngineRuntime } from "@/lib/world/engine/engine-fps";
@@ -371,6 +372,7 @@ export interface EngineContext {
   workoutLeftProp: THREE.Group | null;
   workoutRightProp: THREE.Group | null;
 
+  activeBasketballArena: BuiltBasketballArena | null;
   activeBasketballPose: BasketballLivePose | null;
   activeFullCourtFrame: FullCourtLiveFrame | null;
   lastFullCourtShakeSeq: number;

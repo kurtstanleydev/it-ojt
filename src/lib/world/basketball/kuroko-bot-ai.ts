@@ -92,7 +92,7 @@ function nextRand(state: BotAiStateView): number {
 /** Measures how tightly the Player is contesting the Bot's offensive shot (0..1). */
 export function computePlayerDefenseContest(state: BotAiStateView): number {
   const dist = Math.hypot(state.playerDx - state.botDx, state.playerDz - state.botDz);
-  if (dist >= 1.75) return 0;
+  if (dist >= 2.45) return 0;
   const toRimX = -state.botDx;
   const toRimZ = COURT_RIM_DZ - state.botDz;
   const rimLen = Math.hypot(toRimX, toRimZ) || 1;
@@ -102,7 +102,7 @@ export function computePlayerDefenseContest(state: BotAiStateView): number {
   const frontFactor = align >= -0.1 ? 1 : 0.45;
   const clampBonus = state.isClamping ? 0.22 : 0;
   const jumpBonus = state.playerBlockTimer > 0 ? 0.35 : 0;
-  return clamp((1 - dist / 1.75) * frontFactor + clampBonus + jumpBonus, 0, 1);
+  return clamp((1 - dist / 2.45) * frontFactor + clampBonus + jumpBonus, 0, 1);
 }
 
 function steerBotToward(
@@ -144,10 +144,10 @@ export function stepBotDefense(state: BotAiStateView, dt: number): BotStepResult
     const toRimX = -state.playerDx;
     const toRimZ = COURT_RIM_DZ - state.playerDz;
     const rimDist = Math.hypot(toRimX, toRimZ) || 1;
-    const ratio = Math.min(0.85, 2.05 / rimDist);
-    const guardX = clamp(state.playerDx + toRimX * ratio, -1.9, 1.9);
-    const guardZ = clamp(state.playerDz + toRimZ * ratio, -1.55, 1.4);
-    steerBotToward(state, guardX, guardZ, 1.05, 3.2, dt);
+    const ratio = Math.min(0.85, 3.2 / rimDist);
+    const guardX = clamp(state.playerDx + toRimX * ratio, COURT_MIN_DX + 1.0, COURT_MAX_DX - 1.0);
+    const guardZ = clamp(state.playerDz + toRimZ * ratio, COURT_MIN_DZ + 1.2, COURT_MAX_DZ - 1.2);
+    steerBotToward(state, guardX, guardZ, 1.8, 4.0, dt);
     state.botYaw = Math.atan2(state.playerDx - state.botDx, state.playerDz - state.botDz);
     return {};
   }
@@ -156,20 +156,20 @@ export function stepBotDefense(state: BotAiStateView, dt: number): BotStepResult
   const toRimZ = COURT_RIM_DZ - state.playerDz;
   const rimDist = Math.hypot(toRimX, toRimZ) || 1;
   const tightArcher = state.styleId === "midorima" && !state.mustClearArc;
-  const cushion = state.charging ? 0.64 : tightArcher ? 0.84 : 1.02;
+  const cushion = state.charging ? 0.92 : tightArcher ? 1.22 : 1.48;
   const ratio = Math.min(0.68, cushion / rimDist);
   // Subtle shade toward player's active dribble hand
-  const shadeX = state.dribbleHand * 0.14;
-  const guardX = clamp(state.playerDx + toRimX * ratio + shadeX, -2.05, 2.05);
-  const guardZ = clamp(state.playerDz + toRimZ * ratio, -1.62, 1.75);
+  const shadeX = state.dribbleHand * 0.22;
+  const guardX = clamp(state.playerDx + toRimX * ratio + shadeX, COURT_MIN_DX + 0.6, COURT_MAX_DX - 0.6);
+  const guardZ = clamp(state.playerDz + toRimZ * ratio, COURT_MIN_DZ + 0.7, COURT_MAX_DZ - 0.6);
   const maxSpeed = state.inZone
-    ? 2.05
+    ? 3.25
     : state.botInZone
-      ? 3.25
+      ? 5.15
       : state.charging
-        ? 3.15
-        : 2.68;
-  steerBotToward(state, guardX, guardZ, maxSpeed, 6.8, dt);
+        ? 4.95
+        : 4.35;
+  steerBotToward(state, guardX, guardZ, maxSpeed, 7.8, dt);
   state.botYaw = Math.atan2(state.playerDx - state.botDx, state.playerDz - state.botDz);
   return {};
 }
@@ -206,8 +206,8 @@ export function stepBotOffense(state: BotAiStateView, dt: number): BotStepResult
 
   // Rule check: Bot MUST clear the 3PT arc after defensive board / steal!
   if (state.mustClearArc) {
-    const exitX = state.botDx >= 0 ? 1.15 : -1.15;
-    steerBotToward(state, exitX, 1.55, state.botInZone ? 3.55 : 2.95, 9, dt);
+    const exitX = state.botDx >= 0 ? 2.4 : -2.4;
+    steerBotToward(state, exitX, COURT_RIM_DZ + 7.2, state.botInZone ? 5.6 : 4.85, 9.5, dt);
     state.botYaw = Math.atan2(state.botVx, state.botVz);
     const zone = classifyCourtPosition(state.botDx, state.botDz);
     if (zone.isThree) {
@@ -224,8 +224,8 @@ export function stepBotOffense(state: BotAiStateView, dt: number): BotStepResult
   // Apply crossover burst velocity
   if (state.botCrossoverTimer > 0) {
     const burst = state.botCrossoverTimer / 0.36;
-    state.botDx = clamp(state.botDx + state.botCrossoverVx * burst * dt, COURT_MIN_DX + 0.08, COURT_MAX_DX - 0.08);
-    state.botDz = clamp(state.botDz + state.botCrossoverVz * burst * dt, COURT_MIN_DZ + 0.08, COURT_MAX_DZ - 0.12);
+    state.botDx = clamp(state.botDx + state.botCrossoverVx * burst * dt, COURT_MIN_DX + 0.15, COURT_MAX_DX - 0.15);
+    state.botDz = clamp(state.botDz + state.botCrossoverVz * burst * dt, COURT_MIN_DZ + 0.15, COURT_MAX_DZ - 0.2);
   }
 
   const distToPlayer = Math.hypot(state.playerDx - state.botDx, state.playerDz - state.botDz);
@@ -233,23 +233,23 @@ export function stepBotOffense(state: BotAiStateView, dt: number): BotStepResult
 
   // Shot clock emergency — shoot immediately!
   if (state.shotClock <= 2.3) {
-    return startBotGather(state, zone.distToRim <= 1.85 ? "meteor-jam" : "formless", 0.42);
+    return startBotGather(state, zone.distToRim <= 3.1 ? "meteor-jam" : "formless", 0.42);
   }
 
   // Decide tactical iso plan every ~0.8–1.2s
   state.botPlanTimer -= dt;
   if (state.botPlanTimer <= 0) {
-    const playerSagging = distToPlayer > 1.42 && zone.isThree;
+    const playerSagging = distToPlayer > 2.25 && zone.isThree;
     if (playerSagging) {
       state.botPlan = "pullup";
       state.botPlanTimer = 0.7;
-    } else if (distToPlayer < 1.08 && state.botCrossoverCooldown <= 0) {
+    } else if (distToPlayer < 1.8 && state.botCrossoverCooldown <= 0) {
       // Attack close defender with a crisp hesitation crossover!
       const side = state.playerDx >= state.botDx ? -1 : 1;
-      state.botCrossoverVx = side * (state.botInZone ? 5.6 : 4.6);
-      state.botCrossoverVz = -2.4;
+      state.botCrossoverVx = side * (state.botInZone ? 7.8 : 6.5);
+      state.botCrossoverVz = -3.4;
       state.botCrossoverTimer = 0.36;
-      state.botCrossoverCooldown = 2.1;
+      state.botCrossoverCooldown = 2.0;
       state.botDribbleHand = side > 0 ? 1 : -1;
       state.botPlan = "drive";
       state.botPlanTimer = 1.15;
@@ -260,29 +260,29 @@ export function stepBotOffense(state: BotAiStateView, dt: number): BotStepResult
     }
   }
 
-  const speed = state.botInZone ? 3.5 : 2.85;
+  const speed = state.botInZone ? 5.6 : 4.7;
   if (state.botPlan === "drive") {
-    const driveX = state.botDx >= 0 ? 0.38 : -0.38;
-    steerBotToward(state, driveX, -1.05, speed * 1.12, 8.5, dt);
-    if (zone.distToRim <= (state.botInZone ? 1.95 : 1.55)) {
+    const driveX = state.botDx >= 0 ? 0.95 : -0.95;
+    steerBotToward(state, driveX, COURT_RIM_DZ + 2.1, speed * 1.12, 9.0, dt);
+    if (zone.distToRim <= (state.botInZone ? 3.2 : 2.65)) {
       return startBotGather(state, "meteor-jam", 0.46);
     }
-    if (distToPlayer < 0.78 && state.isClamping && zone.distToRim < 2.6) {
+    if (distToPlayer < 1.35 && state.isClamping && zone.distToRim < 4.5) {
       // Player clamped the drive -> Bot switches to step-back jumper!
       state.botPlan = "stepback";
       state.botPlanTimer = 0.65;
     }
   } else if (state.botPlan === "stepback") {
-    const stepX = state.botDx >= 0 ? 1.35 : -1.35;
-    steerBotToward(state, stepX, 0.95, speed, 8, dt);
-    if (state.botPlanTimer < 0.32 && distToPlayer > 0.85) {
+    const stepX = state.botDx >= 0 ? 3.2 : -3.2;
+    steerBotToward(state, stepX, COURT_RIM_DZ + 6.4, speed, 8.5, dt);
+    if (state.botPlanTimer < 0.32 && distToPlayer > 1.45) {
       return startBotGather(state, "formless", 0.52);
     }
   } else if (state.botPlan === "pullup") {
     return startBotGather(state, "standard", 0.54);
   } else {
-    const probeX = state.playerDx >= 0 ? -1.15 : 1.15;
-    steerBotToward(state, probeX, 1.2, speed * 0.92, 7, dt);
+    const probeX = state.playerDx >= 0 ? -2.8 : 2.8;
+    steerBotToward(state, probeX, COURT_RIM_DZ + 6.8, speed * 0.92, 7.5, dt);
   }
 
   const moveSpeed = Math.hypot(state.botVx, state.botVz);
@@ -342,11 +342,11 @@ function launchBotShot(state: BotAiStateView): BotStepResult {
   state.shotSeq += 1;
 
   const reboundDx = blocked
-    ? clamp(state.botDx + (state.botDx - state.playerDx) * 1.4, -2.0, 2.0)
-    : clamp((nextRand(state) - 0.5) * 2.8, -1.9, 1.9);
+    ? clamp(state.botDx + (state.botDx - state.playerDx) * 1.4, -4.5, 4.5)
+    : clamp((nextRand(state) - 0.5) * 5.2, -4.2, 4.2);
   const reboundDz = blocked
-    ? clamp(state.botDz + 0.9, -0.8, 2.1)
-    : clamp(-0.9 + nextRand(state) * 1.9, -1.1, 1.5);
+    ? clamp(state.botDz + 1.4, COURT_MIN_DZ + 1.0, COURT_MAX_DZ - 1.0)
+    : clamp(COURT_RIM_DZ + 2.2 + nextRand(state) * 3.4, COURT_MIN_DZ + 1.0, COURT_MAX_DZ - 1.0);
 
   state.pendingShot = {
     shooter: "bot",
@@ -400,7 +400,7 @@ export function stepBotLooseBall(state: BotAiStateView, dt: number): void {
     state,
     state.looseBallDx,
     state.looseBallDz,
-    state.botInZone ? 3.7 : 3.05,
+    state.botInZone ? 5.8 : 4.9,
     9.5,
     dt,
   );
