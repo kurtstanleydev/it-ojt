@@ -1,3 +1,5 @@
+import type { DunkPackage, ShotQualityLabel } from "@/lib/world/basketball/shot-mechanics";
+
 export type KurokoStyleId =
   | "kuroko"
   | "kagami"
@@ -76,6 +78,9 @@ export interface BasketballShotLaunch {
   readonly shooter: "player" | "bot";
   readonly styleId: KurokoStyleId;
   readonly shotKind: KurokoShotKind;
+  readonly dunkStyle?: DunkPackage;
+  readonly bankShot?: boolean;
+  readonly rimRattle?: boolean;
   readonly fromDx: number;
   readonly fromDz: number;
   readonly made: boolean;
@@ -99,6 +104,7 @@ export interface BasketballLivePose {
   readonly accentHex: string;
   readonly trailHex: string;
   readonly phase: KurokoPosePhase;
+  readonly dunkStyle?: DunkPackage;
   readonly playerDx: number;
   readonly playerDz: number;
   readonly playerVx: number;
@@ -176,7 +182,10 @@ export interface BasketballHudDisplay {
   readonly sweetMax: number;
   readonly perfectMin: number;
   readonly perfectMax: number;
+  readonly meterOff: boolean;
   readonly contestLevel: number;
+  readonly shotQuality: ShotQualityLabel;
+  readonly lastShotQuality: ShotQualityLabel | null;
   readonly botStunned: boolean;
   readonly crossoverCooldown: number;
   readonly actionCooldown: number;

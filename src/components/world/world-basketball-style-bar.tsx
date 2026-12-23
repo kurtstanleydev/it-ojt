@@ -141,7 +141,7 @@ export function BasketballStyleDock({
   );
 }
 
-/** Floating NBA 2K vertical shot timing meter — visible only during shot charge/grade. */
+/** Floating Dynamic Shot Meter — shows live shot quality, broader Good zone & randomized Green sweet-spot (or hides when Meter Off for +5% bonus). */
 export function BasketballShotMeter({
   display,
   accentHex,
@@ -159,49 +159,68 @@ export function BasketballShotMeter({
       : display.lastReleaseGrade === "GOOD"
         ? accentHex
         : "#F87171";
+  const quality = display.charging ? display.shotQuality : display.lastShotQuality ?? display.shotQuality;
 
   return (
-    <div className="pointer-events-none absolute top-1/2 right-4 z-30 flex -translate-y-1/2 flex-col items-center gap-2">
-      {display.lastReleaseGrade ? (
+    <div className="pointer-events-none absolute top-1/2 right-4 z-30 flex -translate-y-1/2 flex-col items-end gap-1.5">
+      <div className="flex items-center gap-1">
         <span
-          style={{ borderColor: gradeColor, color: gradeColor }}
-          className="rounded-full border bg-[#0B0E14]/92 px-2.5 py-0.5 font-mono text-[10px] font-black tracking-wider uppercase shadow-lg"
+          className={cn(
+            "rounded-md border bg-[#0B0E14]/92 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wide uppercase",
+            quality === "WIDE OPEN"
+              ? "border-emerald-400/50 text-emerald-300"
+              : quality === "SMOTHERED" || quality === "HEAVY CONTEST"
+                ? "border-rose-400/50 text-rose-300"
+                : "border-white/18 text-white/80",
+          )}
         >
-          {display.lastReleaseGrade === "GREEN" ? "GREEN!" : display.lastReleaseGrade}
+          {quality}
         </span>
-      ) : (
-        <span className="rounded-full bg-[#0B0E14]/88 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white/90 uppercase">
-          {display.canDunk ? "DUNK" : `${display.shotPoints}PT`}
-        </span>
-      )}
-
-      <div className={cn("relative h-44 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/90 [@media(max-height:520px)]:h-28", uiFx.cardShadows && "shadow-xl")}>
-        <div
-          className="absolute right-0 left-0 bg-emerald-400/35"
-          style={{
-            bottom: `${display.sweetMin * 100}%`,
-            height: `${(display.sweetMax - display.sweetMin) * 100}%`,
-          }}
-        />
-        <div
-          className="absolute right-0 left-0 bg-emerald-500"
-          style={{
-            bottom: `${display.perfectMin * 100}%`,
-            height: `${(display.perfectMax - display.perfectMin) * 100}%`,
-          }}
-        />
-        <div
-          className="absolute right-0 bottom-0 left-0 opacity-45"
-          style={{
-            height: `${display.meter * 100}%`,
-            backgroundColor: accentHex,
-          }}
-        />
-        <div
-          className="absolute right-0 left-0 h-1 translate-y-1/2 bg-white shadow"
-          style={{ bottom: `${display.meter * 100}%` }}
-        />
+        {display.lastReleaseGrade && !display.charging ? (
+          <span
+            style={{ borderColor: gradeColor, color: gradeColor }}
+            className="rounded-md border bg-[#0B0E14]/92 px-2 py-0.5 font-mono text-[10px] font-black tracking-wider uppercase shadow-lg"
+          >
+            {display.lastReleaseGrade === "GREEN" ? "GREEN!" : display.lastReleaseGrade}
+          </span>
+        ) : (
+          <span className="rounded-md border border-white/18 bg-[#0B0E14]/88 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white/90 uppercase">
+            {display.meterOff ? "+5% PRO" : display.canDunk ? "DUNK" : `${display.shotPoints}PT`}
+          </span>
+        )}
       </div>
+
+      {!display.meterOff ? (
+        <div className={cn("relative h-44 w-4 overflow-hidden rounded-full border border-white/25 bg-[#0B0E14]/90 [@media(max-height:520px)]:h-28", uiFx.cardShadows && "shadow-xl")}>
+          {/* Broader realistic Good window */}
+          <div
+            className="absolute right-0 left-0 bg-sky-400/35"
+            style={{
+              bottom: `${display.sweetMin * 100}%`,
+              height: `${Math.max(0.02, display.sweetMax - display.sweetMin) * 100}%`,
+            }}
+          />
+          {/* Randomized tight Green sweet-spot */}
+          <div
+            className="absolute right-0 left-0 bg-emerald-500"
+            style={{
+              bottom: `${display.perfectMin * 100}%`,
+              height: `${Math.max(0.015, display.perfectMax - display.perfectMin) * 100}%`,
+            }}
+          />
+          <div
+            className="absolute right-0 bottom-0 left-0 opacity-45"
+            style={{
+              height: `${display.meter * 100}%`,
+              backgroundColor: accentHex,
+            }}
+          />
+          <div
+            className="absolute right-0 left-0 h-1 translate-y-1/2 bg-white shadow"
+            style={{ bottom: `${display.meter * 100}%` }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

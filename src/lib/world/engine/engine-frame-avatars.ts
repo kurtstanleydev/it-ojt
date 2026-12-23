@@ -47,13 +47,15 @@ export function stepAvatarsAndAmbient(
     vfx.update(dt, reducedMotion);
     return;
   }
-  if (ctx.activeBasketballArena && ctx.activeFullCourtFrame?.active) {
+  if (ctx.activeBasketballArena && (ctx.activeFullCourtFrame?.active || ctx.activeBasketballPose?.active)) {
     for (const rig of avatarRigs.values()) rig.root.visible = false;
     for (const entry of ctx.remoteBikeMeshes.values()) entry.built.group.visible = false;
     if (rippleMesh.visible) rippleMesh.visible = false;
     ctx.activeBasketballArena.animate(nowSec, dt, reducedMotion, ctx.activeQuality);
-    ctx.framePlayerX = ctx.activeFullCourtFrame.cameraFocusDx; ctx.framePlayerZ = ctx.activeFullCourtFrame.cameraFocusDz; ctx.frameGroundY = 0;
-    updateDynamicSunShadow(ctx, 0, 0, nowMs); vfx.update(dt, reducedMotion);
+    const fc = ctx.activeFullCourtFrame?.active ? ctx.activeFullCourtFrame : null;
+    ctx.framePlayerX = fc ? fc.cameraFocusDx : ctx.activeBasketballPose!.playerDx;
+    ctx.framePlayerZ = fc ? fc.cameraFocusDz : ctx.activeBasketballPose!.playerDz;
+    ctx.frameGroundY = 0; updateDynamicSunShadow(ctx, 0, 0, nowMs); vfx.update(dt, reducedMotion);
     return;
   }
 

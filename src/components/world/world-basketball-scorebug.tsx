@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Flame, Menu, X, Zap } from "lucide-react";
+import { Camera, Flame, Gauge, Menu, X, Zap } from "lucide-react";
 import { BasketballStyleIcon } from "@/components/world/world-basketball-style-bar";
 import { KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type { BasketballHudDisplay } from "@/lib/world/basketball/kuroko-types";
@@ -16,6 +16,7 @@ export function BasketballScorebug({
   uiFx = DEFAULT_UI_FX,
   onCycleStyle,
   onToggleCam,
+  onToggleMeter,
   onOpenMenu,
   onExit,
 }: {
@@ -23,6 +24,7 @@ export function BasketballScorebug({
   uiFx?: WorldUiFxProfile;
   onCycleStyle: () => void;
   onToggleCam: () => void;
+  onToggleMeter?: () => void;
   onOpenMenu?: () => void;
   onExit: () => void;
 }) {
@@ -132,6 +134,22 @@ export function BasketballScorebug({
       </div>
 
       <div className={cn("pointer-events-auto flex h-9 shrink-0 items-center gap-0.5 justify-self-end rounded-xl p-1", glassSurface)}>
+        {onToggleMeter ? (
+          <button
+            type="button"
+            onClick={onToggleMeter}
+            title="Toggle Shot Meter (M) · Off = +5% Make Bonus"
+            aria-label={display.meterOff ? "Shot meter off (+5% bonus), tap to enable" : "Shot meter on, tap to disable"}
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-lg px-2 font-mono text-[10px] font-bold transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.95]",
+              display.meterOff ? "bg-emerald-500/20 text-emerald-300" : "text-white/80 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white",
+              FOCUS_RING,
+            )}
+          >
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{display.meterOff ? "NO MTR +5%" : "MTR"}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onToggleCam}

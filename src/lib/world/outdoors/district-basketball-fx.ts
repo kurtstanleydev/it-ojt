@@ -217,6 +217,7 @@ export interface BasketballCourtFxHandles {
     pose: BasketballLivePose | null,
     courtX: number,
     courtZ: number,
+    suppressLegacyBot?: boolean,
   ) => void;
 }
 
@@ -373,6 +374,7 @@ export function buildBasketballCourtFx(
     pose: BasketballLivePose | null,
     cx: number,
     cz: number,
+    suppressLegacyBot = false,
   ) {
     // 1. Update ball afterimage trail
     let visibleCount = 0;
@@ -399,7 +401,7 @@ export function buildBasketballCourtFx(
       if (trailInst.instanceColor) trailInst.instanceColor.needsUpdate = true;
     }
 
-    botRig.update(nowSec, dt, reducedMotion, pose, cx, cz);
+    botRig.update(nowSec, dt, reducedMotion, suppressLegacyBot ? null : pose, cx, cz);
 
     if (!pose || !pose.active) {
       playerRingGroup.visible = false;

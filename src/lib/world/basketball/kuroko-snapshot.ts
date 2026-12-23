@@ -1,5 +1,4 @@
 import {
-  BASKETBALL_SWEET_CENTER,
   BASKETBALL_TARGET_SCORE,
   BASKETBALL_ZONE_DURATION_SEC,
   classifyCourtPosition,
@@ -20,6 +19,12 @@ import type {
   KurokoShotKind,
   KurokoStyleId,
 } from "@/lib/world/basketball/kuroko-types";
+import {
+  classifyShotQuality,
+  type DunkPackage,
+  type ShotQualityLabel,
+  type ShotWindowSpec,
+} from "@/lib/world/basketball/shot-mechanics";
 import type { BasketballSfxKind } from "@/lib/world/sfx-basketball";
 
 export interface PendingShotState {
@@ -75,10 +80,14 @@ export interface BasketballSimState {
   charging: boolean;
   meter: number;
   meterDir: 1 | -1;
+  meterOff: boolean;
+  activeShotWindow: ShotWindowSpec;
+  activeDunkStyle?: DunkPackage;
   shotLockSec: number;
   shotLockDur: number;
   activeReleaseKind: KurokoPosePhase;
   lastReleaseGrade: "GREEN" | "GOOD" | "EARLY" | "LATE" | "BLOCKED" | null;
+  lastShotQuality: ShotQualityLabel | null;
   releaseGradeTimer: number;
   greenFlashSec: number;
   streak: number;
@@ -183,24 +192,14 @@ export function computeContestLevel(state: BasketballSimState): number {
 }
 
 export function computeReleaseWindow(state: BasketballSimState) {
-  const spec = KUROKO_STYLES[state.styleId];
-  const zone = classifyCourtPosition(state.playerDx, state.playerDz);
   const contestLevel = computeContestLevel(state);
-  const effectiveContest = contestLevel * (1 - spec.contestResistance * 0.72);
-  const zoneBoost = state.inZone ? 0.048 : 0;
-  const dunkBoost = canTriggerDunk(state) ? 0.04 : 0;
-  const rangePenalty = zone.isThree && state.styleId !== "midorima" ? 0.014 : 0;
-  const half = clampBasketballValue(
-    spec.sweetHalfWidth + zoneBoost + dunkBoost - effectiveContest * 0.062 - rangePenalty,
-    0.055,
-    0.2,
-  );
-  const perfHalf = clampBasketballValue(half * (state.inZone ? 0.46 : 0.36), 0.026, 0.082);
+  const w = state.activeShotWindow;
   return {
-    sweetMin: clampBasketballValue(BASKETBALL_SWEET_CENTER - half, 0.2, 0.92),
-    sweetMax: clampBasketballValue(BASKETBALL_SWEET_CENTER + half, 0.3, 0.97),
-    perfectMin: clampBasketballValue(BASKETBALL_SWEET_CENTER - perfHalf, 0.3, 0.92),
-    perfectMax: clampBasketballValue(BASKETBALL_SWEET_CENTER + perfHalf, 0.35, 0.95),
+    sweetMin: w.goodMin,
+    sweetMax: w.goodMax,
+    perfectMin: w.greenMin,
+    perfectMax: w.greenMax,
+    greenCenter: w.greenCenter,
     contestLevel,
   };
 }
@@ -298,6 +297,7 @@ export function snapshotBasketballPose(state: BasketballSimState): BasketballLiv
     accentHex: spec.accentHex,
     trailHex: spec.trailHex,
     phase,
+    dunkStyle: state.activeDunkStyle,
     playerDx: state.playerDx,
     playerDz: state.playerDz,
     playerVx: state.playerVx,
@@ -379,7 +379,10 @@ export function snapshotBasketballDisplay(state: BasketballSimState): Basketball
     sweetMax: win.sweetMax,
     perfectMin: win.perfectMin,
     perfectMax: win.perfectMax,
+    meterOff: state.meterOff,
     contestLevel: win.contestLevel,
+    shotQuality: classifyShotQuality(win.contestLevel),
+    lastShotQuality: state.lastShotQuality,
     botStunned: state.botStunSec > 0,
     crossoverCooldown: state.crossoverCooldown,
     actionCooldown: state.actionCooldown,

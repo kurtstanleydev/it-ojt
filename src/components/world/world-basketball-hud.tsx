@@ -14,7 +14,7 @@ import { BasketballWinHero } from "@/components/world/world-win-celebration";
 import { createFullCourtMatch, snapshotFullCourtFrame, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
 import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtMatchResult } from "@/lib/world/basketball/fullcourt-types";
 import {
-  activateBasketballZone, createBasketballMatchState, releaseBasketballShot, selectBasketballStyle,
+  activateBasketballZone, createBasketballMatchState, releaseBasketballShot, selectBasketballStyle, setBasketballMeterOff,
   snapshotBasketballDisplay, snapshotBasketballPose, startBasketballCharge, stepBasketballMatch,
   triggerBasketballCrossover, triggerBasketballPumpFake, type BasketballActionOutcome,
 } from "@/lib/world/basketball/kuroko-engine";
@@ -75,6 +75,7 @@ export function WorldBasketballHud({
   const [initK] = useState(() => createBasketballMatchState("kuroko"));
   const kSimRef = useRef(initK);
   const camViewRef = useRef<BasketballCamView>("broadcast");
+  const meterOffRef = useRef(false);
   const kStickRef = useRef({ moveX: 0, moveZ: 0, sprint: false });
   const [kResult, setKResult] = useState<BasketballMatchResult | null>(null);
   const [kMenuOpen, setKMenuOpen] = useState(false);
@@ -179,11 +180,8 @@ export function WorldBasketballHud({
       } else if (!e.repeat && k === "q") { e.preventDefault(); fcBtnRef.current.pass = true; fcBtnRef.current.sw = true; }
       else if (!e.repeat && k === "e") { e.preventDefault(); fcBtnRef.current.skill = true; fcBtnRef.current.steal = true; }
       else if (!e.repeat && k === "f") { e.preventDefault(); fcBtnRef.current.fake = true; }
-      else if (!e.repeat && k === "c") {
-        e.preventDefault();
-        camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast";
-        fcSimRef.current.camView = camViewRef.current;
-      }
+      else if (!e.repeat && k === "m") { e.preventDefault(); meterOffRef.current = !meterOffRef.current; fcSimRef.current.meterOff = meterOffRef.current; }
+      else if (!e.repeat && k === "c") { e.preventDefault(); camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; fcSimRef.current.camView = camViewRef.current; }
     }
     function onUp(e: KeyboardEvent) {
       fcKeysRef.current.delete(e.key.toLowerCase());
@@ -206,7 +204,7 @@ export function WorldBasketballHud({
         moveX: mx, moveZ: mz, drive: k.has("shift") || fcBtnRef.current.drive, shootHeld: k.has(" ") || fcBtnRef.current.shoot,
         passPressed: fcBtnRef.current.pass, stealPressed: fcBtnRef.current.steal, blockPressed: fcBtnRef.current.block,
         switchPressed: fcBtnRef.current.sw, skillPressed: fcBtnRef.current.skill, pumpFakePressed: fcBtnRef.current.fake,
-        camView: camViewRef.current,
+        meterOff: meterOffRef.current, camView: camViewRef.current,
       };
       fcBtnRef.current.pass = false; fcBtnRef.current.steal = false; fcBtnRef.current.block = false;
       fcBtnRef.current.sw = false; fcBtnRef.current.skill = false; fcBtnRef.current.fake = false;
@@ -286,6 +284,7 @@ export function WorldBasketballHud({
       else if (k === "e") { recordAction("skill"); applyKOutcome(triggerBasketballPumpFake(kSimRef.current)); }
       else if (k === "z") { recordAction("zone"); applyKOutcome(activateBasketballZone(kSimRef.current)); }
       else if (k === "c") { camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; kSimRef.current.camView = camViewRef.current; }
+      else if (k === "m") { meterOffRef.current = !meterOffRef.current; setBasketballMeterOff(kSimRef.current, meterOffRef.current); }
       else if (k >= "1" && k <= "5") { const picked = KUROKO_STYLE_ORDER[Number(k) - 1]; if (picked) handleKStyle(picked); }
       setKDisplay(snapshotBasketballDisplay(kSimRef.current));
     }
@@ -374,6 +373,7 @@ export function WorldBasketballHud({
           display={kDisplay} uiFx={uiFx}
           onCycleStyle={() => handleKStyle(KUROKO_STYLE_ORDER[(KUROKO_STYLE_ORDER.indexOf(kSimRef.current.styleId) + 1) % KUROKO_STYLE_ORDER.length]!)}
           onToggleCam={() => { camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; kSimRef.current.camView = camViewRef.current; setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
+          onToggleMeter={() => { meterOffRef.current = !meterOffRef.current; setBasketballMeterOff(kSimRef.current, meterOffRef.current); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); }}
           onOpenMenu={() => setKMenuOpen(true)}
           onExit={onExit}
         />
@@ -434,11 +434,8 @@ export function WorldBasketballHud({
         frame={fcFrame}
         uiFx={uiFx}
         mode="solo"
-        onToggleCam={() => {
-          camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast";
-          fcSimRef.current.camView = camViewRef.current;
-          setFcFrame(snapshotFullCourtFrame(fcSimRef.current));
-        }}
+        onToggleCam={() => { camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; fcSimRef.current.camView = camViewRef.current; setFcFrame(snapshotFullCourtFrame(fcSimRef.current)); }}
+        onToggleMeter={() => { meterOffRef.current = !meterOffRef.current; fcSimRef.current.meterOff = meterOffRef.current; setFcFrame(snapshotFullCourtFrame(fcSimRef.current)); }}
         onOpenMenu={togglePause}
         onExit={onExit}
       />

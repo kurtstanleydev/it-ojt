@@ -142,6 +142,8 @@ export function buildFullScaleBasketballArena(
   let shotTrailHex = "#38BDF8";
   let shotInZone = false;
   let shotPerfect = false;
+  let shotBankShot = false;
+  let shotRimRattle = false;
   let trailAcc = 0;
   let northFlexT = 0;
   let northFlexPow = 0;
@@ -214,6 +216,8 @@ export function buildFullScaleBasketballArena(
     shotBlocked = shot.blocked;
     shotInZone = shot.inZone;
     shotPerfect = shot.perfect;
+    shotBankShot = Boolean(shot.bankShot);
+    shotRimRattle = Boolean(shot.rimRattle);
     shotTrailHex = shot.trailHex;
     shotStartX = shot.fromDx;
     shotStartZ = shot.fromDz;
@@ -287,16 +291,20 @@ export function buildFullScaleBasketballArena(
       return;
     }
 
-    teamPool.update(null, 0, 0, nowSec, dt, reducedMotion);
+    if (activePose?.active) {
+      teamPool.updateKurokoPair(activePose, 0, 0, nowSec, dt, fxReduced);
+    } else {
+      teamPool.update(null, 0, 0, nowSec, dt, reducedMotion);
+    }
 
     if (shotActive) {
       shotAge += dt;
-      const flightDur = shotBlocked ? 0.22 : shotKind === "high-arc" ? 1.15 : shotKind === "meteor-jam" ? 0.54 : shotKind === "emperor" ? 0.64 : 0.76;
+      const flightDur = shotBlocked ? 0.22 : shotKind === "high-arc" ? 1.15 : shotKind === "meteor-jam" ? 0.64 : shotKind === "emperor" ? 0.64 : 0.76;
       const dropDur = shotMade ? (shotKind === "meteor-jam" ? 0.34 : 0.4) : 0.01;
       if (shotAge <= flightDur) {
         const t = shotAge / flightDur;
         let bx = shotStartX + ((shotBlocked ? shotReboundX : rimWorldX) - shotStartX) * t;
-        const bz = shotStartZ + ((shotBlocked ? shotReboundZ : rimWorldZ) - shotStartZ) * t;
+        let bz = shotStartZ + ((shotBlocked ? shotReboundZ : rimWorldZ) - shotStartZ) * t;
         let by: number;
         if (shotBlocked) by = 1.9 + Math.sin(t * Math.PI) * 0.75;
         else if (shotKind === "high-arc") by = 1.4 + (rimWorldY - 1.4) * t + Math.sin(t * Math.PI) * 5.6;
@@ -308,6 +316,13 @@ export function buildFullScaleBasketballArena(
           by = 1.35 + (rimWorldY - 1.35) * t + Math.sin(t * Math.PI) * 2.45;
         } else {
           by = 1.35 + (rimWorldY - 1.35) * t + Math.sin(t * Math.PI) * (shotKind === "emperor" ? 1.75 : 2.18);
+        }
+        if (shotBankShot && !shotBlocked && t > 0.65 && t < 0.94) {
+          const bt = Math.sin(((t - 0.65) / 0.29) * Math.PI);
+          bz -= 0.34 * bt; by += 0.32 * bt;
+        } else if (shotRimRattle && !shotBlocked && t > 0.84) {
+          const rt = (t - 0.84) / 0.16;
+          by += Math.abs(Math.sin(rt * Math.PI * 2)) * 0.28; bx += Math.sin(rt * Math.PI * 2) * 0.14;
         }
         ballMat.opacity = shotKind === "phantom" && !shotBlocked ? 1 - Math.sin(t * Math.PI) * 0.86 : 1;
         basketball.scale.set(1, 1, 1);
@@ -385,7 +400,7 @@ export function buildFullScaleBasketballArena(
         }
       }
     }
-    fx.updateFx(nowSec, dt, fxReduced, activePose, 0, 0);
+    fx.updateFx(nowSec, dt, fxReduced, activePose, 0, 0, true);
   }
 
   function setQuality(q: WorldGraphicsQuality) {

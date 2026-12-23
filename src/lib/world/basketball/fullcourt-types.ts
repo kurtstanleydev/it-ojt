@@ -1,3 +1,5 @@
+import type { DunkPackage, ShotQualityLabel } from "@/lib/world/basketball/shot-mechanics";
+
 export type FullCourtFormat = "1v1" | "2v2" | "3v3";
 export type FullCourtTeam = "blue" | "red";
 export type FullCourtMode = "solo" | "online";
@@ -75,6 +77,7 @@ export interface FullCourtPlayerState {
   jumpY: number;
   action: FullCourtPlayerAction;
   actionProgress: number;
+  dunkStyle?: DunkPackage;
   dribbleHand: -1 | 1;
   stamina: number;
   isFatigued: boolean;
@@ -105,6 +108,9 @@ export interface FullCourtBallState {
   shotPoints: 2 | 3;
   shotPerfect: boolean;
   shotKind: FullCourtShotKind;
+  dunkStyle?: DunkPackage;
+  bankShot?: boolean;
+  rimRattle?: boolean;
   flightT: number;
   flightDur: number;
   startX: number;
@@ -141,9 +147,14 @@ export interface FullCourtLiveFrame {
   readonly shotMeter: number;
   readonly sweetMin: number;
   readonly sweetMax: number;
+  readonly greenMin: number;
+  readonly greenMax: number;
+  readonly meterOff: boolean;
   readonly canDunk: boolean;
   readonly shotPoints: 2 | 3;
   readonly contestLevel: number;
+  readonly shotQuality: ShotQualityLabel;
+  readonly lastShotQuality: ShotQualityLabel | null;
   readonly skillCd: number;
   readonly fakeCd: number;
   readonly stealCd: number;
@@ -177,6 +188,7 @@ export interface FullCourtInput {
   readonly switchPressed: boolean;
   readonly skillPressed?: boolean;
   readonly pumpFakePressed?: boolean;
+  readonly meterOff?: boolean;
   readonly camView?: FullCourtCamView;
 }
 

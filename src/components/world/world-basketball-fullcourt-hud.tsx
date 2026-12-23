@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Flame, Menu, Pause, Play, X } from "lucide-react";
+import { Camera, Flame, Gauge, Menu, Pause, Play, X } from "lucide-react";
 import { useRef } from "react";
 import {
   FC_BLOCK_CD, FC_FAKE_CD, FC_SKILL_CD, FC_STEAL_CD,
@@ -24,6 +24,7 @@ export function FullCourtScorebug({
   uiFx = DEFAULT_UI_FX,
   mode = "solo",
   onToggleCam,
+  onToggleMeter,
   onOpenMenu,
   onExit,
 }: {
@@ -31,6 +32,7 @@ export function FullCourtScorebug({
   uiFx?: WorldUiFxProfile;
   mode?: "solo" | "online";
   onToggleCam?: () => void;
+  onToggleMeter?: () => void;
   onOpenMenu: () => void;
   onExit: () => void;
 }) {
@@ -71,6 +73,22 @@ export function FullCourtScorebug({
       </div>
 
       <div className={cn("pointer-events-auto flex h-9 shrink-0 items-center gap-0.5 justify-self-end rounded-xl p-1", glassSurface)}>
+        {onToggleMeter ? (
+          <button
+            type="button"
+            onClick={onToggleMeter}
+            aria-label={frame.meterOff ? "Shot meter off (+5% realism bonus), tap to enable" : "Shot meter on, tap to disable for +5% bonus"}
+            title="Toggle Shot Meter (M) · Off = +5% Make Bonus"
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-lg px-2 font-mono text-[10px] font-bold transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.95]",
+              frame.meterOff ? "bg-emerald-500/20 text-emerald-300" : "text-white/80 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white",
+              FOCUS_RING,
+            )}
+          >
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{frame.meterOff ? "NO MTR +5%" : "MTR"}</span>
+          </button>
+        ) : null}
         {onToggleCam ? (
           <button
             type="button"
@@ -156,19 +174,41 @@ export function FullCourtControlsOverlay({
       ) : null}
 
       {frame.charging || frame.gradeTimer > 0 ? (
-        <div className="pointer-events-none absolute top-1/2 right-6 z-30 flex -translate-y-1/2 flex-col items-center gap-1">
-          <span className={cn(
-            "rounded-lg border bg-slate-950/92 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase",
-            !frame.charging && frame.lastGrade === "GREEN" ? "border-emerald-400/70 text-emerald-300"
-              : !frame.charging && frame.lastGrade === "GOOD" ? "border-sky-400/70 text-sky-300"
-                : !frame.charging && frame.lastGrade ? "border-rose-400/70 text-rose-300" : "border-white/20 text-white",
-          )}>{!frame.charging && frame.lastGrade ? (frame.lastGrade === "GREEN" ? "GREEN!" : frame.lastGrade) : frame.canDunk ? "DUNK" : `${frame.shotPoints}PT`}</span>
-          <svg viewBox="0 0 64 148" className={cn("h-36 w-16 [@media(max-height:520px)]:h-24 [@media(max-height:520px)]:w-11", uiFx.cardShadows && "drop-shadow-lg")} aria-hidden="true">
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(9,13,22,0.85)" strokeWidth="14" strokeLinecap="round" />
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="8" strokeLinecap="round" />
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#22C55E" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(frame.sweetMax - frame.sweetMin) * arcLen} ${arcLen}`} strokeDashoffset={`${-frame.sweetMin * arcLen}`} />
-            <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#38BDF8" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(1, frame.shotMeter)) * arcLen} ${arcLen}`} />
-          </svg>
+        <div className="pointer-events-none absolute top-1/2 right-5 z-30 flex -translate-y-1/2 flex-col items-end gap-1">
+          <div className="flex items-center gap-1">
+            <span className={cn(
+              "rounded-md border bg-slate-950/92 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wide uppercase",
+              (frame.charging ? frame.shotQuality : frame.lastShotQuality ?? frame.shotQuality) === "WIDE OPEN"
+                ? "border-emerald-400/50 text-emerald-300"
+                : (frame.charging ? frame.shotQuality : frame.lastShotQuality ?? frame.shotQuality) === "SMOTHERED" || (frame.charging ? frame.shotQuality : frame.lastShotQuality ?? frame.shotQuality) === "HEAVY CONTEST"
+                  ? "border-rose-400/50 text-rose-300"
+                  : "border-white/18 text-white/80",
+            )}>
+              {frame.charging ? frame.shotQuality : frame.lastShotQuality ?? frame.shotQuality}
+            </span>
+            <span className={cn(
+              "rounded-md border bg-slate-950/92 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase",
+              !frame.charging && frame.lastGrade === "GREEN" ? "border-emerald-400/70 text-emerald-300"
+                : !frame.charging && frame.lastGrade === "GOOD" ? "border-sky-400/70 text-sky-300"
+                  : !frame.charging && frame.lastGrade ? "border-rose-400/70 text-rose-300" : "border-white/20 text-white",
+            )}>
+              {!frame.charging && frame.lastGrade
+                ? (frame.lastGrade === "GREEN" ? "GREEN!" : frame.lastGrade)
+                : frame.meterOff ? "+5% PRO" : frame.canDunk ? "DUNK" : `${frame.shotPoints}PT`}
+            </span>
+          </div>
+          {!frame.meterOff ? (
+            <svg viewBox="0 0 64 148" className={cn("h-36 w-16 [@media(max-height:520px)]:h-24 [@media(max-height:520px)]:w-11", uiFx.cardShadows && "drop-shadow-lg")} aria-hidden="true">
+              <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(9,13,22,0.88)" strokeWidth="14" strokeLinecap="round" />
+              <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="8" strokeLinecap="round" />
+              {/* Broader realistic Good zone */}
+              <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="rgba(56,189,248,0.42)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${Math.max(0.02, frame.sweetMax - frame.sweetMin) * arcLen} ${arcLen}`} strokeDashoffset={`${-frame.sweetMin * arcLen}`} />
+              {/* Randomized tight Green sweet-spot */}
+              <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#22C55E" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${Math.max(0.015, frame.greenMax - frame.greenMin) * arcLen} ${arcLen}`} strokeDashoffset={`${-frame.greenMin * arcLen}`} />
+              {/* Live release fill */}
+              <path d="M 16 136 Q 52 74 16 12" fill="none" stroke="#FFFFFF" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(1, frame.shotMeter)) * arcLen} ${arcLen}`} />
+            </svg>
+          ) : null}
         </div>
       ) : null}
 

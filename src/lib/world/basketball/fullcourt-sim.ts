@@ -1,7 +1,7 @@
 import {
   classifyFullCourtShot, computeFullCourtBotInput, computeFullCourtContest,
-  executeFullCourtPumpFake, executeFullCourtSkillMove,
-  getAttackHoop, getRimPos, type FcAiPlayerView,
+  executeFullCourtPumpFake, executeFullCourtSkillMove, findFcPassTarget,
+  getAttackHoop, getRimPos, projectFcMove, type FcAiPlayerView,
 } from "@/lib/world/basketball/fullcourt-ai";
 import {
   applyFullCourtSync, handoffFullCourtPlayerToBot, packFullCourtSync, stepFullCourtClientVisuals,
@@ -16,6 +16,10 @@ import {
   type FullCourtPlayerAction, type FullCourtPlayerState, type FullCourtRosterSpec,
   type FullCourtShotGrade, type FullCourtShotKind, type FullCourtTeam,
 } from "@/lib/world/basketball/fullcourt-types";
+import {
+  classifyShotQuality, evaluateRealisticShot, rollDynamicShotWindow, selectDunkPackage,
+  type ShotQualityLabel,
+} from "@/lib/world/basketball/shot-mechanics";
 import type { BasketballSfxKind } from "@/lib/world/sfx-basketball";
 
 export {
@@ -42,7 +46,7 @@ export interface FullCourtSimState {
   possessionTeam: FullCourtTeam | null; localUserId: string; controlledPlayerId: string;
   localTeam: FullCourtTeam; players: InternalPlayer[]; ball: FullCourtBallState;
   lastPasserId: string | null; inboundTimer: number; inboundTeam: FullCourtTeam | null;
-  lastGrade: FullCourtShotGrade | null; gradeTimer: number;
+  lastGrade: FullCourtShotGrade | null; lastShotQuality: ShotQualityLabel | null; gradeTimer: number; meterOff: boolean;
   callout: FullCourtCallout | null; calloutTimer: number;
   northRimSeq: number; northRimPower: number; southRimSeq: number; southRimPower: number;
   cameraShakeSeq: number; cameraShakePower: number; dribbleSfxAcc: number; rng: number; seq: number;
@@ -63,14 +67,6 @@ const emitCallout = (s: FullCourtSimState, text: string, tone: FullCourtCallout[
   s.callout = { text, tone, seq: (s.callout?.seq ?? 0) + 1 };
   s.calloutTimer = 1.65;
 };
-
-function projectFcMove(moveX: number, moveZ: number, camView: FullCourtCamView): { cx: number; cz: number } {
-  let cx = camView === "2k" ? moveX : moveZ;
-  let cz = camView === "2k" ? moveZ : -moveX;
-  const mag = Math.hypot(cx, cz);
-  if (mag > 1) { cx /= mag; cz /= mag; }
-  return { cx, cz };
-}
 
 export function createFullCourtMatch(
   format: FullCourtFormat, mode: FullCourtMode, localUserId: string, localUserName: string,
@@ -99,7 +95,9 @@ export function createFullCourtMatch(
       points: 0, assists: 0, steals: 0, blocks: 0, rebounds: 0,
       actionTimer: 0, actionDur: 0, stealCd: 0, blockCd: 0, crossCd: 0, fakeCd: 0, fakeBiteTimer: 0,
       aiThinkTimer: 0.5 + (i % 3) * 0.25, aiCutSide: i % 2 === 0 ? 1 : -1,
-      prevDrive: false, charging: false, meter: 0, burstVx: 0, burstVz: 0,
+      prevDrive: false, charging: false, meter: 0,
+      greenCenter: 0.72, greenMin: 0.69, greenMax: 0.75, goodMin: FC_SWEET_MIN, goodMax: FC_SWEET_MAX,
+      burstVx: 0, burstVz: 0,
     };
   });
   const localP = players.find((p) => p.id === localUserId) ?? players[0]!;
@@ -116,27 +114,9 @@ export function createFullCourtMatch(
       flightT: 0, flightDur: 0.76, startX: st.dx, startY: 1.4, startZ: st.dz,
       endX: FC_NORTH_RIM.dx, endY: FC_NORTH_RIM.y, endZ: FC_NORTH_RIM.dz,
     },
-    lastPasserId: null, inboundTimer: 0, inboundTeam: null, lastGrade: null, gradeTimer: 0, callout: null, calloutTimer: 0,
+    lastPasserId: null, inboundTimer: 0, inboundTeam: null, lastGrade: null, lastShotQuality: null, gradeTimer: 0, meterOff: false, callout: null, calloutTimer: 0,
     northRimSeq: 0, northRimPower: 0, southRimSeq: 0, southRimPower: 0, cameraShakeSeq: 0, cameraShakePower: 0, dribbleSfxAcc: 0, rng: seed >>> 0, seq: 1,
   };
-}
-
-function findPassTarget(s: FullCourtSimState, passer: InternalPlayer, cx: number, cz: number) {
-  const allies = s.players.filter((p) => p.team === passer.team && p.id !== passer.id);
-  if (allies.length === 0) return null;
-  const hasAim = Math.hypot(cx, cz) > 0.22;
-  const dirLen = Math.hypot(cx, cz) || 1;
-  const rim = getRimPos(getAttackHoop(passer.team));
-  let best = allies[0]!; let bestScore = -999;
-  for (const ally of allies) {
-    const vx = ally.dx - passer.dx; const vz = ally.dz - passer.dz; const dist = Math.hypot(vx, vz) || 1;
-    let score = -Math.hypot(ally.dx - rim.dx, ally.dz - rim.dz) * 0.25 + (hasAim ? ((vx * cx + vz * cz) / (dist * dirLen)) * 5.0 : 0);
-    let minDef = 9;
-    for (const opp of s.players) if (opp.team !== ally.team) minDef = Math.min(minDef, Math.hypot(opp.dx - ally.dx, opp.dz - ally.dz));
-    score += Math.min(2.8, minDef * 0.72);
-    if (score > bestScore) { bestScore = score; best = ally; }
-  }
-  return best;
 }
 
 function launchPass(s: FullCourtSimState, passer: InternalPlayer, target: InternalPlayer): BasketballSfxKind {
@@ -160,43 +140,36 @@ function launchShot(s: FullCourtSimState, shooter: InternalPlayer, meterVal: num
   const hoop = getAttackHoop(shooter.team); const rim = getRimPos(hoop);
   const zone = classifyFullCourtShot(shooter.dx, shooter.dz, shooter.team);
   const wasEuro = shooter.action === "eurostep";
-  const shotKind: FullCourtShotKind = zone.inPaint
-    ? (shooter.stamina >= 20 && !wasEuro && Math.hypot(shooter.vx, shooter.vz) > 1.8 ? "dunk" : "layup")
-    : pullAway && !zone.inPaint ? "fadeaway" : zone.isThree ? "three" : "jumper";
-
   const rawContest = computeFullCourtContest(s.players, shooter, s.practiceMode, s.localTeam);
+  const spd = Math.hypot(shooter.vx, shooter.vz);
+  const canSlam = zone.inPaint && shooter.stamina >= 18 && !wasEuro && (spd > 1.7 || shooter.prevDrive) && (rawContest < 0.62 || shooter.streak >= 2);
+  const shotKind: FullCourtShotKind = canSlam ? "dunk" : zone.inPaint ? "layup" : pullAway ? "fadeaway" : zone.isThree ? "three" : "jumper";
   const contest = shotKind === "fadeaway" ? rawContest * 0.58 : wasEuro ? rawContest * 0.5 : rawContest;
+  const dunkStyle = shotKind === "dunk" ? selectDunkPackage(shooter.streak >= 2, contest, spd / 6.2, () => nextRng(s)) : undefined;
+  shooter.dunkStyle = dunkStyle;
 
-  const hotBonus = shooter.streak >= 2 ? 0.035 : 0;
-  const fatiguePen = shooter.isFatigued ? 0.08 : 0;
-  let perfect = false; let grade: FullCourtShotGrade = "GOOD"; let makeChance = 0.65;
-  if (shotKind === "dunk") {
-    perfect = true; grade = "GREEN"; makeChance = 0.96 - contest * 0.14 - fatiguePen;
-    shooter.stamina = Math.max(0, shooter.stamina - 16); setAction(shooter, "dunk", 0.58);
-  } else if (shotKind === "layup") {
-    perfect = meterVal >= FC_SWEET_MIN - hotBonus && meterVal <= FC_SWEET_MAX + hotBonus;
-    grade = perfect ? "GREEN" : "GOOD"; makeChance = (perfect ? 0.92 : 0.82) - contest * 0.24 - fatiguePen; setAction(shooter, "layup", 0.54);
-  } else {
-    const inGreen = meterVal >= 0.62 - hotBonus && meterVal <= 0.73 + hotBonus;
-    const inSweet = meterVal >= FC_SWEET_MIN - hotBonus && meterVal <= FC_SWEET_MAX + hotBonus;
-    perfect = inGreen; grade = inGreen ? "GREEN" : inSweet ? "GOOD" : meterVal < FC_SWEET_MIN ? "EARLY" : "LATE";
-    const base = shotKind === "three" ? 0.54 : shotKind === "fadeaway" ? 0.62 : 0.68;
-    makeChance = clamp(base + (inGreen ? 0.42 : inSweet ? 0.24 : -0.22) - contest * 0.34 - fatiguePen, 0.12, 0.97);
+  const evalRes = evaluateRealisticShot({
+    rng: () => nextRng(s), category: shotKind, contest, stamina: shooter.stamina, isFatigued: shooter.isFatigued,
+    isHotOrZone: shooter.streak >= 2, meterOff: shooter.id === s.controlledPlayerId && s.meterOff,
+    practiceMode: Boolean(s.practiceMode && shooter.team === s.localTeam), meterVal,
+    window: { greenCenter: shooter.greenCenter, greenMin: shooter.greenMin, greenMax: shooter.greenMax, goodMin: shooter.goodMin, goodMax: shooter.goodMax },
+    fromDx: shooter.dx, distToRim: zone.distToRim,
+  });
+  if (shotKind === "dunk") { shooter.stamina = Math.max(0, shooter.stamina - 16); setAction(shooter, "dunk", 0.68); }
+  else if (shotKind === "layup") setAction(shooter, "layup", 0.54);
+  else {
     setAction(shooter, shotKind === "fadeaway" ? "fadeaway" : "shoot", 0.56);
-    if (shotKind === "fadeaway") {
-      const rx = rim.dx - shooter.dx; const rz = rim.dz - shooter.dz; const rl = Math.hypot(rx, rz) || 1;
-      shooter.burstVx = -(rx / rl) * 2.8; shooter.burstVz = -(rz / rl) * 2.8;
-    }
+    if (shotKind === "fadeaway") { const rx = rim.dx - shooter.dx; const rz = rim.dz - shooter.dz; const rl = Math.hypot(rx, rz) || 1; shooter.burstVx = -(rx / rl) * 2.8; shooter.burstVz = -(rz / rl) * 2.8; }
   }
-  if (shooter.id === s.controlledPlayerId) { s.lastGrade = grade; s.gradeTimer = 1.1; }
-  const made = nextRng(s) < makeChance;
+  if (shooter.id === s.controlledPlayerId) { s.lastGrade = evalRes.grade; s.lastShotQuality = evalRes.qualityLabel; s.gradeTimer = 1.25; }
   shooter.yaw = Math.atan2(rim.dx - shooter.dx, rim.dz - shooter.dz); shooter.charging = false; shooter.meter = 0;
   Object.assign(s.ball, {
     kind: "shot", holderId: null, passTargetId: null, shooterId: shooter.id, targetHoop: hoop,
-    shotMade: made, shotBlocked: false, shotPoints: zone.isThree ? 3 : 2, shotPerfect: perfect, shotKind,
-    flightT: 0, flightDur: shotKind === "dunk" || shotKind === "layup" ? 0.5 : shotKind === "three" ? 0.92 : 0.76,
+    shotMade: evalRes.made, shotBlocked: false, shotPoints: zone.isThree ? 3 : 2, shotPerfect: evalRes.perfect, shotKind,
+    dunkStyle, bankShot: evalRes.bankShot, rimRattle: evalRes.rimRattle,
+    flightT: 0, flightDur: shotKind === "dunk" ? 0.54 : shotKind === "layup" ? 0.5 : shotKind === "three" ? 0.92 : 0.76,
     startX: shooter.dx, startY: shotKind === "dunk" ? 1.85 : 1.62, startZ: shooter.dz,
-    endX: rim.dx + (made ? 0 : (nextRng(s) - 0.5) * 0.46), endY: rim.y, endZ: rim.dz + (made ? 0 : (nextRng(s) - 0.5) * 0.38),
+    endX: rim.dx + (evalRes.made ? 0 : (nextRng(s) - 0.5) * 0.46), endY: rim.y, endZ: rim.dz + (evalRes.made ? 0 : (nextRng(s) - 0.5) * 0.38),
   });
   return "charge";
 }
@@ -242,6 +215,7 @@ export function stepFullCourtMatch(
 
   const localInp = inputsByPlayerId[s.controlledPlayerId];
   if (localInp?.camView) s.camView = localInp.camView;
+  if (localInp?.meterOff !== undefined) s.meterOff = localInp.meterOff;
 
   if (s.inboundTimer > 0) {
     s.inboundTimer = Math.max(0, s.inboundTimer - dt);
@@ -279,7 +253,7 @@ export function stepFullCourtMatch(
   for (const p of s.players) { p.isUserControlled = p.id === s.controlledPlayerId; p.isPassTarget = false; }
   if (holder && holder.id === s.controlledPlayerId) {
     const aim = projectFcMove(localInp?.moveX ?? 0, localInp?.moveZ ?? 0, s.camView);
-    const pt = findPassTarget(s, holder, aim.cx, aim.cz);
+    const pt = findFcPassTarget(s.players, holder, aim.cx, aim.cz);
     if (pt) pt.isPassTarget = true;
   }
 
@@ -316,10 +290,17 @@ export function stepFullCourtMatch(
       const toRimX = rim.dx - p.dx; const toRimZ = rim.dz - p.dz;
       const pullAway = (cx * toRimX + cz * toRimZ) / (Math.hypot(toRimX, toRimZ) || 1) < -0.35;
       if (inp.passPressed) {
-        const target = findPassTarget(s, p, cx, cz);
+        const target = findFcPassTarget(s.players, p, cx, cz);
         if (target) sfx = launchPass(s, p, target);
       } else if (inp.shootHeld && !p.charging) {
-        if (zone.inPaint) sfx = launchShot(s, p, 0.68, false);
+        const contestNow = computeFullCourtContest(s.players, p, s.practiceMode, s.localTeam);
+        const w = rollDynamicShotWindow({
+          rng: () => nextRng(s), category: zone.inPaint ? "layup" : zone.isThree ? "three" : "jumper",
+          contest: contestNow, stamina: p.stamina, isFatigued: p.isFatigued, isHotOrZone: p.streak >= 2,
+          practiceMode: Boolean(s.practiceMode && p.team === s.localTeam),
+        });
+        p.greenCenter = w.greenCenter; p.greenMin = w.greenMin; p.greenMax = w.greenMax; p.goodMin = w.goodMin; p.goodMax = w.goodMax;
+        if (zone.inPaint) sfx = launchShot(s, p, w.greenCenter, false);
         else { p.charging = true; p.meter = 0; setAction(p, "shoot", 1.15); sfx = "charge"; }
       } else if (p.charging) {
         p.meter = clamp(p.meter + dt * (s.practiceMode ? 0.68 : 0.92), 0, 1);
@@ -364,7 +345,10 @@ export function stepFullCourtMatch(
     if (p.action === "dunk" || p.action === "layup") {
       const rim = getRimPos(getAttackHoop(p.team)); const l = Math.min(1, dt * 6.8);
       p.dx += (rim.dx - p.dx) * l; p.dz += (rim.dz + (p.team === "blue" ? 0.48 : -0.48) - p.dz) * l;
-      p.jumpY = Math.sin(p.actionProgress * Math.PI) * (p.action === "dunk" ? 1.68 : 1.05);
+      if (p.action === "dunk") {
+        const ap = p.actionProgress;
+        p.jumpY = ap < 0.56 ? Math.sin((ap / 0.56) * Math.PI * 0.5) * 1.72 : ap < 0.74 ? 1.72 - (ap - 0.56) * 0.35 : Math.max(0, 1.66 * (1 - (ap - 0.74) / 0.26));
+      } else p.jumpY = Math.sin(p.actionProgress * Math.PI) * 1.05;
     } else if (isBurstMove) {
       const decay = Math.max(0.15, 1 - p.actionProgress);
       p.dx = clamp(p.dx + p.burstVx * decay * dt, FC_MIN_DX, FC_MAX_DX); p.dz = clamp(p.dz + p.burstVz * decay * dt, FC_MIN_DZ, FC_MAX_DZ);
@@ -421,9 +405,17 @@ export function stepFullCourtMatch(
     }
   } else if (b.kind === "shot") {
     b.flightT = Math.min(1, b.flightT + dt / b.flightDur);
-    const arcH = b.shotKind === "three" ? 3.1 : b.shotKind === "fadeaway" ? 2.45 : b.shotKind === "jumper" ? 2.2 : b.shotKind === "dunk" ? 0.85 : 1.15;
+    const dist = Math.hypot(b.endX - b.startX, b.endZ - b.startZ);
+    const arcH = b.shotKind === "three" ? 2.85 + Math.min(0.8, dist * 0.08) : b.shotKind === "fadeaway" ? 2.45 : b.shotKind === "jumper" ? 2.0 + dist * 0.09 : b.shotKind === "dunk" ? 0.92 : 1.15;
     b.x = b.startX + (b.endX - b.startX) * b.flightT; b.z = b.startZ + (b.endZ - b.startZ) * b.flightT;
     b.y = b.startY + (b.endY - b.startY) * b.flightT + Math.sin(b.flightT * Math.PI) * arcH;
+    if (b.bankShot && b.flightT > 0.65 && b.flightT < 0.94) {
+      const bt = Math.sin(((b.flightT - 0.65) / 0.29) * Math.PI);
+      b.z += (b.targetHoop === "north" ? -0.34 : 0.34) * bt; b.y += 0.32 * bt;
+    } else if (b.rimRattle && b.flightT > 0.84) {
+      const rt = (b.flightT - 0.84) / 0.16;
+      b.y += Math.abs(Math.sin(rt * Math.PI * 2)) * 0.28; b.x += Math.sin(rt * Math.PI * 2) * 0.14;
+    }
     if (b.flightT >= 1) {
       const shooter = s.players.find((p) => p.id === b.shooterId);
       const isNorth = b.targetHoop === "north"; const rimPow = b.shotKind === "dunk" ? 1 : b.shotMade ? 0.35 : 0.65;
@@ -437,7 +429,11 @@ export function stepFullCourtMatch(
           if (passer && passer.team === shooter.team) passer.assists += 1;
         }
         setAction(shooter, "celebrate", 0.72);
-        if (b.shotKind === "dunk") { s.cameraShakeSeq += 1; s.cameraShakePower = 0.44; emitCallout(s, shooter.streak >= 3 ? "ON FIRE · DUNK!" : "MONSTER DUNK!", "gold"); sfx = "dunk"; }
+        if (b.shotKind === "dunk") {
+          s.cameraShakeSeq += 1; s.cameraShakePower = 0.46;
+          const dLabel = b.dunkStyle === "windmill" ? "WINDMILL SLAM!" : b.dunkStyle === "tomahawk" ? "TOMAHAWK DUNK!" : "POWER SLAM!";
+          emitCallout(s, shooter.streak >= 3 ? `ON FIRE · ${dLabel}` : dLabel, "gold"); sfx = "dunk";
+        } else if (b.bankShot) { emitCallout(s, `BANK SHOT +${b.shotPoints}!`, "gold"); sfx = "swish"; }
         else if (shooter.streak >= 3) { emitCallout(s, `${shooter.name.toUpperCase()} ON FIRE!`, "gold"); sfx = "swish"; }
         else if (b.shotKind === "fadeaway") { emitCallout(s, `FADEAWAY +${b.shotPoints}!`, "gold"); sfx = "swish"; }
         else if (b.shotKind === "three" && b.shotPerfect) { emitCallout(s, "GREEN +3!", "green"); sfx = "swish"; }
@@ -479,15 +475,16 @@ export function snapshotFullCourtFrame(s: FullCourtSimState): FullCourtLiveFrame
     blueScore: s.blueScore, redScore: s.redScore, targetScore: s.targetScore, quarter: s.quarter,
     clockSec: s.clockSec, shotClockSec: s.shotClockSec, possessionTeam: s.possessionTeam,
     controlledPlayerId: s.controlledPlayerId, localTeam: s.localTeam, charging: c.charging,
-    shotMeter: c.meter, sweetMin: FC_SWEET_MIN, sweetMax: FC_SWEET_MAX, canDunk: z.inPaint, shotPoints: z.points,
-    contestLevel, skillCd: c.crossCd, fakeCd: c.fakeCd, stealCd: c.stealCd, blockCd: c.blockCd,
+    shotMeter: c.meter, sweetMin: c.goodMin, sweetMax: c.goodMax, greenMin: c.greenMin, greenMax: c.greenMax, meterOff: s.meterOff,
+    canDunk: z.inPaint, shotPoints: z.points, contestLevel, shotQuality: classifyShotQuality(contestLevel), lastShotQuality: s.lastShotQuality,
+    skillCd: c.crossCd, fakeCd: c.fakeCd, stealCd: c.stealCd, blockCd: c.blockCd,
     isFatigued: c.isFatigued, streak: c.streak, lastGrade: s.lastGrade, gradeTimer: s.gradeTimer, ball: { ...s.ball }, callout: s.callout,
     northRimSeq: s.northRimSeq, northRimPower: s.northRimPower, southRimSeq: s.southRimSeq, southRimPower: s.southRimPower,
     cameraShakeSeq: s.cameraShakeSeq, cameraShakePower: s.cameraShakePower,
     cameraFocusDx: s.ball.x * 0.65 + c.dx * 0.35, cameraFocusDz: s.ball.z * 0.65 + c.dz * 0.35, seq: s.seq,
     players: s.players.map((p): FullCourtPlayerState => ({
       id: p.id, name: p.name, jersey: p.jersey, team: p.team, isBot: p.isBot, isUserControlled: p.isUserControlled, isPassTarget: p.isPassTarget,
-      dx: p.dx, dz: p.dz, vx: p.vx, vz: p.vz, yaw: p.yaw, jumpY: p.jumpY, action: p.action, actionProgress: p.actionProgress,
+      dx: p.dx, dz: p.dz, vx: p.vx, vz: p.vz, yaw: p.yaw, jumpY: p.jumpY, action: p.action, actionProgress: p.actionProgress, dunkStyle: p.dunkStyle,
       dribbleHand: p.dribbleHand, stamina: p.stamina, isFatigued: p.isFatigued, streak: p.streak, skinHex: p.skinHex, hairHex: p.hairHex,
       points: p.points, assists: p.assists, steals: p.steals, blocks: p.blocks, rebounds: p.rebounds,
     })),

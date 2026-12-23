@@ -19,6 +19,11 @@ export interface FcAiPlayerView extends FullCourtPlayerState {
   prevDrive: boolean;
   charging: boolean;
   meter: number;
+  greenCenter: number;
+  greenMin: number;
+  greenMax: number;
+  goodMin: number;
+  goodMax: number;
   burstVx: number;
   burstVz: number;
 }
@@ -37,6 +42,32 @@ const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi 
 
 export const getAttackHoop = (team: FullCourtTeam): FullCourtHoopId => (team === "blue" ? "north" : "south");
 export const getRimPos = (hoop: FullCourtHoopId) => (hoop === "north" ? FC_NORTH_RIM : FC_SOUTH_RIM);
+
+export function projectFcMove(moveX: number, moveZ: number, camView: "broadcast" | "2k"): { cx: number; cz: number } {
+  let cx = camView === "2k" ? moveX : moveZ;
+  let cz = camView === "2k" ? moveZ : -moveX;
+  const mag = Math.hypot(cx, cz);
+  if (mag > 1) { cx /= mag; cz /= mag; }
+  return { cx, cz };
+}
+
+export function findFcPassTarget<T extends FcAiPlayerView>(players: readonly T[], passer: T, cx: number, cz: number): T | null {
+  const allies = players.filter((p) => p.team === passer.team && p.id !== passer.id);
+  if (allies.length === 0) return null;
+  const hasAim = Math.hypot(cx, cz) > 0.22;
+  const dirLen = Math.hypot(cx, cz) || 1;
+  const rim = getRimPos(getAttackHoop(passer.team));
+  let best = allies[0]!; let bestScore = -999;
+  for (const ally of allies) {
+    const vx = ally.dx - passer.dx; const vz = ally.dz - passer.dz; const dist = Math.hypot(vx, vz) || 1;
+    let score = -Math.hypot(ally.dx - rim.dx, ally.dz - rim.dz) * 0.25 + (hasAim ? ((vx * cx + vz * cz) / (dist * dirLen)) * 5.0 : 0);
+    let minDef = 9;
+    for (const opp of players) if (opp.team !== ally.team) minDef = Math.min(minDef, Math.hypot(opp.dx - ally.dx, opp.dz - ally.dz));
+    score += Math.min(2.8, minDef * 0.72);
+    if (score > bestScore) { bestScore = score; best = ally; }
+  }
+  return best;
+}
 
 export function classifyFullCourtShot(dx: number, dz: number, team: FullCourtTeam) {
   const rim = getRimPos(getAttackHoop(team));
@@ -146,8 +177,9 @@ export function computeFullCourtBotInput(
     }
 
     if (p.charging) {
-      // Smart meter release: slightly better timing when open
-      const releaseTarget = contest < 0.25 ? 0.67 : 0.65;
+      // Smart meter release: aims for each shot's randomized green center with contest-scaled human variance
+      const jitter = (contest * 0.065) * (nextRng() > 0.5 ? 1 : -1);
+      const releaseTarget = clamp(p.greenCenter + jitter, 0.52, 0.94);
       shootHeld = p.meter < releaseTarget;
     } else if (s.shotClockSec <= 2.4) {
       // Beat the shot clock!

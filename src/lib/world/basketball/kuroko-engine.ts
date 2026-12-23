@@ -19,6 +19,11 @@ import {
   KUROKO_STYLES,
   projectMoveToCourt,
 } from "@/lib/world/basketball/kuroko-styles";
+import {
+  evaluateRealisticShot,
+  rollDynamicShotWindow,
+  selectDunkPackage,
+} from "@/lib/world/basketball/shot-mechanics";
 import type {
   BasketballCamView,
   BasketballMoveInput,
@@ -59,8 +64,10 @@ export function createBasketballMatchState(
     crossoverDir: 0, crossoverBurstVx: 0, crossoverBurstVz: 0, pumpFakeTimer: 0,
     playerStealTimer: 0, playerBlockTimer: 0, actionCooldown: 0,
     bufferedAction: null, bufferedActionTimer: 0, charging: false,
-    meter: 0, meterDir: 1, shotLockSec: 0, shotLockDur: 0.8,
-    activeReleaseKind: "dribble", lastReleaseGrade: null, releaseGradeTimer: 0,
+    meter: 0, meterDir: 1, meterOff: false,
+    activeShotWindow: { greenCenter: 0.72, greenMin: 0.69, greenMax: 0.75, goodMin: 0.58, goodMax: 0.86 },
+    shotLockSec: 0, shotLockDur: 0.8,
+    activeReleaseKind: "dribble", lastReleaseGrade: null, lastShotQuality: null, releaseGradeTimer: 0,
     greenFlashSec: 0, streak: 0, bestStreak: 0, makes: 0, attempts: 0,
     perfects: 0, ankleBreaks: 0, steals: 0, blocks: 0, rebounds: 0,
     zonesEntered: 0, zoneGauge: 0, inZone: false, zoneTimeLeft: 0,
@@ -86,6 +93,10 @@ export function selectBasketballStyle(state: BasketballSimState, styleId: Kuroko
   state.bannerText = `${spec.title.toUpperCase()} · ${spec.signatureName.toUpperCase()}`;
   state.bannerTimer = 1.1;
   state.bannerTone = "neutral";
+}
+
+export function setBasketballMeterOff(state: BasketballSimState, off: boolean): void {
+  state.meterOff = off;
 }
 
 export function triggerBasketballCrossover(
@@ -285,6 +296,19 @@ export function startBasketballCharge(state: BasketballSimState): BasketballActi
   state.meter = 0.08;
   state.meterDir = 1;
   state.facingYaw = Math.atan2(-state.playerDx, COURT_RIM_DZ - state.playerDz);
+  const spec = KUROKO_STYLES[state.styleId];
+  const zone = classifyCourtPosition(state.playerDx, state.playerDz);
+  const contest = computeContestLevel(state) * (1 - spec.contestResistance * 0.6);
+  state.activeShotWindow = rollDynamicShotWindow({
+    rng: () => nextRand(state),
+    category: canTriggerDunk(state) ? "dunk" : zone.isPaint ? "layup" : zone.isThree ? "three" : "jumper",
+    contest,
+    stamina: state.stamina,
+    isHotOrZone: state.inZone || state.streak >= 2,
+    styleWindowBonus: spec.sweetHalfWidth - 0.11,
+    meterOff: state.meterOff,
+    practiceMode: state.practiceMode,
+  });
   return { sfx: "charge" };
 }
 
@@ -305,19 +329,13 @@ export function activateBasketballZone(state: BasketballSimState): BasketballAct
   return { sfx: "zone-enter", callout: spec.zoneCallout };
 }
 
-function resolveShotKind(
-  state: BasketballSimState,
-  isDunk: boolean,
-  isFadeaway: boolean,
-  isThree: boolean,
-  perfect: boolean,
-): KurokoShotKind {
+function resolveShotKind(state: BasketballSimState, isDunk: boolean, isFadeaway: boolean, isThree: boolean, perfect: boolean): KurokoShotKind {
   if (isDunk) return "meteor-jam";
   if (state.styleId === "aomine" || isFadeaway) return "formless";
   if (state.styleId === "midorima" && (isThree || state.inZone)) return "high-arc";
   if (state.inZone || perfect) {
-    const spec = KUROKO_STYLES[state.styleId];
-    return spec.shotKind === "meteor-jam" ? "standard" : spec.shotKind;
+    const sk = KUROKO_STYLES[state.styleId].shotKind;
+    return sk === "meteor-jam" ? "standard" : sk;
   }
   return "standard";
 }
@@ -328,17 +346,35 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
 
   const spec = KUROKO_STYLES[state.styleId];
   const zone = classifyCourtPosition(state.playerDx, state.playerDz);
-  const isDunk = canTriggerDunk(state);
+  const win = computeReleaseWindow(state);
+  const rawCanDunk = canTriggerDunk(state);
+  const isDunk = rawCanDunk && (win.contestLevel < 0.65 || state.inZone || state.styleId === "kagami");
   const toRimX = -state.playerDx;
   const toRimZ = COURT_RIM_DZ - state.playerDz;
   const rimLen = Math.hypot(toRimX, toRimZ) || 1;
   const pullDot = (state.lastCourtMoveX * toRimX + state.lastCourtMoveZ * toRimZ) / rimLen;
   const isFadeaway = pullDot < -0.35 && !isDunk;
 
-  const win = computeReleaseWindow(state);
-  const inPerfect = state.meter >= win.perfectMin && state.meter <= win.perfectMax;
-  const inSweet = state.meter >= win.sweetMin && state.meter <= win.sweetMax;
+  const dunkStyle = isDunk
+    ? selectDunkPackage(state.inZone || state.streak >= 2, win.contestLevel, Math.hypot(state.playerVx, state.playerVz) / 5.5, () => nextRand(state))
+    : undefined;
+  state.activeDunkStyle = dunkStyle;
 
+  const category = isDunk ? "dunk" : zone.isPaint ? "layup" : isFadeaway ? "fadeaway" : zone.isThree ? "three" : "jumper";
+  const evalRes = evaluateRealisticShot({
+    rng: () => nextRand(state),
+    category,
+    contest: win.contestLevel * (1 - spec.contestResistance * 0.55),
+    stamina: state.stamina,
+    isHotOrZone: state.inZone || state.streak >= 2,
+    meterOff: state.meterOff,
+    practiceMode: state.practiceMode,
+    meterVal: state.meter,
+    window: state.activeShotWindow,
+    fromDx: state.playerDx,
+    distToRim: zone.distToRim,
+  });
+  const inPerfect = evalRes.perfect;
   const botBlocked =
     !state.practiceMode &&
     !inPerfect &&
@@ -351,22 +387,16 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
   if (botBlocked) {
     made = false;
     state.lastReleaseGrade = "BLOCKED";
+    state.lastShotQuality = evalRes.qualityLabel;
     state.bannerText = "BLOCKED BY RIVAL #7!";
     state.bannerTimer = 1.2;
     state.bannerTone = "miss";
-  } else if (inPerfect) {
-    made = true;
-    state.lastReleaseGrade = "GREEN";
-  } else if (inSweet) {
-    const baseMake = state.practiceMode || state.inZone || state.styleId === "aomine" || isDunk ? 1 : 0.95 - win.contestLevel * 0.28;
-    made = nextRand(state) <= baseMake;
-    state.lastReleaseGrade = "GOOD";
   } else {
-    const missDist = Math.min(Math.abs(state.meter - win.sweetMin), Math.abs(state.meter - win.sweetMax));
-    made = state.practiceMode ? nextRand(state) <= 0.72 : nextRand(state) <= Math.max(0.05, 0.25 - missDist * 0.65 - win.contestLevel * 0.14);
-    state.lastReleaseGrade = state.meter < win.sweetMin ? "EARLY" : "LATE";
+    made = evalRes.made;
+    state.lastReleaseGrade = evalRes.grade;
+    state.lastShotQuality = evalRes.qualityLabel;
   }
-  state.releaseGradeTimer = 0.95;
+  state.releaseGradeTimer = 1.15;
 
   const shotKind = resolveShotKind(state, isDunk, isFadeaway, zone.isThree, inPerfect);
   const points = made ? zone.basePoints : 0;
@@ -375,19 +405,10 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
   state.shotSeq += 1;
   state.botContestFlash = win.contestLevel > 0.3 || botBlocked ? 0.56 : 0;
 
-  const flightDur = botBlocked
-    ? 0.22
-    : shotKind === "high-arc"
-      ? 1.15
-      : shotKind === "meteor-jam"
-        ? 0.54
-        : shotKind === "emperor"
-          ? 0.64
-          : 0.76;
-  state.shotLockSec = flightDur + 0.12;
-  state.shotLockDur = flightDur + 0.12;
-  state.activeReleaseKind =
-    shotKind === "meteor-jam" ? "dunk" : shotKind === "formless" ? "fadeaway" : "release";
+  const flightDur = botBlocked ? 0.22 : shotKind === "high-arc" ? 1.15 : shotKind === "meteor-jam" ? 0.64 : shotKind === "emperor" ? 0.64 : 0.76;
+  state.shotLockSec = flightDur + 0.14;
+  state.shotLockDur = flightDur + 0.14;
+  state.activeReleaseKind = shotKind === "meteor-jam" ? "dunk" : shotKind === "formless" ? "fadeaway" : "release";
 
   const reboundDx = botBlocked
     ? clampBasketballValue(state.playerDx + (state.playerDx - state.botDx) * 1.4, -4.5, 4.5)
@@ -396,36 +417,13 @@ export function releaseBasketballShot(state: BasketballSimState): BasketballActi
     ? clampBasketballValue(state.playerDz + 1.4, COURT_RIM_DZ + 1.0, CHECK_BALL_DZ + 1.5)
     : clampBasketballValue(COURT_RIM_DZ + 2.2 + nextRand(state) * 3.4, COURT_RIM_DZ + 1.0, CHECK_BALL_DZ + 1.5);
 
-  state.pendingShot = {
-    shooter: "player",
-    shotKind,
-    made,
-    blocked: botBlocked,
-    perfect: inPerfect,
-    points,
-    timer: flightDur,
-    reboundDx,
-    reboundDz,
-  };
-
+  state.pendingShot = { shooter: "player", shotKind, made, blocked: botBlocked, perfect: inPerfect, points, timer: flightDur, reboundDx, reboundDz };
   const shot: BasketballShotLaunch = {
-    seq: state.shotSeq,
-    shooter: "player",
-    styleId: state.styleId,
-    shotKind,
-    fromDx: state.playerDx,
-    fromDz: state.playerDz,
-    made,
-    blocked: botBlocked,
-    perfect: inPerfect,
-    inZone: state.inZone,
-    points,
-    accentHex: spec.accentHex,
-    trailHex: spec.trailHex,
-    reboundDx,
-    reboundDz,
+    seq: state.shotSeq, shooter: "player", styleId: state.styleId, shotKind, dunkStyle,
+    bankShot: evalRes.bankShot, rimRattle: evalRes.rimRattle, fromDx: state.playerDx, fromDz: state.playerDz,
+    made, blocked: botBlocked, perfect: inPerfect, inZone: state.inZone, points,
+    accentHex: spec.accentHex, trailHex: spec.trailHex, reboundDx, reboundDz,
   };
-
   return { shot };
 }
 
