@@ -12,7 +12,7 @@ import { BasketballPreMatchSetup, type BasketballLaunchChoice } from "@/componen
 import { useMinigamePractice, WorldPracticeOverlays } from "@/components/world/world-minigame-tutorial";
 import { BasketballWinHero } from "@/components/world/world-win-celebration";
 import { createFullCourtMatch, snapshotFullCourtFrame, stepFullCourtMatch } from "@/lib/world/basketball/fullcourt-sim";
-import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtMatchResult } from "@/lib/world/basketball/fullcourt-types";
+import type { FullCourtFormat, FullCourtInput, FullCourtLiveFrame, FullCourtMatchResult, FullCourtPosition } from "@/lib/world/basketball/fullcourt-types";
 import {
   activateBasketballZone, createBasketballMatchState, releaseBasketballShot, selectBasketballStyle, setBasketballMeterOff,
   snapshotBasketballDisplay, snapshotBasketballPose, startBasketballCharge, stepBasketballMatch,
@@ -58,6 +58,7 @@ export function WorldBasketballHud({
   const [hudMode, setHudMode] = useState<"setup" | "fullcourt" | "online" | "kuroko">("setup");
   const [setupChoice, setSetupChoice] = useState<BasketballLaunchChoice>("fullcourt");
   const [format, setFormat] = useState<FullCourtFormat>("5v5");
+  const [playerRole, setPlayerRole] = useState<FullCourtPosition>("PG");
   const [setupStyle, setSetupStyle] = useState<KurokoStyleId>("kuroko");
   const [setupCam, setSetupCam] = useState<BasketballCamView>("2k");
   const [setupMeterOff, setSetupMeterOff] = useState(false);
@@ -106,11 +107,11 @@ export function WorldBasketballHud({
 
   const resetFullCourt = useCallback((nextFmt: FullCourtFormat) => {
     setFormat(nextFmt);
-    fcSimRef.current = createFullCourtMatch(nextFmt, "solo", currentUserId, currentUserName, undefined, Date.now() & 0xffffff);
+    fcSimRef.current = createFullCourtMatch(nextFmt, "solo", currentUserId, currentUserName, undefined, Date.now() & 0xffffff, playerRole);
     fcSimRef.current.camView = camViewRef.current; fcSimRef.current.meterOff = meterOffRef.current;
     setFcResult(null); const snap = snapshotFullCourtFrame(fcSimRef.current);
     setFcFrame(snap); fcFrameCbRef.current?.(snap); playBasketballSfx("whistle");
-  }, [currentUserId, currentUserName]);
+  }, [currentUserId, currentUserName, playerRole]);
 
   const resetKuroko = useCallback((styleId: KurokoStyleId) => {
     kSimRef.current = createBasketballMatchState(styleId, Date.now() & 0xffffff, camViewRef.current);
@@ -325,8 +326,8 @@ export function WorldBasketballHud({
     return (
       <>
         <BasketballPreMatchSetup
-          choice={setupChoice} format={format} kurokoStyle={setupStyle} camView={setupCam} meterOff={setupMeterOff} uiFx={uiFx}
-          onSelectChoice={setSetupChoice} onSelectFormat={setFormat} onSelectKurokoStyle={setSetupStyle}
+          choice={setupChoice} format={format} kurokoStyle={setupStyle} playerRole={playerRole} camView={setupCam} meterOff={setupMeterOff} uiFx={uiFx}
+          onSelectChoice={setSetupChoice} onSelectFormat={setFormat} onSelectKurokoStyle={setSetupStyle} onSelectRole={setPlayerRole}
           onSelectCamView={(next) => { camViewRef.current = next; setSetupCam(next); }}
           onToggleMeterOff={() => { meterOffRef.current = !meterOffRef.current; setSetupMeterOff(meterOffRef.current); }}
           onOpenTutorial={() => handleStartPractice(setupChoice === "kuroko" ? "kuroko" : "fullcourt")}

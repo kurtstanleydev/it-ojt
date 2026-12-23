@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (308 files)
+## `src/lib/world` (309 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -93,10 +93,11 @@
 - `avatar/avatar-wheelchair.ts` (111L) — buildWheelchairRig
 
 ### basketball
-- `basketball/fullcourt-ai.ts` (420L) — getAttackHoop, getRimPos, projectFcMove
-- `basketball/fullcourt-sim.ts` ([!492L]) — EMPTY_FC_INPUT, createFullCourtMatch, stepFullCourtMatch
+- `basketball/fullcourt-ai.ts` (442L) — getAttackHoop, getRimPos, projectFcMove
+- `basketball/fullcourt-roles.ts` (107L) — ROLE_ORDER, ROLE_SPECS, getRoleSpec
+- `basketball/fullcourt-sim.ts` ([!498L]) — EMPTY_FC_INPUT, createFullCourtMatch, stepFullCourtMatch
 - `basketball/fullcourt-sync.ts` (114L) — packFullCourtSync, applyFullCourtSync, stepFullCourtClientVisuals
-- `basketball/fullcourt-types.ts` (247L) — FC_MIN_DX, FC_MAX_DX, FC_MIN_DZ
+- `basketball/fullcourt-types.ts` (248L) — FC_MIN_DX, FC_MAX_DX, FC_MIN_DZ
 - `basketball/kuroko-bot-ai.ts` (408L) — computePlayerDefenseContest, stepBotDefense, stepBotOffense
 - `basketball/kuroko-engine.ts` (464L) — createBasketballMatchState, selectBasketballStyle, setBasketballMeterOff
 - `basketball/kuroko-sim-step.ts` (395L) — stepBasketballMatch
@@ -207,9 +208,9 @@
 - `npc/town-npcs.ts` ([!473L]) — buildTownNpcs
 
 ### outdoors
-- `outdoors/basketball-arena-props.ts` ([!490L]) — ARENA_PAD_W, ARENA_PAD_L, createProArenaCourtTexture
+- `outdoors/basketball-arena-props.ts` ([!496L]) — ARENA_PAD_W, ARENA_PAD_L, createProArenaCourtTexture
 - `outdoors/basketball-arena.ts` (433L) — buildFullScaleBasketballArena
-- `outdoors/basketball-hooper-anim.ts` (282L) — animateArticulatedHooper, syncKurokoPairInto
+- `outdoors/basketball-hooper-anim.ts` (289L) — animateArticulatedHooper, syncKurokoPairInto
 - `outdoors/campus-parked-sedan.ts` (212L) — buildCampusParkedSedan, addCampusSculptedHedges
 - `outdoors/coastal-landmarks.ts` (75L) — buildCoastalLandmarks
 - `outdoors/coastal-ocean-wildlife.ts` (356L) — buildCoastalOceanWildlife
@@ -217,7 +218,7 @@
 - `outdoors/contact-ao-decals.ts` (154L) — buildOutdoorContactAoSpecs, buildOutdoorContactAo
 - `outdoors/district-basketball-bot.ts` (266L) — buildBasketballBotRig
 - `outdoors/district-basketball-fx.ts` ([!468L]) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
-- `outdoors/district-basketball-team.ts` (402L) — buildBasketballTeamPool
+- `outdoors/district-basketball-team.ts` (426L) — buildBasketballTeamPool
 - `outdoors/district-basketball.ts` ([!466L]) — buildBasketballDistrict
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
@@ -376,10 +377,10 @@
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
 - `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
 - `world-basketball-fullcourt-hud.tsx` (402L) — formatCourtClock, FullCourtScorebug, FullCourtControlsOverlay
-- `world-basketball-hud.tsx` ([!484L]) — WorldBasketballHud
+- `world-basketball-hud.tsx` ([!485L]) — WorldBasketballHud
 - `world-basketball-multiplayer.tsx` (349L) — WorldBasketballMultiplayer
 - `world-basketball-scorebug.tsx` (302L) — BasketballScorebug, BasketballDesktopActionBar
-- `world-basketball-setup.tsx` (325L) — BasketballPreMatchSetup
+- `world-basketball-setup.tsx` (367L) — BasketballPreMatchSetup
 - `world-basketball-style-bar.tsx` (457L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud

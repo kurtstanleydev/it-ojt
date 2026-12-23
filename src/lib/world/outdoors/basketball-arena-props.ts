@@ -126,6 +126,12 @@ export function createProArenaCourtTexture(three: typeof THREE, anisotropy: numb
       ctx.strokeStyle = "#1D4ED8";
       ctx.lineWidth = 7;
       ctx.strokeRect(kx0, end < 0 ? z0 : ftZ, kw, kh);
+      // Authentic NBA Paint Lane Hash Marks (4 per side)
+      for (let h = 1; h <= 4; h += 1) {
+        const hz = toPxZ(end * (10.85 - h * 0.82));
+        ctx.beginPath(); ctx.moveTo(kx0 - 16, hz); ctx.lineTo(kx0, hz); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(kx0 + kw, hz); ctx.lineTo(kx0 + kw + 16, hz); ctx.stroke();
+      }
       ctx.beginPath(); ctx.arc(cx, ftZ, 1.8 * scaleX, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(cx, rimZ, 1.25 * scaleX, end < 0 ? 0 : Math.PI, end < 0 ? Math.PI : Math.PI * 2); ctx.stroke();
 

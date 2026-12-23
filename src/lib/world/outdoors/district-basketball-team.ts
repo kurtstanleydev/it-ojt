@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { getRoleSpec } from "@/lib/world/basketball/fullcourt-roles";
 import type {
   FullCourtLiveFrame,
   FullCourtPlayerState,
@@ -80,23 +81,36 @@ function paintJerseyCanvas(canvas: HTMLCanvasElement, team: FullCourtTeam, jerse
   const isBlue = team === "blue";
   ctx.fillStyle = isBlue ? "#F8FAFC" : "#991B1B";
   ctx.fillRect(0, 0, w, h);
+  // Subtle athletic mesh weave
+  ctx.fillStyle = isBlue ? "rgba(15, 23, 42, 0.045)" : "rgba(255, 255, 255, 0.045)";
+  for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 2);
+  // Double-stripe neckline & hem trim
   ctx.fillStyle = isBlue ? "#1D4ED8" : "#F59E0B";
   ctx.fillRect(0, 0, w, 14);
   ctx.fillRect(0, h - 10, w, 10);
   ctx.fillStyle = isBlue ? "#F59E0B" : "#FDE047";
-  ctx.fillRect(0, 14, w, 5);
-  ctx.fillRect(w * 0.22, 0, 12, h);
-  ctx.fillRect(w * 0.72, 0, 12, h);
+  ctx.fillRect(0, 14, w, 4);
+  // Side panel piping
+  ctx.fillStyle = isBlue ? "#1E40AF" : "#7F1D1D";
+  ctx.fillRect(w * 0.21, 0, 16, h);
+  ctx.fillRect(w * 0.73, 0, 16, h);
+  ctx.fillStyle = isBlue ? "#F59E0B" : "#FDE047";
+  ctx.fillRect(w * 0.21, 0, 3, h);
+  ctx.fillRect(w * 0.73 + 13, 0, 3, h);
+  // Chest wordmark + crisp outlined front/back jersey numbers
   const numStr = String(jersey);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "900 44px 'JetBrains Mono', monospace";
+  ctx.font = "900 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillStyle = isBlue ? "#1E3A8A" : "#FEF08A";
+  ctx.fillText(isBlue ? "OJT" : "PRO", w * 0.5, h * 0.28);
+  ctx.font = "900 42px 'JetBrains Mono', monospace";
   for (const cx of [w * 0.5, w * 0.02, w * 0.98]) {
     ctx.lineWidth = 4;
     ctx.strokeStyle = isBlue ? "#0F172A" : "#450A0A";
-    ctx.strokeText(numStr, cx, h * 0.54);
+    ctx.strokeText(numStr, cx, h * 0.62);
     ctx.fillStyle = isBlue ? "#1D4ED8" : "#FDE047";
-    ctx.fillText(numStr, cx, h * 0.54);
+    ctx.fillText(numStr, cx, h * 0.62);
   }
 }
 
@@ -139,7 +153,10 @@ export function buildBasketballTeamPool(
   const torsoGeo = new three.CylinderGeometry(0.215, 0.188, 0.49, 16);
   const collarGeo = new three.TorusGeometry(0.134, 0.02, 6, 14);
   const shortsGeo = new three.CylinderGeometry(0.218, 0.242, 0.23, 14);
+  const waistbandGeo = new three.CylinderGeometry(0.222, 0.222, 0.045, 14);
   const headGeo = new three.SphereGeometry(0.22, 16, 14);
+  const earGeo = new three.SphereGeometry(0.036, 7, 6);
+  const noseGeo = new three.BoxGeometry(0.026, 0.042, 0.032);
   const hairGeo = new three.SphereGeometry(0.232, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54);
   const hairTuftGeo = new three.SphereGeometry(0.125, 10, 8);
   const headbandGeo = new three.CylinderGeometry(0.228, 0.228, 0.048, 16, 1, true);
@@ -151,9 +168,11 @@ export function buildBasketballTeamPool(
   const foreArmGeo = new three.CapsuleGeometry(0.046, 0.13, 4, 8);
   const handGeo = new three.SphereGeometry(0.052, 8, 6);
   const sleeveGeo = new three.CylinderGeometry(0.056, 0.05, 0.16, 10);
+  const wristGeo = new three.CylinderGeometry(0.05, 0.049, 0.045, 10);
   const shoulderGeo = new three.SphereGeometry(0.068, 9, 8);
   const thighGeo = new three.CapsuleGeometry(0.066, 0.13, 4, 8);
   const shinGeo = new three.CapsuleGeometry(0.054, 0.13, 4, 8);
+  const sockGeo = new three.CylinderGeometry(0.058, 0.055, 0.095, 10);
   const shoeGeo = softBox(three, 0.142, 0.09, 0.245, 0.028);
   const soleGeo = softBox(three, 0.148, 0.028, 0.255, 0.01);
   const starGeo = new three.OctahedronGeometry(0.048, 0);
@@ -161,9 +180,9 @@ export function buildBasketballTeamPool(
   const shadowGeo = new three.CircleGeometry(0.38, 18);
   const chevronGeo = new three.CircleGeometry(0.125, 3);
   const sharedGeos = [
-    torsoGeo, collarGeo, shortsGeo, headGeo, hairGeo, hairTuftGeo, headbandGeo,
-    scleraGeo, pupilGeo, browGeo, mouthGeo, upperArmGeo, foreArmGeo, handGeo, sleeveGeo, shoulderGeo,
-    thighGeo, shinGeo, shoeGeo, soleGeo, starGeo, ringGeo, shadowGeo, chevronGeo,
+    torsoGeo, collarGeo, shortsGeo, waistbandGeo, headGeo, earGeo, noseGeo, hairGeo, hairTuftGeo, headbandGeo,
+    scleraGeo, pupilGeo, browGeo, mouthGeo, upperArmGeo, foreArmGeo, handGeo, sleeveGeo, wristGeo, shoulderGeo,
+    thighGeo, shinGeo, sockGeo, shoeGeo, soleGeo, starGeo, ringGeo, shadowGeo, chevronGeo,
   ];
 
   const shadowMat = new three.MeshBasicMaterial({ color: "#090D14", transparent: true, opacity: 0.36, depthWrite: false });
@@ -195,25 +214,28 @@ export function buildBasketballTeamPool(
     const torso = new three.Mesh(torsoGeo, jerseyMat); torso.position.y = 0.74; torso.scale.set(1.08, 1, 0.86); torso.castShadow = true;
     const collar = new three.Mesh(collarGeo, trimMat); collar.rotation.x = Math.PI / 2; collar.position.y = 0.98;
     const shorts = new three.Mesh(shortsGeo, shortsMat); shorts.position.y = 0.44; shorts.castShadow = true;
+    const waistband = new three.Mesh(waistbandGeo, trimMat); waistband.position.y = 0.55;
     const headGroup = new three.Group();
     headGroup.position.set(0, 1.18, 0);
     const head = new three.Mesh(headGeo, skinMat); head.castShadow = true;
     const hair = new three.Mesh(hairGeo, hairMat); hair.position.set(0, 0.03, -0.018);
     const hairTuft = new three.Mesh(hairTuftGeo, hairMat); hairTuft.scale.set(1.15, 0.62, 1.1); hairTuft.position.set(0, 0.2, 0.03);
     const headband = new three.Mesh(headbandGeo, trimMat); headband.position.y = 0.06;
-    headGroup.add(head, hair, hairTuft, headband);
+    const nose = new three.Mesh(noseGeo, skinMat); nose.position.set(0, -0.012, 0.214);
+    headGroup.add(head, hair, hairTuft, headband, nose);
 
     for (const s of [-1, 1] as const) {
+      const ear = new three.Mesh(earGeo, skinMat); ear.position.set(s * 0.215, 0, -0.01);
       const sclera = new three.Mesh(scleraGeo, scleraMat); sclera.scale.set(0.95, 1.12, 0.6); sclera.position.set(s * 0.072, 0.015, 0.198);
       const pupil = new three.Mesh(pupilGeo, eyeDarkMat); pupil.position.set(s * 0.072, 0.015, 0.215);
       const brow = new three.Mesh(browGeo, hairMat); brow.position.set(s * 0.072, 0.062, 0.205); brow.rotation.z = s * 0.16;
-      headGroup.add(sclera, pupil, brow);
+      headGroup.add(ear, sclera, pupil, brow);
     }
     const mouth = new three.Mesh(mouthGeo, eyeDarkMat); mouth.position.set(0, -0.065, 0.208);
     headGroup.add(mouth);
-    body.add(torso, collar, shorts, headGroup);
+    body.add(torso, collar, shorts, waistband, headGroup);
 
-    // Articulated 2-segment arms (shoulder -> elbow -> forearm + hand + pro shooter sleeve)
+    // Articulated 2-segment arms (shoulder -> elbow -> forearm + hand + shooter sleeve / wristband)
     const buildArm = (side: -1 | 1) => {
       const upper = new three.Group(); upper.position.set(side * 0.26, 0.91, 0);
       const sh = new three.Mesh(shoulderGeo, skinMat);
@@ -223,9 +245,9 @@ export function buildBasketballTeamPool(
       const hand = new three.Mesh(handGeo, skinMat); hand.position.y = -0.2;
       fore.add(fM, hand);
       if (side === 1 && i % 2 === 0) {
-        const sleeve = new three.Mesh(sleeveGeo, trimMat);
-        sleeve.position.y = -0.09;
-        fore.add(sleeve);
+        const sleeve = new three.Mesh(sleeveGeo, trimMat); sleeve.position.y = -0.09; fore.add(sleeve);
+      } else if (side === -1 && i % 2 === 1) {
+        const wrist = new three.Mesh(wristGeo, trimMat); wrist.position.y = -0.14; fore.add(wrist);
       }
       upper.add(sh, uM, fore);
       return { upper, fore };
@@ -233,15 +255,16 @@ export function buildBasketballTeamPool(
     const lArm = buildArm(-1);
     const rArm = buildArm(1);
 
-    // Articulated 2-segment legs (hip -> knee -> shin + sneaker)
+    // Articulated 2-segment legs (hip -> knee -> shin + athletic crew sock + high-top sneaker)
     const buildLeg = (side: -1 | 1) => {
       const hip = new three.Group(); hip.position.set(side * 0.115, 0.39, 0);
       const tM = new three.Mesh(thighGeo, skinMat); tM.position.y = -0.1;
       const shin = new three.Group(); shin.position.set(0, -0.2, 0);
       const sM = new three.Mesh(shinGeo, skinMat); sM.position.y = -0.09;
+      const sock = new three.Mesh(sockGeo, soleMat); sock.position.y = -0.11;
       const shoe = new three.Mesh(shoeGeo, shoeMat); shoe.position.set(0, -0.155, 0.036);
       const sole = new three.Mesh(soleGeo, soleMat); sole.position.set(0, -0.19, 0.038);
-      shin.add(sM, shoe, sole); hip.add(tM, shin);
+      shin.add(sM, sock, shoe, sole); hip.add(tM, shin);
       return { hip, shin };
     };
     const lLeg = buildLeg(-1);
@@ -342,11 +365,12 @@ export function buildBasketballTeamPool(
         paintNameTagCanvas(rig.nameCanvas, p.name, p.jersey, p.team, p.isUserControlled, p.iconSlot, p.pos);
         rig.nameTex.needsUpdate = true;
       }
+      const rSpec = getRoleSpec(p.pos);
       if (rig.prevJumpY > 0.14 && p.jumpY <= 0.02) rig.landSquash = 1;
       rig.prevJumpY = p.jumpY;
       if (rig.landSquash > 0) rig.landSquash = Math.max(0, rig.landSquash - dt * 5.8);
       const sq = reducedMotion ? 0 : rig.landSquash * 0.12;
-      rig.body.scale.set(1 + sq, 1 - sq * 1.15, 1 + sq);
+      rig.body.scale.set(rSpec.shoulderScale * (1 + sq), rSpec.heightScale * (1 - sq * 1.15), rSpec.shoulderScale * (1 + sq));
 
       rig.ringGroup.visible = !(hideUserRing && p.isUserControlled);
       if (p.streak >= 2) {
@@ -364,7 +388,7 @@ export function buildBasketballTeamPool(
         rig.ringMat.color.set(p.team === "blue" ? "#FFFFFF" : "#EF4444"); rig.ringMat.opacity = 0.42;
         rig.chevron.visible = false; rig.ringGroup.scale.setScalar(1);
       }
-      rig.nameSprite.position.y = 1.84 + p.jumpY;
+      rig.nameSprite.position.y = 1.84 * rSpec.heightScale + p.jumpY;
       animateArticulatedHooper(rig, p, dt, nowSec, reducedMotion, !wasInit || reducedMotion);
     }
   }

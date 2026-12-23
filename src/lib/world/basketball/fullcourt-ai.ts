@@ -1,8 +1,9 @@
+import { getRoleSpec } from "@/lib/world/basketball/fullcourt-roles";
 import {
   FC_CENTER_DZ, FC_CORNER_THREE_DX, FC_FAKE_CD, FC_MAX_DX, FC_MAX_DZ, FC_MIN_DX, FC_MIN_DZ,
   FC_NORTH_RIM, FC_PAINT_DIST, FC_SKILL_CD, FC_SOUTH_RIM, FC_THREE_RADIUS,
   type FullCourtBallState, type FullCourtCallout, type FullCourtHoopId, type FullCourtInput,
-  type FullCourtPlayerAction, type FullCourtPlayerState, type FullCourtTeam,
+  type FullCourtPlayerAction, type FullCourtPlayerState, type FullCourtPosition, type FullCourtTeam,
 } from "@/lib/world/basketball/fullcourt-types";
 import type { BasketballSfxKind } from "@/lib/world/sfx-basketball";
 
@@ -103,23 +104,27 @@ export function computeFullCourtContest(
   return contest;
 }
 
-function getMotionSpacingSlot(team: FullCourtTeam, slotIdx: number, isFiveOnFive: boolean) {
+function getRoleSpacingSlot(team: FullCourtTeam, pos: FullCourtPosition | undefined, slotIdx: number, isFiveOnFive: boolean, holderDx: number) {
   const dir = team === "blue" ? -1 : 1;
   const rimDz = team === "blue" ? FC_NORTH_RIM.dz : FC_SOUTH_RIM.dz;
-  const slots5 = [
-    [0, rimDz - dir * 6.5],         // PG Top of key
-    [-5.6, rimDz - dir * 4.6],      // SG Left wing 3
-    [5.6, rimDz - dir * 4.6],       // SF Right wing 3
-    [-6.1, rimDz - dir * 1.4],      // PF Left corner 3
-    [2.3, rimDz - dir * 2.1],       // C Dunker spot / P&R roller
-  ] as const;
-  const slots3 = [
-    [0, rimDz - dir * 6.35],
-    [-5.35, rimDz - dir * 3.15],
-    [5.35, rimDz - dir * 3.35],
-  ] as const;
-  const arr = isFiveOnFive ? slots5 : slots3;
-  const sp = arr[slotIdx % arr.length]!;
+  const flip = holderDx > 1.2 ? -1 : 1; // Dynamically balance weak-side spacing opposite ball-handler!
+  if (!isFiveOnFive) {
+    const slots3 = [
+      [0, rimDz - dir * 6.5],
+      [-5.65 * flip, rimDz - dir * 3.8],
+      [5.65 * flip, rimDz - dir * 3.4],
+    ] as const;
+    const sp = slots3[slotIdx % 3]!;
+    return { dx: sp[0], dz: clamp(sp[1], FC_MIN_DZ + 0.65, FC_MAX_DZ - 0.65) };
+  }
+  const byPos: Record<FullCourtPosition, readonly [number, number]> = {
+    PG: [0, rimDz - dir * 6.85],                 // Top of key floor general
+    SG: [-5.85 * flip, rimDz - dir * 4.55],      // Weak-side wing 3PT specialist
+    SF: [5.85 * flip, rimDz - dir * 4.15],       // Strong-side wing slasher
+    PF: [-6.25 * flip, rimDz - dir * 1.15],      // Deep opposite corner 3
+    C: [2.85 * flip, rimDz - dir * 1.55],        // Opposite dunker spot (keeps paint lane open!)
+  };
+  const sp = byPos[pos ?? "PG"];
   return { dx: sp[0], dz: clamp(sp[1], FC_MIN_DZ + 0.65, FC_MAX_DZ - 0.65) };
 }
 
@@ -150,16 +155,23 @@ export function computeFullCourtBotInput(
   let skillPressed = false;
   let pumpFakePressed = false;
 
+  const role = getRoleSpec(p.pos);
   const isPracticeOpp = Boolean(s.practiceMode && p.team !== s.localTeam);
   if (isPracticeOpp) {
     const ownRim = getRimPos(p.team === "blue" ? "south" : "north");
-    tx = slotIdx === 0 ? 0 : slotIdx === 1 ? -3.4 : 3.4;
-    tz = ownRim.dz + (p.team === "blue" ? -2.4 : 2.4);
+    tx = slotIdx === 0 ? 0 : slotIdx % 2 === 1 ? -4.2 : 4.2;
+    tz = ownRim.dz + (p.team === "blue" ? -2.8 : 2.8);
   } else if (b.kind === "loose") {
-    // Crash the glass / chase loose ball aggressively
-    tx = b.x;
-    tz = b.z;
-    drive = true;
+    // Only Bigs (C/PF) + closest teammate crash the glass; guards leak out for fast breaks!
+    const myDist = Math.hypot(p.dx - b.x, p.dz - b.z);
+    let closerAllies = 0;
+    for (const a of s.players) if (a.team === p.team && a.id !== p.id && Math.hypot(a.dx - b.x, a.dz - b.z) < myDist) closerAllies += 1;
+    if (role.isRimProtector || closerAllies === 0) {
+      tx = b.x; tz = b.z; drive = true;
+    } else {
+      const leakSlot = getRoleSpacingSlot(p.team, p.pos, slotIdx, s.format === "5v5", b.x);
+      tx = leakSlot.dx; tz = FC_CENTER_DZ + atkDir * 2.2; drive = myDist > 4.5;
+    }
   } else if (hasBall) {
     const zone = classifyFullCourtShot(p.dx, p.dz, p.team);
     const contest = computeFullCourtContest(s.players, p, s.practiceMode, s.localTeam);
@@ -204,14 +216,14 @@ export function computeFullCourtBotInput(
         shootHeld = true;
         p.aiThinkTimer = 0.75;
       }
-    } else if (zone.isThree && contest < 0.24 && p.aiThinkTimer <= 0 && zone.distToRim < 7.6) {
-      // Wide-open 3-pointer!
-      shootHeld = true;
-      p.aiThinkTimer = 0.85;
-    } else if (contest > 0.5 && allies.length > 0 && bestOpenAllyDist > 2.35 && p.aiThinkTimer <= 0) {
-      // Kick out to open teammate when doubled / clamped
+    } else if (zone.isThree && contest < (role.isPerimeterShooter ? 0.34 : 0.2) && p.aiThinkTimer <= 0 && zone.distToRim < 7.8) {
+      // Role-aware 3PT shot selection (SG/PF pull triggers on open looks; C passes back out)
+      if (p.pos === "C" && allies.length > 0) { passPressed = true; p.aiThinkTimer = 0.6; }
+      else { shootHeld = true; p.aiThinkTimer = 0.9; }
+    } else if ((contest > 0.48 || (p.pos === "PG" && bestOpenAllyDist > 3.1)) && allies.length > 0 && bestOpenAllyDist > 2.35 && p.aiThinkTimer <= 0) {
+      // Kick out to open 3PT shooter / cutter when doubled or PG sees wide-open teammate
       passPressed = true;
-      p.aiThinkTimer = 0.7;
+      p.aiThinkTimer = 0.85;
     } else if (nearestDef && nearestDefDist < 1.85 && p.crossCd <= 0 && p.aiThinkTimer <= 0) {
       const roll = nextRng();
       if (roll < 0.55) {
@@ -235,36 +247,46 @@ export function computeFullCourtBotInput(
     const holder = b.holderId ? s.players.find((pl) => pl.id === b.holderId) : null;
     if (s.screenerId === p.id && (s.screenTimer ?? 0) > 0 && holder) {
       if ((s.screenTimer ?? 0) > 1.35) {
-        // Set hard screen beside ball-handler
         const side = holder.dx >= 0 ? -1.15 : 1.15;
         tx = clamp(holder.dx + side, FC_MIN_DX + 0.9, FC_MAX_DX - 0.9);
         tz = clamp(holder.dz + atkDir * 0.65, FC_MIN_DZ + 0.9, FC_MAX_DZ - 0.9);
         drive = true;
       } else {
-        // Roll hard to the rim for the lob/drop-off!
         tx = rim.dx + (holder.dx >= 0 ? -0.9 : 0.9);
         tz = rim.dz - atkDir * 1.45;
         drive = true;
       }
     } else {
-      // Off-ball 5-Out / 3-Out motion: space behind 3PT arc or slash backdoor to rim!
-      const slot = getMotionSpacingSlot(p.team, slotIdx, s.format === "5v5");
-      const shouldCut = p.aiThinkTimer < 0.34 && slotIdx > 0;
-      if (shouldCut) {
-        tx = rim.dx + p.aiCutSide * 1.85;
-        tz = rim.dz - atkDir * 2.15;
+      // Disciplined Role-Based 5-Out Spacing (ZERO swarming! Only SF does timed backdoor cuts)
+      const slot = getRoleSpacingSlot(p.team, p.pos, slotIdx, s.format === "5v5", holder?.dx ?? 0);
+      if (p.pos === "SF" && p.aiThinkTimer <= 0) {
+        p.aiThinkTimer = 4.2 + nextRng() * 2.4;
+      }
+      const cuttingNow = p.pos === "SF" && p.aiThinkTimer > 3.1 && holder && Math.hypot(holder.dx - rim.dx, holder.dz - rim.dz) > 4.6;
+      if (cuttingNow) {
+        tx = rim.dx + p.aiCutSide * 2.1;
+        tz = rim.dz - atkDir * 1.9;
         drive = true;
       } else {
         tx = slot.dx;
         tz = slot.dz;
-        drive = Math.abs(p.dz - slot.dz) > 6.5;
+        // Soft anti-clumping repulsion from nearby offensive teammates
+        for (const ally of s.players) {
+          if (ally.team !== p.team || ally.id === p.id) continue;
+          const adx = p.dx - ally.dx; const adz = p.dz - ally.dz; const ad = Math.hypot(adx, adz);
+          if (ad > 0.01 && ad < 2.6) {
+            tx = clamp(tx + (adx / ad) * (2.6 - ad) * 0.55, FC_MIN_DX + 0.85, FC_MAX_DX - 0.85);
+            tz = clamp(tz + (adz / ad) * (2.6 - ad) * 0.55, FC_MIN_DZ + 0.85, FC_MAX_DZ - 0.85);
+          }
+        }
+        drive = Math.hypot(p.dx - tx, p.dz - tz) > 4.2;
       }
     }
   } else {
-    // Defense: man-to-man shading + help-side paint protection!
+    // Disciplined Man-to-Man Defense: stay home on 3PT shooters; ONLY Rim Protector (C) drops for paint help!
     const holder = b.holderId ? s.players.find((pl) => pl.id === b.holderId) : null;
     const opps = s.players.filter((o) => o.team !== p.team);
-    const mark = opps[slotIdx % opps.length] ?? holder;
+    const mark = opps.find((o) => o.pos && o.pos === p.pos) ?? opps[slotIdx % opps.length] ?? holder;
     const ownRim = getRimPos(p.team === "blue" ? "south" : "north");
 
     if (mark) {
@@ -272,16 +294,16 @@ export function computeFullCourtBotInput(
       const rx = ownRim.dx - mark.dx;
       const rz = ownRim.dz - mark.dz;
       const len = Math.hypot(rx, rz) || 1;
-      const cush = isBallMark ? 1.35 : 2.05;
-      tx = mark.dx + (rx / len) * cush;
-      tz = mark.dz + (rz / len) * cush;
+      const cush = isBallMark ? 1.32 : role.isRimProtector ? 2.25 : 1.75;
+      tx = clamp(mark.dx + (rx / len) * cush, FC_MIN_DX + 0.75, FC_MAX_DX - 0.75);
+      tz = clamp(mark.dz + (rz / len) * cush, FC_MIN_DZ + 0.75, FC_MAX_DZ - 0.75);
 
-      // Help defense: if ball handler beat their defender into the paint, rotate to contest!
-      if (!isBallMark && holder) {
+      // ONLY the Center (Rim Protector) rotates to protect the paint when a perimeter teammate gets beat!
+      if (!isBallMark && holder && p.pos === "C") {
         const holderToRim = Math.hypot(holder.dx - ownRim.dx, holder.dz - ownRim.dz);
-        if (holderToRim < FC_PAINT_DIST + 0.8) {
-          tx = tx * 0.45 + (holder.dx + (ownRim.dx - holder.dx) * 0.45) * 0.55;
-          tz = tz * 0.45 + (holder.dz + (ownRim.dz - holder.dz) * 0.45) * 0.55;
+        if (holderToRim < FC_PAINT_DIST + 0.5) {
+          tx = ownRim.dx + (holder.dx - ownRim.dx) * 0.42;
+          tz = ownRim.dz + (holder.dz - ownRim.dz) * 0.42;
           drive = true;
         }
       }

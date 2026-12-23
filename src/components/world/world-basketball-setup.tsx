@@ -3,7 +3,8 @@
 import { Camera, Gauge, GraduationCap, Play, Sparkles, Trophy, Users, X } from "lucide-react";
 import { useEffect } from "react";
 import { BasketballStyleIcon } from "@/components/world/world-basketball-style-bar";
-import type { FullCourtCamView, FullCourtFormat } from "@/lib/world/basketball/fullcourt-types";
+import { ROLE_ORDER, ROLE_SPECS } from "@/lib/world/basketball/fullcourt-roles";
+import type { FullCourtCamView, FullCourtFormat, FullCourtPosition } from "@/lib/world/basketball/fullcourt-types";
 import { KUROKO_STYLE_ORDER, KUROKO_STYLES } from "@/lib/world/basketball/kuroko-styles";
 import type { KurokoStyleId } from "@/lib/world/basketball/kuroko-types";
 import type { WorldUiFxProfile } from "@/lib/world/graphics-profile";
@@ -30,12 +31,14 @@ export function BasketballPreMatchSetup({
   choice,
   format,
   kurokoStyle,
+  playerRole = "PG",
   camView = "2k",
   meterOff = false,
   uiFx,
   onSelectChoice,
   onSelectFormat,
   onSelectKurokoStyle,
+  onSelectRole,
   onSelectCamView,
   onToggleMeterOff,
   onOpenTutorial,
@@ -45,12 +48,14 @@ export function BasketballPreMatchSetup({
   choice: BasketballLaunchChoice;
   format: FullCourtFormat;
   kurokoStyle: KurokoStyleId;
+  playerRole?: FullCourtPosition;
   camView?: FullCourtCamView;
   meterOff?: boolean;
   uiFx: WorldUiFxProfile;
   onSelectChoice: (next: BasketballLaunchChoice) => void;
   onSelectFormat: (next: FullCourtFormat) => void;
   onSelectKurokoStyle: (next: KurokoStyleId) => void;
+  onSelectRole?: (next: FullCourtPosition) => void;
   onSelectCamView?: (next: FullCourtCamView) => void;
   onToggleMeterOff?: () => void;
   onOpenTutorial?: () => void;
@@ -254,6 +259,43 @@ export function BasketballPreMatchSetup({
                       );
                     })}
                   </div>
+                  {onSelectRole ? (
+                    <div className="pt-1">
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                          Your Role
+                        </p>
+                        <span className="font-mono text-[10px] text-orange-300">
+                          {ROLE_SPECS[playerRole].title}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1">
+                        {ROLE_ORDER.map((pos) => {
+                          const active = playerRole === pos;
+                          return (
+                            <button
+                              key={pos}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => onSelectRole(pos)}
+                              title={ROLE_SPECS[pos].shortDesc}
+                              className={cn(
+                                "flex h-8 flex-col items-center justify-center rounded-lg border font-mono text-[11px] font-extrabold transition-colors active:scale-95",
+                                active
+                                  ? "border-sky-400/80 bg-sky-500/20 text-white"
+                                  : "border-white/10 bg-white/[0.03] text-zinc-400 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white",
+                              )}
+                            >
+                              {pos}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1 truncate font-mono text-[10px] text-zinc-400">
+                        {ROLE_SPECS[playerRole].shortDesc}
+                      </p>
+                    </div>
+                  ) : null}
                 </>
               ) : (
                 <>

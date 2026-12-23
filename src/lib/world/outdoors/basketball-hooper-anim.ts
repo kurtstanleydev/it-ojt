@@ -188,9 +188,16 @@ export function animateArticulatedHooper(
     const handWave = reducedMotion ? 0 : Math.sin(nowSec * 7.5) * 0.22;
     poseRig(r, dt, snap, -0.15 + Math.abs(sh) * 0.03, 0, 0.24, 0, sh * 0.12, -0.06, sh * 0.52 - 0.18, -sh * 0.52 - 0.18, 0.52, 0.52, -0.88 + handWave, 0.92, -0.55, -0.68 - handWave, -0.92, -0.55);
   } else {
-    const lK = spd > 0.08 ? Math.max(0.12, -stride * 0.65 + 0.24) : 0.12;
-    const rK = spd > 0.08 ? Math.max(0.12, stride * 0.65 + 0.24) : 0.12;
-    poseRig(r, dt, snap, Math.abs(stride) * 0.06, 0, spd * 0.15, 0, bank * 0.7, -0.04, stride * 0.68, -stride * 0.68, lK, rK, -stride * 0.52, 0.14, -0.45, stride * 0.52, -0.14, -0.45);
+    const lK = spd > 0.08 ? Math.max(0.16, -stride * 0.68 + 0.26) : 0.2;
+    const rK = spd > 0.08 ? Math.max(0.16, stride * 0.68 + 0.26) : 0.2;
+    const idleBreath = reducedMotion ? 0 : Math.sin(nowSec * 3.2) * 0.015;
+    poseRig(
+      r, dt, snap, (spd > 0.08 ? Math.abs(stride) * 0.065 : -0.05 + idleBreath), 0,
+      spd > 0.08 ? spd * 0.19 : 0.1, 0, bank * 0.85, -0.05,
+      spd > 0.08 ? stride * 0.72 : -0.14, spd > 0.08 ? -stride * 0.72 : 0.14, lK, rK,
+      spd > 0.08 ? -stride * 0.56 : -0.42, spd > 0.08 ? 0.14 : 0.24, -0.68,
+      spd > 0.08 ? stride * 0.56 : -0.42, spd > 0.08 ? -0.14 : -0.24, -0.68,
+    );
   }
 }
 

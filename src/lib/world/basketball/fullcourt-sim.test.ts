@@ -122,4 +122,16 @@ describe("Pro Arena Full-Court Basketball simulation & realistic moves", () => {
     const target = sim.players.find((p) => p.id === sim.ball.passTargetId);
     expect(target?.iconSlot).toBe(2);
   });
+
+  it("maintains 5-out role spacing without teammates swarming the middle", () => {
+    const sim = createFullCourtMatch("5v5", "solo", "u1", "Kurt", undefined, 777, "PG");
+    for (let i = 0; i < 90; i += 1) {
+      stepFullCourtMatch(sim, 0.033, { [sim.controlledPlayerId]: { ...EMPTY_FC_INPUT } });
+    }
+    const blue = sim.players.filter((p) => p.team === "blue");
+    const xs = blue.map((p) => p.dx);
+    const widthSpread = Math.max(...xs) - Math.min(...xs);
+    // 5-out offense must spread across at least 6.5m of the 14.4m hardwood
+    expect(widthSpread).toBeGreaterThan(6.5);
+  });
 });

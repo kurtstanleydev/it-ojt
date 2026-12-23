@@ -3,6 +3,7 @@ import {
   executeFullCourtPumpFake, executeFullCourtSkillMove, findFcPassTarget,
   getAttackHoop, getRimPos, projectFcMove, type FcAiPlayerView,
 } from "@/lib/world/basketball/fullcourt-ai";
+import { getRoleSpec, ROLE_ORDER } from "@/lib/world/basketball/fullcourt-roles";
 import {
   applyFullCourtSync, buildFullCourtResult, handoffFullCourtPlayerToBot, packFullCourtSync, stepFullCourtClientVisuals,
 } from "@/lib/world/basketball/fullcourt-sync";
@@ -72,25 +73,26 @@ const emitCallout = (s: FullCourtSimState, text: string, tone: FullCourtCallout[
 
 export function createFullCourtMatch(
   format: FullCourtFormat, mode: FullCourtMode, localUserId: string, localUserName: string,
-  customRoster?: readonly FullCourtRosterSpec[], seed = 4201,
+  customRoster?: readonly FullCourtRosterSpec[], seed = 4201, localRole: FullCourtPosition = "PG",
 ): FullCourtSimState {
   const cap = format === "5v5" ? 5 : format === "3v3" ? 3 : format === "2v2" ? 2 : 1;
   const specs: FullCourtRosterSpec[] = customRoster ? [...customRoster] : [];
-  if (specs.length === 0) specs.push({ id: localUserId, name: localUserName || "You", team: "blue", isBot: false, jersey: 15 });
+  if (specs.length === 0) specs.push({ id: localUserId, name: localUserName || "You", team: "blue", isBot: false, jersey: 15, pos: localRole });
   for (const team of ["blue", "red"] as const) {
     const pool = team === "blue" ? BLUE_BOTS : RED_BOTS;
+    const taken = new Set(specs.filter((r) => r.team === team && r.pos).map((r) => r.pos!));
     for (let idx = specs.filter((r) => r.team === team).length; idx < cap; idx += 1) {
-      const bot = pool[idx % pool.length]!;
-      specs.push({ id: `fc-bot-${team}-${idx + 1}`, name: bot.name, team, isBot: true, jersey: bot.jersey });
+      const bot = pool[idx % pool.length]!; const np = ROLE_ORDER.find((rp) => !taken.has(rp)) ?? ROLE_ORDER[idx % 5]!; taken.add(np);
+      specs.push({ id: `fc-bot-${team}-${idx + 1}`, name: bot.name, team, isBot: true, jersey: bot.jersey, pos: np });
     }
   }
-  const xInit = [0, -4.4, 4.4, -5.6, 2.4] as const; let bSlot = 0; let rSlot = 0;
+  const xInit = [0, -5.2, 5.2, -5.8, 2.6] as const; let bSlot = 0; let rSlot = 0;
   const players: InternalPlayer[] = specs.map((sp, i) => {
     const isBlue = sp.team === "blue"; const slot = isBlue ? bSlot++ : rSlot++;
     return {
-      id: sp.id, name: sp.name.slice(0, 14), jersey: sp.jersey ?? (isBlue ? 10 + slot * 5 : 20 + slot * 3), pos: POSITIONS[slot % 5],
+      id: sp.id, name: sp.name.slice(0, 14), jersey: sp.jersey ?? (isBlue ? 10 + slot * 5 : 20 + slot * 3), pos: sp.pos ?? POSITIONS[slot % 5],
       team: sp.team, isBot: sp.isBot, isUserControlled: sp.id === localUserId, isPassTarget: false,
-      dx: xInit[slot % 5]!, dz: isBlue ? FC_CENTER_DZ + 1.8 + slot * 0.85 : FC_CENTER_DZ - 1.8 - slot * 0.85,
+      dx: xInit[slot % 5]!, dz: isBlue ? FC_CENTER_DZ + 1.9 + slot * 0.9 : FC_CENTER_DZ - 1.9 - slot * 0.9,
       vx: 0, vz: 0, yaw: isBlue ? Math.PI : 0, jumpY: 0, action: "idle", actionProgress: 0,
       dribbleHand: 1, stamina: 100, isFatigued: false, streak: 0, skinHex: SKINS[i % SKINS.length]!, hairHex: HAIRS[i % HAIRS.length]!,
       points: 0, assists: 0, steals: 0, blocks: 0, rebounds: 0, actionTimer: 0, actionDur: 0, stealCd: 0, blockCd: 0, crossCd: 0, fakeCd: 0, fakeBiteTimer: 0,
@@ -146,11 +148,12 @@ function launchShot(s: FullCourtSimState, shooter: InternalPlayer, meterVal: num
   const dunkStyle = shotKind === "dunk" ? selectDunkPackage(shooter.streak >= 2, contest, spd / 6.2, () => nextRng(s)) : undefined;
   shooter.dunkStyle = dunkStyle;
 
+  const role = getRoleSpec(shooter.pos);
   const localTakeover = shooter.team === s.localTeam && s.takeoverSec > 0;
   const evalRes = evaluateRealisticShot({
     rng: () => nextRng(s), category: shotKind, contest, stamina: shooter.stamina, isFatigued: shooter.isFatigued,
-    isHotOrZone: shooter.streak >= 2 || localTakeover, meterOff: shooter.id === s.controlledPlayerId && s.meterOff,
-    practiceMode: Boolean(s.practiceMode && shooter.team === s.localTeam), meterVal,
+    isHotOrZone: shooter.streak >= 2 || localTakeover, styleWindowBonus: shotKind === "three" ? role.threeBoost : zone.inPaint ? role.paintBoost : 0,
+    meterOff: shooter.id === s.controlledPlayerId && s.meterOff, practiceMode: Boolean(s.practiceMode && shooter.team === s.localTeam), meterVal,
     window: { greenCenter: shooter.greenCenter, greenMin: shooter.greenMin, greenMax: shooter.greenMax, goodMin: shooter.goodMin, goodMax: shooter.goodMax },
     fromDx: shooter.dx, distToRim: zone.distToRim,
   });
@@ -302,9 +305,10 @@ export function stepFullCourtMatch(
     } else {
       p.charging = false; p.meter = 0;
       if (onDef && inp.blockPressed && p.blockCd <= 0 && p.action !== "block") {
+        const bReach = 2.05 * getRoleSpec(p.pos).blockReach;
         p.blockCd = FC_BLOCK_CD; p.stamina = Math.max(0, p.stamina - 10); setAction(p, "block", 0.5);
         const b = s.ball;
-        if (b.kind === "shot" && !b.shotBlocked && b.flightT < 0.44 && Math.hypot(b.x - p.dx, b.z - p.dz) < 2.2) {
+        if (b.kind === "shot" && !b.shotBlocked && b.flightT < 0.44 && Math.hypot(b.x - p.dx, b.z - p.dz) < bReach) {
           Object.assign(b, { shotBlocked: true, kind: "loose", vx: Math.sin(p.yaw) * 4.2 + (nextRng(s) - 0.5) * 2.2, vy: 2.9, vz: Math.cos(p.yaw) * 4.2 });
           p.blocks += 1; s.lastGrade = "BLOCKED"; s.gradeTimer = 1.1; s.cameraShakeSeq += 1; s.cameraShakePower = 0.36;
           emitCallout(s, "BLOCKED!", p.team); sfx = "block";
@@ -332,8 +336,9 @@ export function stepFullCourtMatch(
         }
       }
     }
+    const role = getRoleSpec(p.pos);
     const takeoverBoost = p.team === s.localTeam && s.takeoverSec > 0 ? 1.12 : 1;
-    const rawSpd = (sprinting ? (onDef ? 5.65 : 6.75) : onDef ? 4.85 : 5.1) * fatigueMult * stealRecoveryMult * contactMult * takeoverBoost;
+    const rawSpd = (sprinting ? (onDef ? 5.65 : 6.75) : onDef ? 4.85 : 5.1) * role.speedMult * fatigueMult * stealRecoveryMult * contactMult * takeoverBoost;
     const baseSpd = s.practiceMode && p.team !== s.localTeam ? rawSpd * 0.4 : rawSpd;
 
     if (p.action === "dunk" || p.action === "layup") {
@@ -348,8 +353,9 @@ export function stepFullCourtMatch(
       p.dx = clamp(p.dx + p.burstVx * decay * dt, FC_MIN_DX, FC_MAX_DX); p.dz = clamp(p.dz + p.burstVz * decay * dt, FC_MIN_DZ, FC_MAX_DZ);
       p.jumpY = p.action === "fadeaway" ? Math.sin(p.actionProgress * Math.PI) * 0.88 : p.action === "stepback" ? Math.sin(p.actionProgress * Math.PI) * 0.32 : 0;
     } else {
-      const acc = Math.min(1, dt * 11.5);
-      p.vx += ((p.charging ? 0 : cx * baseSpd) - p.vx) * acc; p.vz += ((p.charging ? 0 : cz * baseSpd) - p.vz) * acc;
+      const targetVx = p.charging ? 0 : cx * baseSpd; const targetVz = p.charging ? 0 : cz * baseSpd;
+      const acc = Math.min(1, dt * (p.vx * targetVx + p.vz * targetVz < -1.5 ? 6.8 : 9.6) * role.accelMult);
+      p.vx += (targetVx - p.vx) * acc; p.vz += (targetVz - p.vz) * acc;
       p.dx = clamp(p.dx + p.vx * dt, FC_MIN_DX, FC_MAX_DX); p.dz = clamp(p.dz + p.vz * dt, FC_MIN_DZ, FC_MAX_DZ);
       p.jumpY = p.action === "block" ? Math.sin(p.actionProgress * Math.PI) * 1.15 : p.action === "shoot" && !p.charging ? Math.sin(p.actionProgress * Math.PI) * 0.72 : 0;
     }
@@ -373,8 +379,8 @@ export function stepFullCourtMatch(
         a.dx = clamp(a.dx - (dx / dist) * push, FC_MIN_DX, FC_MAX_DX); a.dz = clamp(a.dz - (dz / dist) * push, FC_MIN_DZ, FC_MAX_DZ);
         b.dx = clamp(b.dx + (dx / dist) * push, FC_MIN_DX, FC_MAX_DX); b.dz = clamp(b.dz + (dz / dist) * push, FC_MIN_DZ, FC_MAX_DZ);
         if (s.screenTimer > 1.35 && a.team !== b.team) {
-          if (a.id === s.screenerId && b.action !== "stunned") setAction(b, "stunned", 0.65);
-          else if (b.id === s.screenerId && a.action !== "stunned") setAction(a, "stunned", 0.65);
+          if (a.id === s.screenerId && b.action !== "stunned") setAction(b, "stunned", 0.55 * getRoleSpec(a.pos).screenPower);
+          else if (b.id === s.screenerId && a.action !== "stunned") setAction(a, "stunned", 0.55 * getRoleSpec(b.pos).screenPower);
         }
       }
     }
@@ -450,14 +456,14 @@ export function stepFullCourtMatch(
       }
     }
   } else {
-    b.vy -= 9.8 * dt; b.x = clamp(b.x + b.vx * dt, FC_MIN_DX, FC_MAX_DX); b.z = clamp(b.z + b.vz * dt, FC_MIN_DZ, FC_MAX_DZ); b.y += b.vy * dt;
-    if (b.y <= 0.16) { b.y = 0.16; b.vy = Math.abs(b.vy) * 0.62; b.vx *= 0.84; b.vz *= 0.84; }
-    if (b.y < 1.65 && s.inboundTimer <= 0) {
+    b.vy -= 11.2 * dt; b.x = clamp(b.x + b.vx * dt, FC_MIN_DX, FC_MAX_DX); b.z = clamp(b.z + b.vz * dt, FC_MIN_DZ, FC_MAX_DZ); b.y += b.vy * dt;
+    if (b.y <= 0.16) { b.y = 0.16; b.vy = Math.abs(b.vy) * 0.68; b.vx *= 0.86; b.vz *= 0.86; }
+    if (b.y < 1.95 && s.inboundTimer <= 0) {
       for (const p of s.players) {
-        if (p.action !== "stunned" && Math.hypot(p.dx - b.x, p.dz - b.z) < 1.05) {
+        const rs = getRoleSpec(p.pos);
+        if (p.action !== "stunned" && b.y <= 1.55 * rs.heightScale && Math.hypot(p.dx - b.x, p.dz - b.z) < 0.98 * rs.reboundReach) {
           b.kind = "held"; b.holderId = p.id; s.possessionTeam = p.team; s.shotClockSec = FC_SHOT_CLOCK_SEC; s.lastPasserId = null; p.rebounds += 1;
-          if (s.mode === "solo" && p.team === s.localTeam) s.controlledPlayerId = p.id;
-          sfx = "rebound"; break;
+          if (s.mode === "solo" && p.team === s.localTeam) s.controlledPlayerId = p.id; sfx = "rebound"; break;
         }
       }
     }

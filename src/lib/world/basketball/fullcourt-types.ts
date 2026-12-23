@@ -60,6 +60,7 @@ export interface FullCourtRosterSpec {
   readonly team: FullCourtTeam;
   readonly isBot: boolean;
   readonly jersey?: number;
+  readonly pos?: FullCourtPosition;
 }
 
 export interface FullCourtPlayerState {
