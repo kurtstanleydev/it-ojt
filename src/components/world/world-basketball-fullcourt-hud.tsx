@@ -127,14 +127,14 @@ export function FullCourtScorebug({
 /** Desktop corner control bars + Touch-only mobile thumbstick & circular buttons. */
 export function FullCourtControlsOverlay({
   frame, uiFx = DEFAULT_UI_FX, onStickChange, onShootDown, onShootUp, onPassOrSwitch, onDriveDown, onDriveUp,
-  onSkillMove, onPumpFake,
+  onSkillMove, onPumpFake, onCallScreen,
 }: {
   frame: FullCourtLiveFrame;
   uiFx?: WorldUiFxProfile;
   onStickChange: (mx: number, mz: number) => void;
   onShootDown: () => void; onShootUp: () => void;
   onPassOrSwitch: () => void; onDriveDown: () => void; onDriveUp: () => void;
-  onSkillMove?: () => void; onPumpFake?: () => void;
+  onSkillMove?: () => void; onPumpFake?: () => void; onCallScreen?: () => void;
 }) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const knobRef = useRef<HTMLDivElement | null>(null);
@@ -233,13 +233,30 @@ export function FullCourtControlsOverlay({
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/12">
                 <div className={cn("h-full rounded-full transition-[width] duration-75", frame.isFatigued ? "bg-rose-400" : ctrl.stamina < 28 ? "bg-amber-400" : "bg-sky-300")} style={{ width: `${Math.round(ctrl.stamina)}%` }} />
               </div>
+              <div className="flex items-center justify-between gap-2 font-mono text-[8.5px]">
+                <span className={frame.inTakeover ? "font-black text-amber-300" : "text-white/55"}>
+                  {frame.inTakeover ? "TAKEOVER ACTIVE" : "TAKEOVER"}
+                </span>
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+                  <div className={cn("h-full rounded-full transition-[width] duration-100", frame.inTakeover ? "bg-amber-400" : "bg-orange-400")} style={{ width: `${Math.round(frame.takeover)}%` }} />
+                </div>
+              </div>
             </div>
           ) : null}
         </div>
 
         <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-          <span className="px-1 font-mono text-[10px] font-medium text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">WASD Move · C Cam</span>
+          <span className="px-1 font-mono text-[10px] font-medium text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">WASD Move · 1–4 Icon Pass · C Cam · M Meter</span>
           <div className={cn("flex items-center gap-1 rounded-xl p-1", glassSurface)}>
+            {onCallScreen && onOffense && frame.format !== "1v1" ? (
+              <button
+                type="button" onPointerDown={onCallScreen}
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[10.5px] font-semibold transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]", frame.screenActive ? "border-amber-400/60 bg-amber-500/20 text-amber-200" : "border-white/10 bg-white/[0.04] text-white/90", HOVER_CHIP, FOCUS_RING)}
+              >
+                <span>Screen</span>
+                <kbd className="rounded bg-black/35 px-1.5 py-0.5 text-[8.5px] font-bold leading-none text-white/65">R</kbd>
+              </button>
+            ) : null}
             <button
               type="button" onPointerDown={onPassOrSwitch}
               className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[10.5px] font-semibold text-white/90 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97]", HOVER_CHIP, FOCUS_RING)}

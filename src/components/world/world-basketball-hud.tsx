@@ -30,11 +30,7 @@ import { playBasketballSfx } from "@/lib/world/sfx-basketball";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
-const FC_FORMAT_OPTIONS = [
-  { id: "1v1" as const, label: "1v1" },
-  { id: "2v2" as const, label: "2v2" },
-  { id: "3v3" as const, label: "3v3" },
-];
+const FC_FORMAT_OPTIONS = [{ id: "1v1" as const, label: "1v1" }, { id: "2v2" as const, label: "2v2" }, { id: "3v3" as const, label: "3v3" }, { id: "5v5" as const, label: "5v5" }];
 
 export interface WorldBasketballHudProps {
   currentUserId: string;
@@ -61,20 +57,22 @@ export function WorldBasketballHud({
   const practiceMoveAccRef = useRef(0);
   const [hudMode, setHudMode] = useState<"setup" | "fullcourt" | "online" | "kuroko">("setup");
   const [setupChoice, setSetupChoice] = useState<BasketballLaunchChoice>("fullcourt");
-  const [format, setFormat] = useState<FullCourtFormat>("3v3");
+  const [format, setFormat] = useState<FullCourtFormat>("5v5");
   const [setupStyle, setSetupStyle] = useState<KurokoStyleId>("kuroko");
+  const [setupCam, setSetupCam] = useState<BasketballCamView>("2k");
+  const [setupMeterOff, setSetupMeterOff] = useState(false);
 
-  const [initFc] = useState(() => createFullCourtMatch("3v3", "solo", currentUserId, currentUserName));
+  const [initFc] = useState(() => createFullCourtMatch("5v5", "solo", currentUserId, currentUserName));
   const fcSimRef = useRef(initFc);
   const [fcFrame, setFcFrame] = useState<FullCourtLiveFrame>(() => snapshotFullCourtFrame(initFc));
   const [fcResult, setFcResult] = useState<FullCourtMatchResult | null>(null);
   const fcKeysRef = useRef<Set<string>>(new Set());
   const fcStickRef = useRef({ mx: 0, mz: 0 });
-  const fcBtnRef = useRef({ shoot: false, drive: false, pass: false, steal: false, block: false, sw: false, skill: false, fake: false });
+  const fcBtnRef = useRef({ shoot: false, drive: false, pass: false, steal: false, block: false, sw: false, skill: false, fake: false, screen: false, iconSlot: null as number | null });
 
   const [initK] = useState(() => createBasketballMatchState("kuroko"));
   const kSimRef = useRef(initK);
-  const camViewRef = useRef<BasketballCamView>("broadcast");
+  const camViewRef = useRef<BasketballCamView>("2k");
   const meterOffRef = useRef(false);
   const kStickRef = useRef({ moveX: 0, moveZ: 0, sprint: false });
   const [kResult, setKResult] = useState<BasketballMatchResult | null>(null);
@@ -94,37 +92,30 @@ export function WorldBasketballHud({
   }, [onCallout, onComplete, onFullCourtFrame, onLaunchShot, onPoseUpdate, practice.practice]);
 
   useEffect(() => {
-    if (hudMode === "kuroko") {
-      fcFrameCbRef.current?.(null);
-    } else if (hudMode === "setup") {
-      // Frame the live 3D arena with idle players cleanly while player picks a mode
-      const preview = createFullCourtMatch(format, "solo", currentUserId, currentUserName);
-      preview.paused = true;
-      fcFrameCbRef.current?.(snapshotFullCourtFrame(preview));
-    }
+    if (hudMode === "kuroko") { fcFrameCbRef.current?.(null); return; }
+    if (hudMode !== "setup") return;
+    const preview = createFullCourtMatch(format, "solo", currentUserId, currentUserName);
+    preview.paused = true; fcFrameCbRef.current?.(snapshotFullCourtFrame(preview));
   }, [hudMode, format, currentUserId, currentUserName]);
   useEffect(() => () => fcFrameCbRef.current?.(null), []);
-
   useEffect(() => {
     if (hudMode !== "setup") return;
     const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onExit(); } };
-    window.addEventListener("keydown", onEsc);
-    return () => window.removeEventListener("keydown", onEsc);
+    window.addEventListener("keydown", onEsc); return () => window.removeEventListener("keydown", onEsc);
   }, [hudMode, onExit]);
 
   const resetFullCourt = useCallback((nextFmt: FullCourtFormat) => {
     setFormat(nextFmt);
     fcSimRef.current = createFullCourtMatch(nextFmt, "solo", currentUserId, currentUserName, undefined, Date.now() & 0xffffff);
-    setFcResult(null);
-    const snap = snapshotFullCourtFrame(fcSimRef.current);
+    fcSimRef.current.camView = camViewRef.current; fcSimRef.current.meterOff = meterOffRef.current;
+    setFcResult(null); const snap = snapshotFullCourtFrame(fcSimRef.current);
     setFcFrame(snap); fcFrameCbRef.current?.(snap); playBasketballSfx("whistle");
   }, [currentUserId, currentUserName]);
 
   const resetKuroko = useCallback((styleId: KurokoStyleId) => {
     kSimRef.current = createBasketballMatchState(styleId, Date.now() & 0xffffff, camViewRef.current);
-    setKResult(null);
-    setKDisplay(snapshotBasketballDisplay(kSimRef.current));
-    playBasketballSfx("whistle");
+    setBasketballMeterOff(kSimRef.current, meterOffRef.current);
+    setKResult(null); setKDisplay(snapshotBasketballDisplay(kSimRef.current)); playBasketballSfx("whistle");
   }, []);
 
   const handleStartPractice = useCallback((target: "fullcourt" | "kuroko") => {
@@ -149,17 +140,9 @@ export function WorldBasketballHud({
 
   const handleLaunchFromSetup = useCallback(() => {
     practiceMoveAccRef.current = 0;
-    if (setupChoice === "fullcourt") {
-      resetFullCourt(format);
-      setHudMode("fullcourt");
-      triggerIfFirstTime("basketball-fullcourt");
-    } else if (setupChoice === "online") {
-      setHudMode("online");
-    } else {
-      resetKuroko(setupStyle);
-      setHudMode("kuroko");
-      triggerIfFirstTime("basketball-kuroko");
-    }
+    if (setupChoice === "fullcourt") { resetFullCourt(format); setHudMode("fullcourt"); triggerIfFirstTime("basketball-fullcourt"); }
+    else if (setupChoice === "online") setHudMode("online");
+    else { resetKuroko(setupStyle); setHudMode("kuroko"); triggerIfFirstTime("basketball-kuroko"); }
   }, [format, resetFullCourt, resetKuroko, setupChoice, setupStyle, triggerIfFirstTime]);
 
   const togglePause = useCallback(() => {
@@ -180,8 +163,10 @@ export function WorldBasketballHud({
       } else if (!e.repeat && k === "q") { e.preventDefault(); fcBtnRef.current.pass = true; fcBtnRef.current.sw = true; }
       else if (!e.repeat && k === "e") { e.preventDefault(); fcBtnRef.current.skill = true; fcBtnRef.current.steal = true; }
       else if (!e.repeat && k === "f") { e.preventDefault(); fcBtnRef.current.fake = true; }
-      else if (!e.repeat && k === "m") { e.preventDefault(); meterOffRef.current = !meterOffRef.current; fcSimRef.current.meterOff = meterOffRef.current; }
-      else if (!e.repeat && k === "c") { e.preventDefault(); camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; fcSimRef.current.camView = camViewRef.current; }
+      else if (!e.repeat && k === "r") { e.preventDefault(); fcBtnRef.current.screen = true; }
+      else if (!e.repeat && k >= "1" && k <= "4") { e.preventDefault(); fcBtnRef.current.iconSlot = Number(k); }
+      else if (!e.repeat && k === "m") { e.preventDefault(); meterOffRef.current = !meterOffRef.current; setSetupMeterOff(meterOffRef.current); fcSimRef.current.meterOff = meterOffRef.current; }
+      else if (!e.repeat && k === "c") { e.preventDefault(); camViewRef.current = camViewRef.current === "broadcast" ? "2k" : "broadcast"; setSetupCam(camViewRef.current); fcSimRef.current.camView = camViewRef.current; }
     }
     function onUp(e: KeyboardEvent) {
       fcKeysRef.current.delete(e.key.toLowerCase());
@@ -204,10 +189,11 @@ export function WorldBasketballHud({
         moveX: mx, moveZ: mz, drive: k.has("shift") || fcBtnRef.current.drive, shootHeld: k.has(" ") || fcBtnRef.current.shoot,
         passPressed: fcBtnRef.current.pass, stealPressed: fcBtnRef.current.steal, blockPressed: fcBtnRef.current.block,
         switchPressed: fcBtnRef.current.sw, skillPressed: fcBtnRef.current.skill, pumpFakePressed: fcBtnRef.current.fake,
+        callScreenPressed: fcBtnRef.current.screen, iconPassSlot: fcBtnRef.current.iconSlot,
         meterOff: meterOffRef.current, camView: camViewRef.current,
       };
       fcBtnRef.current.pass = false; fcBtnRef.current.steal = false; fcBtnRef.current.block = false;
-      fcBtnRef.current.sw = false; fcBtnRef.current.skill = false; fcBtnRef.current.fake = false;
+      fcBtnRef.current.sw = false; fcBtnRef.current.skill = false; fcBtnRef.current.fake = false; fcBtnRef.current.screen = false; fcBtnRef.current.iconSlot = null;
       const sim = fcSimRef.current;
       const pState = practice.practiceRef.current;
       const practicingFc = pState?.id === "basketball-fullcourt";
@@ -339,8 +325,10 @@ export function WorldBasketballHud({
     return (
       <>
         <BasketballPreMatchSetup
-          choice={setupChoice} format={format} kurokoStyle={setupStyle} uiFx={uiFx}
+          choice={setupChoice} format={format} kurokoStyle={setupStyle} camView={setupCam} meterOff={setupMeterOff} uiFx={uiFx}
           onSelectChoice={setSetupChoice} onSelectFormat={setFormat} onSelectKurokoStyle={setSetupStyle}
+          onSelectCamView={(next) => { camViewRef.current = next; setSetupCam(next); }}
+          onToggleMeterOff={() => { meterOffRef.current = !meterOffRef.current; setSetupMeterOff(meterOffRef.current); }}
           onOpenTutorial={() => handleStartPractice(setupChoice === "kuroko" ? "kuroko" : "fullcourt")}
           onStart={handleLaunchFromSetup} onExit={onExit}
         />
@@ -460,6 +448,7 @@ export function WorldBasketballHud({
           onDriveUp={() => { fcBtnRef.current.drive = false; }}
           onSkillMove={() => { fcBtnRef.current.skill = true; fcBtnRef.current.steal = true; }}
           onPumpFake={() => { fcBtnRef.current.fake = true; }}
+          onCallScreen={() => { fcBtnRef.current.screen = true; }}
         />
       ) : (
         <div className={cn("pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4", uiFx.scrimClass)}>

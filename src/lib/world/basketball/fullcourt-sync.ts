@@ -1,6 +1,6 @@
 import {
   FC_MAX_DX, FC_MAX_DZ, FC_MIN_DX, FC_MIN_DZ,
-  type FullCourtBallState, type FullCourtCallout, type FullCourtFormat,
+  type FullCourtBallState, type FullCourtCallout, type FullCourtFormat, type FullCourtMatchResult, type FullCourtMode,
   type FullCourtPackedSync, type FullCourtPlayerState, type FullCourtTeam,
 } from "@/lib/world/basketball/fullcourt-types";
 
@@ -96,4 +96,19 @@ export function handoffFullCourtPlayerToBot(
   s.callout = { text: `${pl.name} -> BOT SUB`, tone: pl.team, seq: (s.callout?.seq ?? 0) + 1 };
   s.calloutTimer = 1.65;
   return true;
+}
+
+export function buildFullCourtResult(s: {
+  format: FullCourtFormat; mode: FullCourtMode; blueScore: number; redScore: number;
+  localUserId: string; players: readonly FullCourtPlayerState[];
+}): FullCourtMatchResult {
+  let mvp = s.players[0]!;
+  for (const p of s.players) if (p.points > mvp.points) mvp = p;
+  const u = s.players.find((p) => p.id === s.localUserId) ?? s.players[0]!;
+  return {
+    winner: s.blueScore >= s.redScore ? "blue" : "red",
+    blueScore: s.blueScore, redScore: s.redScore, format: s.format, mode: s.mode,
+    mvpName: mvp.name, mvpPoints: mvp.points,
+    userPoints: u.points, userAssists: u.assists, userSteals: u.steals, userBlocks: u.blocks, userRebounds: u.rebounds,
+  };
 }

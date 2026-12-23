@@ -1,6 +1,7 @@
 import type { DunkPackage, ShotQualityLabel } from "@/lib/world/basketball/shot-mechanics";
 
-export type FullCourtFormat = "1v1" | "2v2" | "3v3";
+export type FullCourtFormat = "1v1" | "2v2" | "3v3" | "5v5";
+export type FullCourtPosition = "PG" | "SG" | "SF" | "PF" | "C";
 export type FullCourtTeam = "blue" | "red";
 export type FullCourtMode = "solo" | "online";
 export type FullCourtCamView = "broadcast" | "2k";
@@ -65,6 +66,8 @@ export interface FullCourtPlayerState {
   id: string;
   name: string;
   jersey: number;
+  pos?: FullCourtPosition;
+  iconSlot?: number;
   team: FullCourtTeam;
   isBot: boolean;
   isUserControlled: boolean;
@@ -161,6 +164,9 @@ export interface FullCourtLiveFrame {
   readonly blockCd: number;
   readonly isFatigued: boolean;
   readonly streak: number;
+  readonly takeover: number;
+  readonly inTakeover: boolean;
+  readonly screenActive: boolean;
   readonly lastGrade: FullCourtShotGrade | null;
   readonly gradeTimer: number;
   readonly players: readonly FullCourtPlayerState[];
@@ -188,6 +194,8 @@ export interface FullCourtInput {
   readonly switchPressed: boolean;
   readonly skillPressed?: boolean;
   readonly pumpFakePressed?: boolean;
+  readonly callScreenPressed?: boolean;
+  readonly iconPassSlot?: number | null;
   readonly meterOff?: boolean;
   readonly camView?: FullCourtCamView;
 }

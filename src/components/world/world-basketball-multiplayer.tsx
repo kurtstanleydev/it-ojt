@@ -24,7 +24,7 @@ export { formatCourtClock, FullCourtControlsOverlay, FullCourtScorebug };
 const DEFAULT_UI_FX = getWorldUiFxProfile("balanced");
 
 const HOOPS_TOPIC = "world_hoops";
-const FORMATS: readonly FullCourtFormat[] = ["1v1", "2v2", "3v3"];
+const FORMATS: readonly FullCourtFormat[] = ["1v1", "2v2", "3v3", "5v5"];
 
 interface LobbyState {
   matchId: string; hostId: string; format: FullCourtFormat;
@@ -66,7 +66,7 @@ export function WorldBasketballMultiplayer({
   useEffect(() => () => frameCbRef.current?.(null), []);
 
   const isHost = lobby.hostId === currentUserId;
-  const cap = lobby.format === "3v3" ? 3 : lobby.format === "2v2" ? 2 : 1;
+  const cap = lobby.format === "5v5" ? 5 : lobby.format === "3v3" ? 3 : lobby.format === "2v2" ? 2 : 1;
   const pushLobby = useCallback((next: LobbyState) => { lobbyRef.current = next; setLobby(next); sendWorldEvent(HOOPS_TOPIC, { kind: "fc_lobby", lobby: next }); }, [sendWorldEvent]);
 
   const startOnlineSim = useCallback((nextLobby: LobbyState) => {
@@ -111,7 +111,7 @@ export function WorldBasketballMultiplayer({
         const cur = lobbyRef.current; if (cur.status !== "lobby") return;
         const uid = String(data.userId ?? ""); const name = String(data.name ?? "Hooper");
         const team: FullCourtTeam = data.team === "red" ? "red" : "blue";
-        const c = cur.format === "3v3" ? 3 : cur.format === "2v2" ? 2 : 1;
+        const c = cur.format === "5v5" ? 5 : cur.format === "3v3" ? 3 : cur.format === "2v2" ? 2 : 1;
         if (cur.roster.filter((r) => r.team === team && r.id !== uid).length >= c) return;
         const roster = cur.roster.some((r) => r.id === uid)
           ? cur.roster.map((r) => (r.id === uid ? { ...r, team } : r))

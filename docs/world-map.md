@@ -93,10 +93,10 @@
 - `avatar/avatar-wheelchair.ts` (111L) — buildWheelchairRig
 
 ### basketball
-- `basketball/fullcourt-ai.ts` (394L) — getAttackHoop, getRimPos, projectFcMove
+- `basketball/fullcourt-ai.ts` (420L) — getAttackHoop, getRimPos, projectFcMove
 - `basketball/fullcourt-sim.ts` ([!492L]) — EMPTY_FC_INPUT, createFullCourtMatch, stepFullCourtMatch
-- `basketball/fullcourt-sync.ts` (99L) — packFullCourtSync, applyFullCourtSync, stepFullCourtClientVisuals
-- `basketball/fullcourt-types.ts` (239L) — FC_MIN_DX, FC_MAX_DX, FC_MIN_DZ
+- `basketball/fullcourt-sync.ts` (114L) — packFullCourtSync, applyFullCourtSync, stepFullCourtClientVisuals
+- `basketball/fullcourt-types.ts` (247L) — FC_MIN_DX, FC_MAX_DX, FC_MIN_DZ
 - `basketball/kuroko-bot-ai.ts` (408L) — computePlayerDefenseContest, stepBotDefense, stepBotOffense
 - `basketball/kuroko-engine.ts` (464L) — createBasketballMatchState, selectBasketballStyle, setBasketballMeterOff
 - `basketball/kuroko-sim-step.ts` (395L) — stepBasketballMatch
@@ -217,7 +217,7 @@
 - `outdoors/contact-ao-decals.ts` (154L) — buildOutdoorContactAoSpecs, buildOutdoorContactAo
 - `outdoors/district-basketball-bot.ts` (266L) — buildBasketballBotRig
 - `outdoors/district-basketball-fx.ts` ([!468L]) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
-- `outdoors/district-basketball-team.ts` (401L) — buildBasketballTeamPool
+- `outdoors/district-basketball-team.ts` (402L) — buildBasketballTeamPool
 - `outdoors/district-basketball.ts` ([!466L]) — buildBasketballDistrict
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
@@ -375,11 +375,11 @@
 - `world-audio-controls.tsx` (134L) — useWorldAudioSettings, WorldAudioVolumeSliders
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
 - `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
-- `world-basketball-fullcourt-hud.tsx` (385L) — formatCourtClock, FullCourtScorebug, FullCourtControlsOverlay
-- `world-basketball-hud.tsx` ([!495L]) — WorldBasketballHud
+- `world-basketball-fullcourt-hud.tsx` (402L) — formatCourtClock, FullCourtScorebug, FullCourtControlsOverlay
+- `world-basketball-hud.tsx` ([!484L]) — WorldBasketballHud
 - `world-basketball-multiplayer.tsx` (349L) — WorldBasketballMultiplayer
 - `world-basketball-scorebug.tsx` (302L) — BasketballScorebug, BasketballDesktopActionBar
-- `world-basketball-setup.tsx` (317L) — BasketballPreMatchSetup
+- `world-basketball-setup.tsx` (325L) — BasketballPreMatchSetup
 - `world-basketball-style-bar.tsx` (457L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud

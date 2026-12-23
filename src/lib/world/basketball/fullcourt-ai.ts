@@ -29,10 +29,13 @@ export interface FcAiPlayerView extends FullCourtPlayerState {
 }
 
 export interface FcAiStateView {
+  format?: "1v1" | "2v2" | "3v3" | "5v5";
   practiceMode?: boolean;
   localTeam: FullCourtTeam;
   possessionTeam: FullCourtTeam | null;
   shotClockSec: number;
+  screenTimer?: number;
+  screenerId?: string | null;
   seq: number;
   players: readonly FcAiPlayerView[];
   ball: FullCourtBallState;
@@ -100,15 +103,23 @@ export function computeFullCourtContest(
   return contest;
 }
 
-function getMotionSpacingSlot(team: FullCourtTeam, slotIdx: number) {
+function getMotionSpacingSlot(team: FullCourtTeam, slotIdx: number, isFiveOnFive: boolean) {
   const dir = team === "blue" ? -1 : 1;
   const rimDz = team === "blue" ? FC_NORTH_RIM.dz : FC_SOUTH_RIM.dz;
-  const slots = [
-    [0, rimDz - dir * 6.35],        // Top of key PG
-    [-5.35, rimDz - dir * 3.15],    // Left wing / corner 3
-    [5.35, rimDz - dir * 3.35],     // Right wing / corner 3
+  const slots5 = [
+    [0, rimDz - dir * 6.5],         // PG Top of key
+    [-5.6, rimDz - dir * 4.6],      // SG Left wing 3
+    [5.6, rimDz - dir * 4.6],       // SF Right wing 3
+    [-6.1, rimDz - dir * 1.4],      // PF Left corner 3
+    [2.3, rimDz - dir * 2.1],       // C Dunker spot / P&R roller
   ] as const;
-  const sp = slots[slotIdx % 3]!;
+  const slots3 = [
+    [0, rimDz - dir * 6.35],
+    [-5.35, rimDz - dir * 3.15],
+    [5.35, rimDz - dir * 3.35],
+  ] as const;
+  const arr = isFiveOnFive ? slots5 : slots3;
+  const sp = arr[slotIdx % arr.length]!;
   return { dx: sp[0], dz: clamp(sp[1], FC_MIN_DZ + 0.65, FC_MAX_DZ - 0.65) };
 }
 
@@ -220,19 +231,34 @@ export function computeFullCourtBotInput(
       drive = fastBreak || zone.distToRim > 5.5;
     }
   } else if (teamBall) {
-    // Off-ball motion: space behind 3PT arc or slash backdoor to rim!
-    const slot = getMotionSpacingSlot(p.team, slotIdx);
-    const shouldCut = p.aiThinkTimer < 0.34 && slotIdx > 0;
-    if (shouldCut) {
-      tx = rim.dx + p.aiCutSide * 1.85;
-      tz = rim.dz - atkDir * 2.15;
-      drive = true;
+    // NBA 2K Pick & Roll Screen + Roll to Rim!
+    const holder = b.holderId ? s.players.find((pl) => pl.id === b.holderId) : null;
+    if (s.screenerId === p.id && (s.screenTimer ?? 0) > 0 && holder) {
+      if ((s.screenTimer ?? 0) > 1.35) {
+        // Set hard screen beside ball-handler
+        const side = holder.dx >= 0 ? -1.15 : 1.15;
+        tx = clamp(holder.dx + side, FC_MIN_DX + 0.9, FC_MAX_DX - 0.9);
+        tz = clamp(holder.dz + atkDir * 0.65, FC_MIN_DZ + 0.9, FC_MAX_DZ - 0.9);
+        drive = true;
+      } else {
+        // Roll hard to the rim for the lob/drop-off!
+        tx = rim.dx + (holder.dx >= 0 ? -0.9 : 0.9);
+        tz = rim.dz - atkDir * 1.45;
+        drive = true;
+      }
     } else {
-      tx = slot.dx;
-      tz = slot.dz;
-      // Sprint downcourt in transition
-      const farFromFrontcourt = Math.abs(p.dz - slot.dz) > 6.5;
-      drive = farFromFrontcourt;
+      // Off-ball 5-Out / 3-Out motion: space behind 3PT arc or slash backdoor to rim!
+      const slot = getMotionSpacingSlot(p.team, slotIdx, s.format === "5v5");
+      const shouldCut = p.aiThinkTimer < 0.34 && slotIdx > 0;
+      if (shouldCut) {
+        tx = rim.dx + p.aiCutSide * 1.85;
+        tz = rim.dz - atkDir * 2.15;
+        drive = true;
+      } else {
+        tx = slot.dx;
+        tz = slot.dz;
+        drive = Math.abs(p.dz - slot.dz) > 6.5;
+      }
     }
   } else {
     // Defense: man-to-man shading + help-side paint protection!

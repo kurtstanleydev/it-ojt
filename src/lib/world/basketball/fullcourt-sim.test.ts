@@ -105,4 +105,21 @@ describe("Pro Arena Full-Court Basketball simulation & realistic moves", () => {
     expect(snap.camView).toBe("2k");
     expect(snap.players).toHaveLength(6);
   });
+
+  it("supports 5v5 rosters with PG..C positions, Pick & Roll screens, and Icon Passing", () => {
+    const sim = createFullCourtMatch("5v5", "solo", "u1", "Kurt", undefined, 505);
+    expect(sim.players).toHaveLength(10);
+    expect(sim.players.filter((p) => p.team === "blue").map((p) => p.pos)).toEqual(["PG", "SG", "SF", "PF", "C"]);
+
+    // Call Pick & Roll screen
+    stepFullCourtMatch(sim, 0.032, { [sim.controlledPlayerId]: { ...EMPTY_FC_INPUT, callScreenPressed: true } });
+    expect(sim.screenTimer).toBeGreaterThan(2);
+    expect(sim.screenerId).toBeTruthy();
+
+    // Icon pass directly to teammate slot 2 (SF)
+    stepFullCourtMatch(sim, 0.032, { [sim.controlledPlayerId]: { ...EMPTY_FC_INPUT, iconPassSlot: 2 } });
+    expect(sim.ball.kind).toBe("pass");
+    const target = sim.players.find((p) => p.id === sim.ball.passTargetId);
+    expect(target?.iconSlot).toBe(2);
+  });
 });

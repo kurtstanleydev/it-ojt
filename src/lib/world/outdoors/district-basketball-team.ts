@@ -8,7 +8,7 @@ import type { BasketballLivePose } from "@/lib/world/basketball/kuroko-types";
 import { softBox } from "@/lib/world/model-geometry";
 import { animateArticulatedHooper, syncKurokoPairInto } from "@/lib/world/outdoors/basketball-hooper-anim";
 
-const MAX_POOL_PLAYERS = 6;
+const MAX_POOL_PLAYERS = 10;
 
 interface HooperRig {
   root: THREE.Group;
@@ -101,24 +101,25 @@ function paintJerseyCanvas(canvas: HTMLCanvasElement, team: FullCourtTeam, jerse
 }
 
 function paintNameTagCanvas(
-  canvas: HTMLCanvasElement, name: string, jersey: number, team: FullCourtTeam, isUser: boolean,
+  canvas: HTMLCanvasElement, name: string, jersey: number, team: FullCourtTeam, isUser: boolean, iconSlot?: number, pos?: string,
 ): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = isUser ? "rgba(14, 165, 233, 0.92)" : "rgba(9, 13, 20, 0.78)";
+  ctx.fillStyle = isUser ? "rgba(14, 165, 233, 0.92)" : iconSlot ? "rgba(234, 179, 8, 0.9)" : "rgba(9, 13, 20, 0.78)";
   ctx.beginPath();
   ctx.roundRect(8, 12, w - 16, h - 24, 16);
   ctx.fill();
-  ctx.strokeStyle = isUser ? "#FFFFFF" : team === "blue" ? "rgba(96,165,250,0.85)" : "rgba(248,113,113,0.85)";
+  ctx.strokeStyle = isUser ? "#FFFFFF" : iconSlot ? "#FEF08A" : team === "blue" ? "rgba(96,165,250,0.85)" : "rgba(248,113,113,0.85)";
   ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.font = "800 24px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "800 22px 'Plus Jakarta Sans', system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillText(`${name} #${jersey}`, w / 2, h / 2 + 1, w - 34);
+  ctx.fillStyle = iconSlot && !isUser ? "#090D16" : "#FFFFFF";
+  const prefix = iconSlot && !isUser ? `[${iconSlot}] ` : pos ? `${pos} · ` : "";
+  ctx.fillText(`${prefix}${name} #${jersey}`, w / 2, h / 2 + 1, w - 30);
 }
 
 function lerpAngle(a: number, b: number, t: number): number {
@@ -335,10 +336,10 @@ export function buildBasketballTeamPool(
         rig.hairMat.color.set(p.hairHex);
         rig.headband.visible = i % 2 === 1;
       }
-      const lKey = `${p.name}:${p.jersey}:${p.team}:${p.isUserControlled ? 1 : 0}`;
+      const lKey = `${p.name}:${p.jersey}:${p.team}:${p.isUserControlled ? 1 : 0}:${p.iconSlot ?? 0}:${p.pos ?? ""}`;
       if (rig.cachedLabelKey !== lKey) {
         rig.cachedLabelKey = lKey;
-        paintNameTagCanvas(rig.nameCanvas, p.name, p.jersey, p.team, p.isUserControlled);
+        paintNameTagCanvas(rig.nameCanvas, p.name, p.jersey, p.team, p.isUserControlled, p.iconSlot, p.pos);
         rig.nameTex.needsUpdate = true;
       }
       if (rig.prevJumpY > 0.14 && p.jumpY <= 0.02) rig.landSquash = 1;
