@@ -15,7 +15,7 @@ import { buildFullScaleKartGpArena } from "@/lib/world/outdoors/karting-gp-arena
 import { KARTING_PIT_POS } from "@/lib/world/outdoors/karting-track";
 import { isInsidePickleballCourt } from "@/lib/world/outdoors/sports-courts";
 import { playWorldChime, setWorldSoundtrackDuck } from "@/lib/world/sfx";
-import { playKartRaceStepCues } from "@/lib/world/sfx-kart";
+import { playKartRaceStepCues, suspendKartSfxAudio, type KartStepFeedbackInput } from "@/lib/world/sfx-kart";
 import { from3dX, from3dZ } from "@/lib/world/three-room";
 import {
   createKartRaceState, snapshotKartRaceFrame, stepKartRace,
@@ -32,6 +32,21 @@ const KART_INPUT_SCRATCH: KartRaceInput = {
   steer: 0,
   useItem: false,
 };
+const KART_STEP_CUES_SCRATCH: KartStepFeedbackInput = {
+  prevStatus: "countdown", status: "countdown", prevCountTick: 3, countdownSec: 3,
+  prevDrifting: false, isDrifting: false, prevBoost: false, boostTimer: 0, boostPeakKph: 98,
+  prevRoulette: 0, rouletteTimer: 0, rouletteDuration: 0.84,
+  prevNextRoulette: 0, nextRouletteTimer: 0,
+  prevBoxSmashSeq: 0, boxSmashSeq: 0,
+  prevPreview: null, roulettePreview: null, prevNextPreview: null, nextRoulettePreview: null,
+  prevHeld: null, heldItem: null, prevNextHeld: null, nextItem: null,
+  prevItemLockSeq: 0, itemLockSeq: 0, prevNextItemLockSeq: 0, nextItemLockSeq: 0,
+  prevAir: 0, airY: 0, prevSpin: 0, spinOutTimer: 0,
+  prevCollisionSeq: 0, collisionSeq: 0, lastCollisionKind: null,
+  prevLap: 1, lap: 1,
+  prevCoinSeq: 0, coinSeq: 0, prevTrickSeq: 0, trickSeq: 0, prevStar: false, starTimer: 0,
+  prevAbilitySeq: 0, abilitySeq: 0, prevThreat: null, incomingThreat: null,
+};
 const RACQUET_CAM_SCRATCH = createRacquetCameraPoseOut();
 
 function snapKartChaseCamera(ctx: EngineContext, frame: KartRaceLiveFrame): void {
@@ -44,8 +59,8 @@ function snapKartChaseCamera(ctx: EngineContext, frame: KartRaceLiveFrame): void
   camera.far = Math.max(camera.far, 680);
   camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
-  camera.position.set(p.x - Math.sin(p.yaw) * back, isPortrait ? 3.2 : 2.75, p.z - Math.cos(p.yaw) * back);
-  orbit.lookAt.set(p.x + Math.sin(p.yaw) * 5.2, 0.85, p.z + Math.cos(p.yaw) * 5.2);
+  camera.position.set(p.x - Math.sin(p.yaw) * back, p.elevationY + (isPortrait ? 3.2 : 2.75), p.z - Math.cos(p.yaw) * back);
+  orbit.lookAt.set(p.x + Math.sin(p.yaw) * 5.2, p.elevationY + 0.85, p.z + Math.cos(p.yaw) * 5.2);
   camera.lookAt(orbit.lookAt);
 }
 
@@ -168,6 +183,7 @@ export function stopKartRace(ctx: EngineContext): void {
     applySkyMood(ctx, ctx.state.skyMood, true);
   }
   stopKartRaceMusic();
+  suspendKartSfxAudio();
   setWorldSoundtrackDuck(false);
   ctx.state.onKartRaceChange?.(null);
   broadcastCurrentMove(ctx, true);
@@ -216,21 +232,21 @@ export function stepActiveKartRaceSim(ctx: EngineContext, dt: number, nowMs: num
 
   ctx.selfAvatar.isMoving = false;
 
-  const cues = playKartRaceStepCues({
-    prevStatus, status: st.status, prevCountTick, countdownSec: st.countdownSec,
-    prevDrifting, isDrifting: st.isDrifting, prevBoost, boostTimer: st.boostTimer, boostPeakKph: st.boostPeakKph,
-    prevRoulette, rouletteTimer: st.rouletteTimer, rouletteDuration: frame.items.rouletteDuration,
-    prevNextRoulette, nextRouletteTimer: st.nextRouletteTimer,
-    prevBoxSmashSeq, boxSmashSeq: st.boxSmashSeq,
-    prevPreview, roulettePreview: frame.items.roulettePreview, prevNextPreview, nextRoulettePreview: frame.items.nextRoulettePreview,
-    prevHeld, heldItem: st.heldItem, prevNextHeld, nextItem: st.nextItem,
-    prevItemLockSeq, itemLockSeq: st.itemLockSeq, prevNextItemLockSeq, nextItemLockSeq: st.nextItemLockSeq,
-    prevAir, airY: st.airY, prevSpin, spinOutTimer: st.spinOutTimer,
-    prevCollisionSeq, collisionSeq: st.collisionSeq, lastCollisionKind: st.lastCollisionKind,
-    prevLap, lap: st.lap,
-    prevCoinSeq, coinSeq: st.coinSeq, prevTrickSeq, trickSeq: st.trickSeq, prevStar, starTimer: st.starTimer,
-    prevAbilitySeq, abilitySeq: st.abilitySeq, prevThreat, incomingThreat: st.incomingThreat,
-  }, playWorldChime);
+  const cs = KART_STEP_CUES_SCRATCH;
+  cs.prevStatus = prevStatus; cs.status = st.status; cs.prevCountTick = prevCountTick; cs.countdownSec = st.countdownSec;
+  cs.prevDrifting = prevDrifting; cs.isDrifting = st.isDrifting; cs.prevBoost = prevBoost; cs.boostTimer = st.boostTimer; cs.boostPeakKph = st.boostPeakKph;
+  cs.prevRoulette = prevRoulette; cs.rouletteTimer = st.rouletteTimer; cs.rouletteDuration = frame.items.rouletteDuration;
+  cs.prevNextRoulette = prevNextRoulette; cs.nextRouletteTimer = st.nextRouletteTimer;
+  cs.prevBoxSmashSeq = prevBoxSmashSeq; cs.boxSmashSeq = st.boxSmashSeq;
+  cs.prevPreview = prevPreview; cs.roulettePreview = frame.items.roulettePreview; cs.prevNextPreview = prevNextPreview; cs.nextRoulettePreview = frame.items.nextRoulettePreview;
+  cs.prevHeld = prevHeld; cs.heldItem = st.heldItem; cs.prevNextHeld = prevNextHeld; cs.nextItem = st.nextItem;
+  cs.prevItemLockSeq = prevItemLockSeq; cs.itemLockSeq = st.itemLockSeq; cs.prevNextItemLockSeq = prevNextItemLockSeq; cs.nextItemLockSeq = st.nextItemLockSeq;
+  cs.prevAir = prevAir; cs.airY = st.airY; cs.prevSpin = prevSpin; cs.spinOutTimer = st.spinOutTimer;
+  cs.prevCollisionSeq = prevCollisionSeq; cs.collisionSeq = st.collisionSeq; cs.lastCollisionKind = st.lastCollisionKind;
+  cs.prevLap = prevLap; cs.lap = st.lap;
+  cs.prevCoinSeq = prevCoinSeq; cs.coinSeq = st.coinSeq; cs.prevTrickSeq = prevTrickSeq; cs.trickSeq = st.trickSeq; cs.prevStar = prevStar; cs.starTimer = st.starTimer;
+  cs.prevAbilitySeq = prevAbilitySeq; cs.abilitySeq = st.abilitySeq; cs.prevThreat = prevThreat; cs.incomingThreat = st.incomingThreat;
+  const cues = playKartRaceStepCues(cs, playWorldChime);
   if (cues.haptic) triggerWorldHaptic(cues.haptic, ctx.reducedMotion);
   if (cues.boostBurst) spawnDust3d(ctx, frame.player.x, frame.player.elevationY + 0.14, frame.player.z, 4);
   if (cues.crashShake > 0) {

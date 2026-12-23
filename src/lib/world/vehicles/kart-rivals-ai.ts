@@ -43,6 +43,7 @@ import {
   KART_CHASSIS_IDS,
   type KartChassisId,
 } from "@/lib/world/vehicles/kart-roster";
+import { computeRivalSteerBiasInto, type RivalSteerOut } from "@/lib/world/vehicles/kart-rivals-steer";
 
 export type KartRaceDifficulty = "club" | "pro" | "apex";
 
@@ -53,7 +54,7 @@ export interface AiRivalInternal {
   x: number; y: number; z: number; yaw: number; steerAngle: number; wheelSpin: number;
   boostTimer: number; bodyRoll: number; airY: number; airVy: number;
   spinOutTimer: number; spinOutDuration: number; spinOutDir: -1 | 1; dizzyTimer: number;
-  bumpCooldown: number; hazardCooldown: number; shieldTimer: number; starTimer: number; freezeTimer: number;
+  bumpCooldown: number; hazardCooldown: number; shieldTimer: number; starTimer: number; freezeTimer: number; inkedTimer: number;
   coins: number; draftTimer: number; cornerCharge: number;
   heldItem: KartItemKind | null; itemUseTimer: number; prevPeakTurn: number;
 }
@@ -78,6 +79,7 @@ export interface RivalStepItemPools {
 const _rvSample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
 const _swPos: GpSweeperPosOut = { x: 0, z: 0, lateral: 0, velDir: 0 };
 const _crusherEval: GpCrusherEvalOut = { phase: "up", heightY: 4.6, crushing: false, warnIntensity: 0 };
+const _steerOut: RivalSteerOut = { hazardSteer: 0, aimBias: 0 };
 
 export function createInitialRivals(
   loop: PrecomputedGpLoop,
@@ -110,7 +112,7 @@ export function createInitialRivals(
       z: _rvSample.z + Math.sin(_rvSample.yaw) * lane, yaw: _rvSample.yaw,
       steerAngle: 0, wheelSpin: 0, boostTimer: 0, bodyRoll: 0, airY: 0, airVy: 0,
       spinOutTimer: 0, spinOutDuration: 0.85, spinOutDir: 1, dizzyTimer: 0,
-      bumpCooldown: 0, hazardCooldown: 0, shieldTimer: 0, starTimer: 0, freezeTimer: 0,
+      bumpCooldown: 0, hazardCooldown: 0, shieldTimer: 0, starTimer: 0, freezeTimer: 0, inkedTimer: 0,
       coins: 0, draftTimer: 0, cornerCharge: 0, heldItem: null, itemUseTimer: 0, prevPeakTurn: 0,
     };
   });
@@ -168,6 +170,7 @@ export function stepRivalKart(
   if (rv.shieldTimer > 0) rv.shieldTimer = Math.max(0, rv.shieldTimer - dt);
   if (rv.starTimer > 0) rv.starTimer = Math.max(0, rv.starTimer - dt);
   if (rv.freezeTimer > 0) rv.freezeTimer = Math.max(0, rv.freezeTimer - dt);
+  if (rv.inkedTimer > 0) rv.inkedTimer = Math.max(0, rv.inkedTimer - dt);
   if (rv.spinOutTimer > 0) rv.spinOutTimer = Math.max(0, rv.spinOutTimer - dt);
   if (rv.dizzyTimer > 0) rv.dizzyTimer = Math.max(0, rv.dizzyTimer - dt);
   if (rv.bumpCooldown > 0) rv.bumpCooldown = Math.max(0, rv.bumpCooldown - dt);
@@ -378,11 +381,13 @@ export function stepRivalKart(
   const draftBonus = rv.draftTimer > 0 ? (isApex ? 10 : 7) : 0;
   const boostBonus = rv.boostTimer > 0 ? (isApex ? 25 : isPro ? 21 : 17) : 0;
   const freezeScale = rv.freezeTimer > 0 ? 0.68 : 1;
+  const inkScale = rv.inkedTimer > 0 ? 0.84 : 1;
+  const finalLapScale = rv.lap >= 3 ? 1.05 : 1;
   const targetKph = rv.finished
     ? 62
     : rv.spinOutTimer > 0
       ? 26
-      : Math.max(46, (rv.baseKph + coinBonus - cornerSlow + rubber + draftBonus + boostBonus) * freezeScale);
+      : Math.max(46, (rv.baseKph + coinBonus - cornerSlow + rubber + draftBonus + boostBonus) * freezeScale * inkScale * finalLapScale);
   const accel = targetKph > rv.speedKph ? (isApex ? 62 : isPro ? 52 : 42) : 64;
   rv.speedKph += Math.max(-accel * dt, Math.min(accel * dt, targetKph - rv.speedKph));
 
@@ -400,73 +405,9 @@ export function stepRivalKart(
   }
 
   sampleGpLoop(loop, rv.arcDist, _rvSample);
-  let hazardSteer = 0;
-  let aimBias = 0;
-  if (isPro) {
-    for (let s = 0; s < track.sweepers.length; s += 1) {
-      const sw = track.sweepers[s]!;
-      evalSweeperWorldPosInto(sw, simTimeSec + 0.35, _swPos);
-      if ((rv.x - _swPos.x) ** 2 + (rv.z - _swPos.z) ** 2 < 18 * 18) {
-        hazardSteer = _swPos.lateral >= 0 ? -4.1 : 4.1;
-        break;
-      }
-    }
-    if (hazardSteer === 0) {
-      for (let c = 0; c < track.crushers.length; c += 1) {
-        const cr = track.crushers[c]!;
-        if ((rv.x - cr.x) ** 2 + (rv.z - cr.z) ** 2 < 17 * 17) {
-          evalCrusherInto(cr, simTimeSec + 0.35, _crusherEval);
-          if (_crusherEval.crushing || _crusherEval.warnIntensity > 0.35) {
-            hazardSteer = rv.laneOffset >= 0 ? 4.4 : -4.4;
-            break;
-          }
-        }
-      }
-    }
-    if (hazardSteer === 0) {
-      for (let b = 0; b < bananas.length; b += 1) {
-        const ban = bananas[b]!;
-        if (!ban.active) continue;
-        if ((rv.x - ban.x) ** 2 + (rv.z - ban.z) ** 2 < 10 * 10) {
-          hazardSteer = rv.laneOffset >= 0 ? -3.2 : 3.2;
-          break;
-        }
-      }
-    }
-    if (hazardSteer === 0) {
-      for (let o = 0; o < track.oilSlicks.length; o += 1) {
-        const oil = track.oilSlicks[o]!;
-        if ((rv.x - oil.x) ** 2 + (rv.z - oil.z) ** 2 < 11 * 11) {
-          hazardSteer = rv.laneOffset >= 0 ? -3.3 : 3.3;
-          break;
-        }
-      }
-    }
-    if (hazardSteer === 0) {
-      const rx = -Math.cos(_rvSample.yaw);
-      const rz = Math.sin(_rvSample.yaw);
-      for (let r = 0; r < track.jumpRamps.length; r += 1) {
-        const ramp = track.jumpRamps[r]!;
-        const dx = ramp.x - _rvSample.x;
-        const dz = ramp.z - _rvSample.z;
-        if (dx * dx + dz * dz < 20 * 20) {
-          aimBias = (dx * rx + dz * rz) - rv.laneOffset;
-          break;
-        }
-      }
-      if (aimBias === 0) {
-        for (let p = 0; p < track.boostPads.length; p += 1) {
-          const pad = track.boostPads[p]!;
-          const dx = pad.x - _rvSample.x;
-          const dz = pad.z - _rvSample.z;
-          if (dx * dx + dz * dz < 16 * 16) {
-            aimBias = ((dx * rx + dz * rz) - rv.laneOffset) * 0.78;
-            break;
-          }
-        }
-      }
-    }
-  }
+  computeRivalSteerBiasInto(rv, track, _rvSample, bananas, oilBombs, extras, isPro, isApex, simTimeSec, _steerOut);
+  const hazardSteer = _steerOut.hazardSteer;
+  const aimBias = _steerOut.aimBias;
   const apexBias = Math.max(-5.8, Math.min(5.8, -_rvSample.turnRate * (isApex ? 82 : 70)));
   const weave = rv.finished ? 0 : Math.sin(simTimeSec * 0.48 + rv.lanePhase) * (isApex ? 0.35 : isPro ? 0.6 : 1.0);
   const rawLane = hazardSteer !== 0

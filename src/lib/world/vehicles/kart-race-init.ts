@@ -121,8 +121,10 @@ export function createKartRaceStateImpl(config: KartRaceConfig = {}): KartRaceSt
     trickActive: false, trickTimer: 0, trickSeq: 0,
     isDrifting: false, driftDir: 0, driftBlend: 0, driftCharge: 0, turboStage: 0,
     boostTimer: 0, boostPeakKph: 98 + chassis.topSpeedDeltaKph, padCooldown: 0, oilCooldown: 0, rampCooldown: 0,
-    sweeperCooldown: 0, airRingCooldown: 0, pulseCooldown: 0, crusherCooldown: 0, springPadCooldown: 0, cannonCooldown: 0,
+    sweeperCooldown: 0, airRingCooldown: 0, pulseCooldown: 0, laserCooldown: 0, slalomCooldown: 0,
+    crusherCooldown: 0, springPadCooldown: 0, cannonCooldown: 0,
     wallHitCooldown: 0, bumpCooldown: 0, launchGraceTimer: 0, itemPickupCooldown: 0,
+    parryWindowTimer: 0, parryCooldown: 0, stuckTimer: 0, apexHoldSec: 0,
     activeSurfaceZone: null, inShortcut: false, crateStates: createInitialCrateStates(track.nonLinear.crates),
     spinOutTimer: 0, spinOutDuration: 0.8, spinOutDir: 1,
     crashSpinTimer: 0, crashSpinDuration: 0.68, crashSpinDir: 1,
@@ -165,7 +167,7 @@ export function stepKartBoxesAndPads(state: KartRaceState, track: KartTrackSpec,
       const box = state.itemBoxes[i]!;
       if (box.respawnTimer > 0) continue;
       if ((state.x - box.x) ** 2 + (state.z - box.z) ** 2 <= 2.15 * 2.15) {
-        box.respawnTimer = 5.0;
+        box.respawnTimer = state.lap >= 3 ? 3.5 : 5.0;
         state.boxSmashSeq += 1;
         state.itemPickupCooldown = 0.32;
         if (!state.heldItem && state.rouletteTimer <= 0) {
@@ -279,6 +281,8 @@ export function tickKartRaceTimers(state: KartRaceState, dt: number): void {
   if (state.sweeperCooldown > 0) state.sweeperCooldown = Math.max(0, state.sweeperCooldown - dt);
   if (state.airRingCooldown > 0) state.airRingCooldown = Math.max(0, state.airRingCooldown - dt);
   if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
+  if (state.laserCooldown > 0) state.laserCooldown = Math.max(0, state.laserCooldown - dt);
+  if (state.slalomCooldown > 0) state.slalomCooldown = Math.max(0, state.slalomCooldown - dt);
   if (state.crusherCooldown > 0) state.crusherCooldown = Math.max(0, state.crusherCooldown - dt);
   if (state.springPadCooldown > 0) state.springPadCooldown = Math.max(0, state.springPadCooldown - dt);
   if (state.wallHitCooldown > 0) state.wallHitCooldown = Math.max(0, state.wallHitCooldown - dt);

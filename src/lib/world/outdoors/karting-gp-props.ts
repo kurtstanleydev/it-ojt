@@ -314,6 +314,8 @@ export function createGpTrackPropsController(
 
   let prevMs = 0;
   const activePulseHex = PULSE_ACTIVE_HEX[track.biome];
+  const banHints = new Int16Array(MAX_KART_BANANAS).fill(-1);
+  const shellHints = new Int16Array(MAX_KART_SHELLS).fill(-1);
 
   return {
     setQuality(nextQuality) {
@@ -403,10 +405,11 @@ export function createGpTrackPropsController(
         for (let i = 0; i < MAX_KART_BANANAS; i += 1) {
           const b = bans[i];
           if (b) {
-            projectOntoGpLoopInto(track.loop, b.x, b.z, _propElev);
+            projectOntoGpLoopInto(track.loop, b.x, b.z, _propElev, banHints[i]);
+            banHints[i] = _propElev.segIndex ?? -1;
             dummy.position.set(b.x, (_propElev.cy ?? 0) + 0.04, b.z);
             dummy.rotation.set(0.06, i * 1.1, 0.05); dummy.scale.setScalar(1);
-          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          } else { banHints[i] = -1; dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
           dummy.updateMatrix(); bananaInst.setMatrixAt(i, dummy.matrix);
         }
         bananaInst.instanceMatrix.needsUpdate = true;
@@ -418,10 +421,11 @@ export function createGpTrackPropsController(
         for (let i = 0; i < MAX_KART_SHELLS; i += 1) {
           const sh = shells[i];
           if (sh) {
-            projectOntoGpLoopInto(track.loop, sh.x, sh.z, _propElev);
+            projectOntoGpLoopInto(track.loop, sh.x, sh.z, _propElev, shellHints[i]);
+            shellHints[i] = _propElev.segIndex ?? -1;
             dummy.position.set(sh.x, (_propElev.cy ?? 0) + 0.06, sh.z);
             dummy.rotation.set(0, t * 7 + i, 0); dummy.scale.setScalar(1);
-          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          } else { shellHints[i] = -1; dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
           dummy.updateMatrix(); shellInst.setMatrixAt(i, dummy.matrix);
         }
         shellInst.instanceMatrix.needsUpdate = true;

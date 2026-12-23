@@ -283,6 +283,10 @@ export function createGpExtraPropsController(
   abilityWaveMesh.frustumCulled = false;
   let lastAbilitySeq = -1;
   let abilityWaveStartSec = -10;
+  const oilHints = new Int16Array(MAX_KART_OIL_BOMBS).fill(-1);
+  const fwHints = new Int16Array(MAX_KART_FIREWORKS).fill(-1);
+  const fbHints = new Int16Array(MAX_KART_FAKE_BOXES).fill(-1);
+  const spHints = new Int16Array(MAX_KART_SPRING_TRAPS).fill(-1);
 
   root.add(coinInst, crusherInst, crusherPadInst, springPadInst, oilBombInst, fireworkInst, fakeBoxInst, springTrapInst, blueShellMesh, magnetRingMesh, abilityWaveMesh);
 
@@ -345,11 +349,13 @@ export function createGpExtraPropsController(
         for (let i = 0; i < MAX_KART_OIL_BOMBS; i += 1) {
           const ob = bombs[i];
           if (ob) {
-            projectOntoGpLoopInto(track.loop, ob.x, ob.z, _elevProj);
+            projectOntoGpLoopInto(track.loop, ob.x, ob.z, _elevProj, oilHints[i]);
+            oilHints[i] = _elevProj.segIndex ?? -1;
             dummy.position.set(ob.x, (_elevProj.cy ?? 0) + 0.052, ob.z);
             dummy.rotation.set(-Math.PI / 2, 0, i * 0.9);
             dummy.scale.setScalar(ob.radius);
           } else {
+            oilHints[i] = -1;
             dummy.position.set(0, -10, 0);
             dummy.scale.setScalar(0.001);
           }
@@ -366,10 +372,11 @@ export function createGpExtraPropsController(
         for (let i = 0; i < MAX_KART_FIREWORKS; i += 1) {
           const fw = fws[i];
           if (fw) {
-            projectOntoGpLoopInto(track.loop, fw.x, fw.z, _elevProj);
+            projectOntoGpLoopInto(track.loop, fw.x, fw.z, _elevProj, fwHints[i]);
+            fwHints[i] = _elevProj.segIndex ?? -1;
             dummy.position.set(fw.x, (_elevProj.cy ?? 0) + 0.65, fw.z);
             dummy.rotation.set(0, fw.yaw, tSec * 8); dummy.scale.setScalar(1);
-          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          } else { fwHints[i] = -1; dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
           dummy.updateMatrix(); fireworkInst.setMatrixAt(i, dummy.matrix);
         }
         fireworkInst.instanceMatrix.needsUpdate = true;
@@ -380,10 +387,11 @@ export function createGpExtraPropsController(
         for (let i = 0; i < MAX_KART_FAKE_BOXES; i += 1) {
           const fb = fbs[i];
           if (fb) {
-            projectOntoGpLoopInto(track.loop, fb.x, fb.z, _elevProj);
+            projectOntoGpLoopInto(track.loop, fb.x, fb.z, _elevProj, fbHints[i]);
+            fbHints[i] = _elevProj.segIndex ?? -1;
             dummy.position.set(fb.x, (_elevProj.cy ?? 0) + 0.95 + Math.sin(tSec * 3 + i) * 0.12, fb.z);
             dummy.rotation.set(0.6, tSec * 2 + i, 0.78); dummy.scale.setScalar(1);
-          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          } else { fbHints[i] = -1; dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
           dummy.updateMatrix(); fakeBoxInst.setMatrixAt(i, dummy.matrix);
         }
         fakeBoxInst.instanceMatrix.needsUpdate = true;
@@ -394,10 +402,11 @@ export function createGpExtraPropsController(
         for (let i = 0; i < MAX_KART_SPRING_TRAPS; i += 1) {
           const sp = sps[i];
           if (sp) {
-            projectOntoGpLoopInto(track.loop, sp.x, sp.z, _elevProj);
+            projectOntoGpLoopInto(track.loop, sp.x, sp.z, _elevProj, spHints[i]);
+            spHints[i] = _elevProj.segIndex ?? -1;
             dummy.position.set(sp.x, (_elevProj.cy ?? 0) + 0.14, sp.z);
             dummy.rotation.set(0, tSec * 2, 0); dummy.scale.setScalar(1);
-          } else { dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
+          } else { spHints[i] = -1; dummy.position.set(0, -10, 0); dummy.scale.setScalar(0.001); }
           dummy.updateMatrix(); springTrapInst.setMatrixAt(i, dummy.matrix);
         }
         springTrapInst.instanceMatrix.needsUpdate = true;

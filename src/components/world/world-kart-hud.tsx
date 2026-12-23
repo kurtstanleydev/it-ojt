@@ -180,12 +180,16 @@ export function WorldKartHud({
         </div>
       ) : null}
 
-      {/* Incoming Blue Shell / Firework Threat Warning Alert */}
+      {/* Incoming Blue Shell / Firework / Shell Threat Warning Alert */}
       {!paused && frame.items.incomingThreat ? (
         <div className="pointer-events-none absolute top-[72px] left-1/2 z-40 -translate-x-1/2">
           <div className="inline-flex animate-pulse items-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-rose-950/92 px-3 py-1 font-mono text-[11px] font-black tracking-[0.14em] text-white uppercase shadow-xl">
             <AlertTriangle className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            {frame.items.incomingThreat === "blue-shell" ? "SPINY SHELL INCOMING!" : "ROCKET BEHIND!"}
+            {frame.items.incomingThreat === "blue-shell"
+              ? "SPINY SHELL! TAP ITEM TO PARRY"
+              : frame.items.incomingThreat === "firework"
+                ? "ROCKET INCOMING! TAP ITEM TO PARRY"
+                : "SHELL LOCK-ON! TAP ITEM TO PARRY"}
           </div>
         </div>
       ) : null}

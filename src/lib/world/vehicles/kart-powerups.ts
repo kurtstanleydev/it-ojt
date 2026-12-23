@@ -1,5 +1,5 @@
 /**
- * Zero-GC Karting GP power-up activation (all 17 items), 6 Chassis Signature Superpowers,
+ * Zero-GC Karting GP power-up activation (all 25 items), 14 Chassis Signature Superpowers,
  * Track Coin & Magnet pickup, and pre-allocated hazard target pool.
  */
 import {
@@ -7,11 +7,9 @@ import {
   triggerRivalSpinOut,
   type KartCollisionActorState,
 } from "@/lib/world/vehicles/kart-collisions";
-import {
-  sampleGpLoop,
-  type GpLoopSample,
-  type PrecomputedGpLoop,
-} from "@/lib/world/vehicles/kart-gp-layout";
+import { applySafeForwardWarp } from "@/lib/world/vehicles/kart-gameplay-craft";
+import type { PrecomputedGpLoop } from "@/lib/world/vehicles/kart-gp-layout";
+import type { GpSplitIslandSpec } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import {
   MAX_KART_COINS,
   spawnKartBanana,
@@ -59,6 +57,7 @@ export interface KartPowerupActorState extends KartCollisionActorState {
   elevationY: number;
   slope: number;
   lastSegIdx: number;
+  maxCheckpoint?: 0 | 1 | 2;
   coins: number;
   coinSeq: number;
   arcDist: number;
@@ -73,8 +72,6 @@ export interface KartPowerupActorState extends KartCollisionActorState {
   coinStates: KartCoinState[];
   rivals: AiRivalInternal[];
 }
-
-const _warpSample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
 
 function setBanner(state: KartCollisionActorState, text: string, dur = 1.15): void {
   state.eventBanner = text;
@@ -108,11 +105,12 @@ function promoteReserveSlot(state: KartPowerupActorState): void {
   }
 }
 
-/** Activates any of the 17 held Power Items (with Triple Nitro multi-charge & global chaos cooldown). */
+/** Activates any of the 25 held Power Items (with Triple Nitro multi-charge & global chaos cooldown). */
 export function activateKartPowerItem(
   state: KartPowerupActorState,
   boostMult: number,
   loop: PrecomputedGpLoop,
+  splitIslands?: readonly GpSplitIslandSpec[],
 ): boolean {
   if (state.status !== "racing" || !state.heldItem || state.rouletteTimer > 0) return false;
   const item = state.heldItem;
@@ -188,12 +186,7 @@ export function activateKartPowerItem(
     state.globalChaosCooldown = 18;
     setBanner(state, "HYPER JET AUTOPILOT!", 1.45);
   } else if (item === "warp-portal") {
-    const nextArc = (state.arcDist + 28) % len;
-    sampleGpLoop(loop, nextArc, _warpSample);
-    state.arcDist = nextArc;
-    state.x = _warpSample.x; state.z = _warpSample.z; state.yaw = _warpSample.yaw;
-    state.elevationY = _warpSample.y ?? 0; state.slope = _warpSample.slope ?? 0;
-    state.lastSegIdx = _warpSample.segmentIndex;
+    applySafeForwardWarp(state, loop, 28, splitIslands);
     state.boostTimer = Math.max(state.boostTimer, 1.1);
     state.boostPeakKph = Math.max(state.boostPeakKph, 132);
     state.speedKph = Math.max(state.speedKph, 118);
@@ -212,7 +205,10 @@ export function activateKartPowerItem(
   } else if (item === "ink-splat") {
     for (let i = 0; i < state.rivals.length; i += 1) {
       const rv = state.rivals[i]!;
-      if (rv.starTimer <= 0 && rv.shieldTimer <= 0) rv.speedKph *= 0.82;
+      if (rv.starTimer <= 0 && rv.shieldTimer <= 0) {
+        rv.inkedTimer = Math.max(rv.inkedTimer ?? 0, 3.2);
+        rv.speedKph *= 0.84;
+      }
     }
     setBanner(state, "BLOOPER INK SPLAT!", 1.15);
   } else if (item === "magnet") {

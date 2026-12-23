@@ -286,7 +286,7 @@ export function resolvePlayerRivalBump(
   // Push rival slightly in the opposite lateral direction so karts separate cleanly
   const lateralDot = -Math.cos(rv.yaw) * (-nx) + Math.sin(rv.yaw) * (-nz);
   const spinDir: -1 | 1 = lateralDot >= 0 ? 1 : -1;
-  rv.laneOffset = Math.max(-6.6, Math.min(6.6, rv.laneOffset + lateralDot * overlap * 0.65));
+  rv.laneOffset = Math.max(-8.8, Math.min(8.8, rv.laneOffset + lateralDot * overlap * 0.65));
 
   const movingFast = Math.max(Math.abs(state.speedKph), Math.abs(rv.speedKph)) >= 22;
   const canTrigger =

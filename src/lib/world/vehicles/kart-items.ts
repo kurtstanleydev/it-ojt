@@ -1,5 +1,5 @@
 /**
- * Pure zero-GC Power-Item (17 items), balanced position+distance probability tables,
+ * Pure zero-GC Power-Item (25 items), balanced position+distance probability tables,
  * Item Box Roulette, Hazards (Banana, Oil Bomb, Spring Trap, Fake Box), Homing Shell,
  * Spiny Blue Leader Shell, Firework Rocket, Hyper Jet, Star, Magnet & Coin primitives.
  */
@@ -41,7 +41,7 @@ export type KartItemKind =
   | "nitro-vortex";
 
 export type KartCollisionKind = "wall" | "kart" | "hazard";
-export type KartIncomingThreat = "blue-shell" | "firework" | null;
+export type KartIncomingThreat = "blue-shell" | "firework" | "shell" | null;
 
 export const KART_ROULETTE_DURATION_SEC = 0.84;
 export const KART_ITEM_ROULETTE_CYCLE: readonly KartItemKind[] = [
@@ -180,7 +180,7 @@ export function createBlueShellState(): KartBlueShellProjectile {
 }
 
 /**
- * Balanced 17-item Mario Kart / Beach Buggy probability table gated by race position (1..6),
+ * Balanced 25-item Mario Kart / Beach Buggy probability table gated by race position (1..6),
  * distance behind leader (`distBehindLeaderM`), and global chaos cooldown (`chaosAllowed`).
  */
 export function rollKartItemForPosition(
@@ -192,39 +192,45 @@ export function rollKartItemForPosition(
   const r = Math.abs(Math.sin(seed * 12.9898 + position * 78.233) * 43758.5453) % 1;
   const farBehind = distBehindLeaderM >= 45 && chaosAllowed;
   if (position === 1) {
-    if (r < 0.2) return "banana";
-    if (r < 0.38) return "shield";
-    if (r < 0.54) return "fake-box";
-    if (r < 0.68) return "oil-bomb";
-    if (r < 0.8) return "spring-trap";
-    if (r < 0.9) return "shockwave";
-    return "coin-jackpot";
+    if (r < 0.18) return "banana";
+    if (r < 0.34) return "shield";
+    if (r < 0.48) return "fake-box";
+    if (r < 0.61) return "oil-bomb";
+    if (r < 0.73) return "spring-trap";
+    if (r < 0.83) return "shockwave";
+    if (r < 0.92) return "coin-jackpot";
+    return "ink-splat";
   }
   if (position === 2) {
-    if (r < 0.15) return "shell";
-    if (r < 0.28) return "nitro";
-    if (r < 0.42) return "boomerang";
-    if (r < 0.55) return "firework";
-    if (r < 0.67) return "shockwave";
-    if (r < 0.78) return "coin-jackpot";
-    if (r < 0.89) return "frost-nova";
+    if (r < 0.12) return "shell";
+    if (r < 0.23) return "nitro";
+    if (r < 0.34) return "boomerang";
+    if (r < 0.45) return "firework";
+    if (r < 0.55) return "shockwave";
+    if (r < 0.65) return "coin-jackpot";
+    if (r < 0.74) return "frost-nova";
+    if (r < 0.83) return "magnet";
+    if (r < 0.92) return "ice-freeze";
     return "shield";
   }
   if (position === 3) {
-    if (r < 0.14) return "triple-nitro";
-    if (r < 0.28) return "turbo-barrage";
-    if (r < 0.42) return "boomerang";
-    if (r < 0.56) return "frost-nova";
-    if (r < 0.7) return "nitro-vortex";
-    if (r < 0.84) return "phantom-cloak";
+    if (r < 0.12) return "triple-nitro";
+    if (r < 0.24) return "turbo-barrage";
+    if (r < 0.36) return "boomerang";
+    if (r < 0.48) return "frost-nova";
+    if (r < 0.6) return "nitro-vortex";
+    if (r < 0.71) return "phantom-cloak";
+    if (r < 0.81) return "magnet";
+    if (r < 0.9) return "ink-splat";
     return "warp-portal";
   }
   if (position === 4) {
-    if (r < 0.16) return "triple-nitro";
-    if (r < 0.32) return "mega-mushroom";
-    if (r < 0.48) return "nitro-vortex";
-    if (r < 0.64) return "turbo-barrage";
-    if (r < 0.78) return "star";
+    if (r < 0.14) return "triple-nitro";
+    if (r < 0.28) return "mega-mushroom";
+    if (r < 0.42) return "nitro-vortex";
+    if (r < 0.56) return "turbo-barrage";
+    if (r < 0.69) return "star";
+    if (r < 0.79) return "ice-freeze";
     if (r < 0.9) return farBehind ? "blue-shell" : "phantom-cloak";
     return chaosAllowed ? "zap" : "boomerang";
   }

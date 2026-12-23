@@ -3,19 +3,15 @@
  * Extracted from `kart-powerups.ts` so both modules stay strictly under the 500 LOC boundary.
  */
 import { triggerRivalSpinOut } from "@/lib/world/vehicles/kart-collisions";
-import {
-  sampleGpLoop,
-  type GpLoopSample,
-  type PrecomputedGpLoop,
-} from "@/lib/world/vehicles/kart-gp-layout";
+import { applySafeForwardWarp } from "@/lib/world/vehicles/kart-gameplay-craft";
+import type { PrecomputedGpLoop } from "@/lib/world/vehicles/kart-gp-layout";
+import type { GpSplitIslandSpec } from "@/lib/world/vehicles/kart-gp-nonlinear";
 import {
   MAX_KART_COINS,
   spawnKartFirework,
 } from "@/lib/world/vehicles/kart-items";
 import type { KartPowerupActorState } from "@/lib/world/vehicles/kart-powerups";
 import type { KartChassisSpec } from "@/lib/world/vehicles/kart-roster";
-
-const _abilityWarpSample: GpLoopSample = { x: 0, z: 0, yaw: 0, turnRate: 0, segmentIndex: 0 };
 
 function setBanner(state: KartPowerupActorState, text: string, dur = 1.25): void {
   state.eventBanner = text;
@@ -27,6 +23,7 @@ export function activateKartSignatureAbility(
   state: KartPowerupActorState,
   chassis: KartChassisSpec,
   loop: PrecomputedGpLoop,
+  splitIslands?: readonly GpSplitIslandSpec[],
 ): boolean {
   if (state.status !== "racing" || state.abilityCharge < 0.999) return false;
   state.abilityCharge = 0;
@@ -62,12 +59,7 @@ export function activateKartSignatureAbility(
     setBanner(state, "CHROME RAM WAVE!");
   } else if (chassis.id === "cyber-blade") {
     state.abilityActiveTimer = 1.6;
-    const nextArc = (state.arcDist + 24) % loop.totalLength;
-    sampleGpLoop(loop, nextArc, _abilityWarpSample);
-    state.arcDist = nextArc;
-    state.x = _abilityWarpSample.x; state.z = _abilityWarpSample.z; state.yaw = _abilityWarpSample.yaw;
-    state.elevationY = _abilityWarpSample.y ?? 0; state.slope = _abilityWarpSample.slope ?? 0;
-    state.lastSegIdx = _abilityWarpSample.segmentIndex;
+    applySafeForwardWarp(state, loop, 24, splitIslands);
     state.boostTimer = Math.max(state.boostTimer, 1.35);
     state.boostPeakKph = Math.max(state.boostPeakKph, 134);
     state.invulnTimer = Math.max(state.invulnTimer ?? 0, 1.2);

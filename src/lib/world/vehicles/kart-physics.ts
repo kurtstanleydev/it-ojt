@@ -4,6 +4,12 @@ import {
   resolvePlayerWallCollision,
 } from "@/lib/world/vehicles/kart-collisions";
 import {
+  stepSlopeAndApexCraft,
+  stepWrongWayAndStuckRescue,
+  tryParryIncomingThreat,
+  updateIncomingThreatAndParryWindow,
+} from "@/lib/world/vehicles/kart-gameplay-craft";
+import {
   isInsideRunoffTraps,
   projectOntoGpLoopInto,
   sampleGpLoop,
@@ -101,9 +107,10 @@ export interface KartRaceState {
   isDrifting: boolean; driftDir: -1 | 0 | 1; driftBlend: number; driftCharge: number;
   turboStage: KartTurboStage; boostTimer: number; boostPeakKph: number;
   padCooldown: number; oilCooldown: number; rampCooldown: number;
-  sweeperCooldown: number; airRingCooldown: number; pulseCooldown: number;
+  sweeperCooldown: number; airRingCooldown: number; pulseCooldown: number; laserCooldown: number; slalomCooldown: number;
   crusherCooldown: number; springPadCooldown: number; cannonCooldown: number;
   wallHitCooldown: number; bumpCooldown: number; launchGraceTimer: number; itemPickupCooldown: number;
+  parryWindowTimer: number; parryCooldown: number; stuckTimer: number; apexHoldSec: number;
   activeSurfaceZone: GpSurfaceZoneKind | null; inShortcut: boolean; crateStates: KartCrateState[];
   spinOutTimer: number; spinOutDuration: number; spinOutDir: -1 | 1;
   crashSpinTimer: number; crashSpinDuration: number; crashSpinDir: -1 | 1;
@@ -153,18 +160,18 @@ export function createKartRaceState(config: KartRaceConfig = {}): KartRaceState 
   return createKartRaceStateImpl(config);
 }
 
-/** Activates the player's currently held Power Item (any of the 17 items). */
+/** Activates the player's currently held Power Item (any of the 25 items). */
 export function activatePlayerKartItem(state: KartRaceState): boolean {
   const chassis = getKartChassisSpec(state.kartId);
   const track = getKartTrackSpec(state.trackId);
-  return activateKartPowerItem(state, chassis.boostMult, track.loop);
+  return activateKartPowerItem(state, chassis.boostMult, track.loop, track.nonLinear.splitIslands);
 }
 
 /** Triggers the active chassis's Beach Buggy-style Signature Superpower (`Q`). */
 export function activatePlayerKartAbility(state: KartRaceState): boolean {
   const chassis = getKartChassisSpec(state.kartId);
   const track = getKartTrackSpec(state.trackId);
-  return activateKartSignatureAbility(state, chassis, track.loop);
+  return activateKartSignatureAbility(state, chassis, track.loop, track.nonLinear.splitIslands);
 }
 
 /** Zero-GC GP kart physics: O(1) hinted projection, 1.5–1.85 km circuits, sweepers, air rings & pulse hazards. */
@@ -231,7 +238,9 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     if (state.comboTimer > 0) { state.comboTimer = Math.max(0, state.comboTimer - dt); if (state.comboTimer <= 0) state.comboCount = 0; }
   }
   const useHeld = Boolean(input.useItem);
-  if (useHeld && !state.prevUseItem) activatePlayerKartItem(state);
+  if (useHeld && !state.prevUseItem) {
+    if (!tryParryIncomingThreat(state)) activatePlayerKartItem(state);
+  }
   state.prevUseItem = useHeld;
   const abHeld = Boolean(input.useAbility);
   if (abHeld && !state.prevUseAbility) activatePlayerKartAbility(state);
@@ -323,9 +332,11 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   const boostActive = state.boostTimer > 0 || state.starTimer > 0 || state.hyperJetTimer > 0;
   if (boostActive && state.inkTimer > 0) state.inkTimer = 0;
   const coinBonus = state.coins * 1.5 + state.comboCount * 1.4;
+  const slopeKphDelta = stepSlopeAndApexCraft(state, loop, dt);
+  const finalLapScale = state.lap >= 3 ? 1.05 : 1;
   const windBonus = state.activeSurfaceZone === "wind" ? 18 : 0;
   const draftBonus = (state.drafting && !state.offTrack ? 11 : 0) + (state.magnetTimer > 0 ? 9 : 0) + windBonus;
-  const baseCap = BASE_MAX_KPH + chassis.topSpeedDeltaKph + coinBonus;
+  const baseCap = (BASE_MAX_KPH + chassis.topSpeedDeltaKph + coinBonus + slopeKphDelta) * finalLapScale;
   const offroadImmune = state.starTimer > 0 || state.hyperJetTimer > 0 || state.inShortcut || ((state.kartId === "baja-buggy" || state.kartId === "rally-evo") && state.abilityActiveTimer > 0);
   const offroadCap = offroadImmune
     ? baseCap + (state.inShortcut ? 12 : 18)
@@ -423,6 +434,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
 
   const dotFwd = Math.sin(state.yaw) * Math.sin(_proj.segYaw) + Math.cos(state.yaw) * Math.cos(_proj.segYaw);
   state.wrongWay = state.status === "racing" && state.speedKph > 8 && dotFwd < -0.35;
+  stepWrongWayAndStuckRescue(state, loop, throttle, isSpinLocked, dt);
 
   const prevArc = state.arcDist;
   state.arcDist = _proj.dist;
@@ -462,18 +474,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     _hazardTargets.clearRefs();
   }
 
-  let threat: KartIncomingThreat = null;
-  if (state.blueShell.active && state.blueShell.targetId === "player") {
-    threat = "blue-shell";
-  } else {
-    for (let i = 0; i < state.fireworks.length; i += 1) {
-      const fw = state.fireworks[i]!;
-      if (fw.active && fw.ownerId !== "player" && (fw.x - state.x) ** 2 + (fw.z - state.z) ** 2 < 26 * 26) {
-        threat = "firework"; break;
-      }
-    }
-  }
-  state.incomingThreat = threat;
+  updateIncomingThreatAndParryWindow(state, dt);
   state.drafting = draftFound;
   if (draftFound && state.status === "racing") {
     state.draftHoldSec += dt;

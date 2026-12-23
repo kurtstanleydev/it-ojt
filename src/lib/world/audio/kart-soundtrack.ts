@@ -247,4 +247,7 @@ export function stopKartRaceMusic(): void {
   }
   ostFinalLap = false;
   ostVictoryMode = "none";
+  if (ostCtx && ostCtx.state === "running") {
+    void ostCtx.suspend().catch(() => {});
+  }
 }

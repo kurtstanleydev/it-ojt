@@ -294,6 +294,8 @@ export interface NonLinearStepActor {
   cannonCooldown: number;
   pulseCooldown: number;
   padCooldown: number;
+  laserCooldown?: number;
+  slalomCooldown?: number;
   simTimeSec: number;
   totalRaceSec: number;
   activeSurfaceZone: GpSurfaceZoneKind | null;
@@ -400,7 +402,8 @@ export function stepKartNonLinearFeatures(
 
   // 6. Pulsing Laser Barrier Gates (clear by timing safe window, jumping > 0.85m, or shield/star!)
   const simClock = Math.max(state.totalRaceSec, state.simTimeSec);
-  if (state.airY < 0.85 && state.pulseCooldown <= 0) {
+  const laserCd = state.laserCooldown ?? state.pulseCooldown;
+  if (state.airY < 0.85 && laserCd <= 0) {
     for (let i = 0; i < features.laserGates.length; i += 1) {
       const lg = features.laserGates[i]!;
       if (evalLaserGatePhase(lg, simClock) !== "active") continue;
@@ -411,7 +414,8 @@ export function stepKartNonLinearFeatures(
       const lx = dx * c - dz * s;
       const lz = dx * s + dz * c;
       if (Math.abs(lx) <= lg.halfWidth && Math.abs(lz) <= 0.9) {
-        state.pulseCooldown = 2.0;
+        if (state.laserCooldown !== undefined) state.laserCooldown = 2.0;
+        else state.pulseCooldown = 2.0;
         if (state.shieldTimer > 0 || state.starTimer > 0) {
           state.eventBanner = "LASER GUARDED!";
           state.eventBannerTimer = 0.85;
@@ -430,7 +434,8 @@ export function stepKartNonLinearFeatures(
   }
 
   // 7. Turbo Slalom Boost Gates (off-line precision reward: +1.25s 134 kph turbo + +15% power + +1 coin!)
-  if (state.padCooldown <= 0) {
+  const slalomCd = state.slalomCooldown ?? state.padCooldown;
+  if (slalomCd <= 0) {
     for (let i = 0; i < features.slalomGates.length; i += 1) {
       const sg = features.slalomGates[i]!;
       const dx = state.x - sg.x;
@@ -440,7 +445,8 @@ export function stepKartNonLinearFeatures(
       const lx = dx * c - dz * s;
       const lz = dx * s + dz * c;
       if (Math.abs(lx) <= sg.halfWidth && Math.abs(lz) <= 1.25) {
-        state.padCooldown = 1.35;
+        if (state.slalomCooldown !== undefined) state.slalomCooldown = 1.35;
+        else state.padCooldown = 1.35;
         state.boostTimer = Math.max(state.boostTimer, 1.25);
         state.boostPeakKph = Math.max(state.boostPeakKph, 134);
         state.speedKph = Math.max(state.speedKph, 124);

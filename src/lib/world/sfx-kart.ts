@@ -28,6 +28,13 @@ function getCtx(): AudioContext | null {
   }
 }
 
+/** Suspends the Karting SFX AudioContext cleanly on race exit to avoid idle audio-thread drain. */
+export function suspendKartSfxAudio(): void {
+  if (kartAudioCtx && kartAudioCtx.state === "running") {
+    void kartAudioCtx.suspend().catch(() => {});
+  }
+}
+
 function getNoise(ctx: AudioContext): AudioBuffer {
   if (kartNoiseBuf && kartNoiseBuf.sampleRate === ctx.sampleRate) return kartNoiseBuf;
   const len = Math.max(4096, Math.floor(ctx.sampleRate * 0.45));
@@ -269,7 +276,13 @@ export interface KartStepFeedbackOutcome {
   haptic: "tap" | "bump" | "heavy" | null;
 }
 
-/** Dispatches all Karting GP race audio cues and returns haptic/VFX flags cleanly. */
+const _stepOutcomeScratch: KartStepFeedbackOutcome = {
+  boostBurst: false,
+  crashShake: 0,
+  haptic: null,
+};
+
+/** Dispatches all Karting GP race audio cues and returns haptic/VFX flags cleanly (zero-GC). */
 export function playKartRaceStepCues(
   e: KartStepFeedbackInput,
   playChime: (pitch: number) => void,
@@ -357,5 +370,8 @@ export function playKartRaceStepCues(
     playKartThreatWarningSfx();
   }
 
-  return { boostBurst, crashShake, haptic };
+  _stepOutcomeScratch.boostBurst = boostBurst;
+  _stepOutcomeScratch.crashShake = crashShake;
+  _stepOutcomeScratch.haptic = haptic;
+  return _stepOutcomeScratch;
 }
