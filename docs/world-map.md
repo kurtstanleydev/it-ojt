@@ -449,9 +449,9 @@
 - `world-telemetry-panel.tsx` (243L) — WorldTelemetryPanel
 - `world-ttt-modal.tsx` ([!472L]) — WorldTttModal
 - `world-uno-card.tsx` ([!483L]) — UNO_CARD_PALETTE, UnoCardFace, UnoCardBack
-- `world-uno-fx.tsx` (425L) — pickNextUnoBotName, hashUnoCardAngle, formatUnoClock
-- `world-uno-hand.tsx` (330L) — UnoBottomHandTray, UnoDiscardStage
-- `world-uno-modal.tsx` ([!484L]) — WorldUnoModal
+- `world-uno-fx.tsx` (445L) — pickNextUnoBotName, hashUnoCardAngle, formatUnoClock
+- `world-uno-hand.tsx` (331L) — UnoBottomHandTray, UnoDiscardStage
+- `world-uno-modal.tsx` ([!480L]) — WorldUnoModal
 - `world-uno-setup.tsx` (401L) — UnoPreMatchSetup, UnoFinishedOverlay
 - `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel

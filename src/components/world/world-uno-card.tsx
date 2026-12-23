@@ -1,7 +1,7 @@
 "use client";
 
 import { Bot, X } from "lucide-react";
-import { useEffect, type CSSProperties } from "react";
+import { memo, useEffect, type CSSProperties } from "react";
 import { UNO_COLORS, type UnoCard, type UnoCardColor, type UnoColor, type UnoPlayer } from "@/lib/world/games/uno-engine";
 import { getWorldUiFxProfile, type WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
@@ -145,7 +145,7 @@ function CenterSymbol({ card }: { card: UnoCard }) {
   );
 }
 
-export function UnoCardFace({
+export const UnoCardFace = memo(function UnoCardFace({
   card,
   size = "md",
   uiFx = DEFAULT_UI_FX,
@@ -189,9 +189,9 @@ export function UnoCardFace({
       </svg>
     </div>
   );
-}
+});
 
-export function UnoCardBack({
+export const UnoCardBack = memo(function UnoCardBack({
   size = "md",
   uiFx = DEFAULT_UI_FX,
   className,
@@ -215,7 +215,7 @@ export function UnoCardBack({
       </svg>
     </div>
   );
-}
+});
 
 export function UnoDirectionRing({
   activeColor,

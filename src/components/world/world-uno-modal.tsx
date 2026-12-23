@@ -49,7 +49,6 @@ export function WorldUnoModal({
   const [openOnlineMatch, setOpenOnlineMatch] = useState<UnoMatchState | null>(null);
   const [fx, setFx] = useState<UnoFxState>(EMPTY_UNO_FX);
   const [pendingWildCardId, setPendingWildCardId] = useState<string | null>(null);
-  const [clock, setClock] = useState<{ key: string; sec: number }>({ key: "", sec: 0 });
   const matchRef = useRef(match);
   const fxRef = useRef(fx);
   const setupModeRef = useRef(setupMode);
@@ -68,12 +67,6 @@ export function WorldUnoModal({
   }, [currentUserId, sendWorldEvent]);
 
   const clockKey = match.status === "playing" ? `${match.matchId}-${match.players.length}` : "";
-  useEffect(() => {
-    if (!clockKey) return;
-    const id = window.setInterval(() => setClock((p) => ({ key: clockKey, sec: p.key === clockKey ? p.sec + 1 : 1 })), 1000);
-    return () => window.clearInterval(id);
-  }, [clockKey]);
-  const elapsedSec = clock.key === clockKey ? clock.sec : 0;
 
   const onWinRef = useRef(onWin);
   useEffect(() => { onWinRef.current = onWin; }, [onWin]);
@@ -101,7 +94,7 @@ export function WorldUnoModal({
       fxClearTimerRef.current = window.setTimeout(() => {
         setFx((cur) => (cur.seq === clearSeq ? { ...cur, banner: null, shakeSeat: null, seatTag: null, drawTo: null, drawCount: 0, newlyDrawnIds: EMPTY_ID_SET } : cur));
         fxClearTimerRef.current = null;
-      }, 1250);
+      }, 1750);
     }
     if (broadcastOnline) sendWorldEvent("playroom_uno", { type: "state", state: next });
   }, [currentUserId, practice.practiceRef, sendWorldEvent]);
@@ -157,7 +150,10 @@ export function WorldUnoModal({
   useEffect(() => {
     if (match.status !== "playing" || !isHost || !currentActor?.isBot) return;
     const isPracticing = practice.isPracticing;
-    const delayMs = isPracticing ? 1050 : uiFx.cardFlightAnim ? 820 : 620;
+    const hasActionMoment = Boolean(fxRef.current.banner || fxRef.current.drawTo);
+    const baseMs = isPracticing ? 1550 : uiFx.cardFlightAnim ? 1350 : 1150;
+    const jitterMs = ((match.turnSeq * 97) % 240) - 100;
+    const delayMs = baseMs + (hasActionMoment ? 500 : 0) + jitterMs;
     const timer = window.setTimeout(() => {
       const cur = matchRef.current;
       const uncaught = !isPracticing
@@ -400,7 +396,7 @@ export function WorldUnoModal({
         </div>
 
         <UnoTableHeader
-          elapsedSec={elapsedSec} lastAction={match.lastAction} status={match.status} uiFx={uiFx}
+          clockKey={clockKey} lastAction={match.lastAction} status={match.status} uiFx={uiFx}
           onOpenMenu={() => setMenuOpen(true)}
           onPractice={setupMode === "online" && match.status === "playing" ? () => practice.openControlsSheet("uno") : handleStartPractice}
           onClose={onClose}

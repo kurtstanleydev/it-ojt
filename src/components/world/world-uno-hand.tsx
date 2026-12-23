@@ -3,7 +3,7 @@
 import { ArrowUpDown, Sparkles } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type RefObject } from "react";
 import { UNO_CARD_PALETTE, UnoCardFace, UnoDirectionRing } from "@/components/world/world-uno-card";
-import { hashUnoCardAngle, type UnoFxState } from "@/components/world/world-uno-fx";
+import { hashUnoCardAngle, resolveUnoFlightMs, type UnoFxState } from "@/components/world/world-uno-fx";
 import { canPlayUnoCard, type UnoCard, type UnoColor, type UnoMatchState, type UnoPlayer } from "@/lib/world/games/uno-engine";
 import type { WorldUiFxProfile } from "@/lib/world/graphics-profile";
 import { cn } from "@/lib/utils";
@@ -166,7 +166,7 @@ export function UnoBottomHandTray({
                     style={{
                       transform: `translate3d(0, ${playable ? arcDrop - 9 : arcDrop + 3}px, 0) rotate(${fanAngle}deg)`,
                       transition: uiFx.microMotion
-                        ? "transform 240ms cubic-bezier(0.23, 1, 0.32, 1), opacity 180ms cubic-bezier(0.23, 1, 0.32, 1)"
+                        ? "transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)"
                         : undefined,
                     }}
                     className={cn(
@@ -180,7 +180,7 @@ export function UnoBottomHandTray({
                     <div
                       style={
                         !isNewDraw && uiFx.dealStagger
-                          ? { animationDelay: `${Math.min(idx, 10) * 38}ms` }
+                          ? { animationDelay: `${Math.min(idx, 10) * 55}ms` }
                           : undefined
                       }
                       className={cn(
@@ -263,6 +263,7 @@ export function UnoDiscardStage({
   uiFx: WorldUiFxProfile;
 }) {
   const activeColorPal = UNO_CARD_PALETTE[activeColor];
+  const flightMs = resolveUnoFlightMs(uiFx);
   return (
     <div className="relative flex flex-1 flex-col items-center justify-center">
       <UnoDirectionRing activeColor={activeColor} direction={direction} reverseSeq={fx.reverseSeq} uiFx={uiFx} />
@@ -292,7 +293,7 @@ export function UnoDiscardStage({
                 useCustomOrigin && fx.playOrigin
                   ? ({
                       zIndex: i + 2,
-                      "--uno-dur": `${uiFx.flightDurationMs}ms`,
+                      "--uno-dur": `${flightMs}ms`,
                       "--uno-end-rot": `${rot}deg`,
                       "--uno-from-x": `${fx.playOrigin.dx}px`,
                       "--uno-from-y": `${fx.playOrigin.dy}px`,
@@ -301,7 +302,7 @@ export function UnoDiscardStage({
                   : flyThis
                     ? ({
                         zIndex: i + 2,
-                        "--uno-dur": `${uiFx.flightDurationMs}ms`,
+                        "--uno-dur": `${flightMs}ms`,
                         "--uno-end-rot": `${rot}deg`,
                       } as CSSProperties)
                     : { transform: `translate(${shiftX}px, ${shiftY}px) rotate(${rot}deg)`, zIndex: i + 1 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Clock, Menu, X } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { MinigameTutorialButton } from "@/components/world/world-minigame-tutorial";
 import { UNO_CARD_PALETTE, UnoCardBack } from "@/components/world/world-uno-card";
 import type { UnoCard, UnoColor, UnoMatchState, UnoPlayer } from "@/lib/world/games/uno-engine";
@@ -25,6 +25,14 @@ export function hashUnoCardAngle(cardId: string, layerIdx: number): number {
 
 export function formatUnoClock(totalSec: number): string {
   return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`;
+}
+
+/** Readable, smooth UNO card-flight duration scaled by GPU tier (never frantic). */
+export function resolveUnoFlightMs(uiFx: WorldUiFxProfile): number {
+  if (!uiFx.cardFlightAnim) return 0;
+  if (uiFx.quality === "high") return 600;
+  if (uiFx.quality === "balanced") return 540;
+  return 440;
 }
 
 export function toUnoLobbyMeta(s: UnoMatchState): ComparableLobbyMeta {
@@ -251,6 +259,7 @@ export function UnoTableFxOverlay({
   fx: UnoFxState;
   uiFx: WorldUiFxProfile;
 }) {
+  const flightMs = resolveUnoFlightMs(uiFx);
   return (
     <>
       {uiFx.cardFlightAnim && fx.drawTo && fx.drawCount > 0 ? (
@@ -264,8 +273,8 @@ export function UnoTableFxOverlay({
               key={idx}
               style={
                 {
-                  "--uno-dur": `${Math.max(220, uiFx.flightDurationMs)}ms`,
-                  animationDelay: `${idx * 65}ms`,
+                  "--uno-dur": `${flightMs}ms`,
+                  animationDelay: `${idx * 95}ms`,
                 } as CSSProperties
               }
               className={cn("absolute", `uno-draw-${fx.drawTo}`)}
@@ -306,7 +315,7 @@ export function UnoTableFxOverlay({
 }
 
 export function UnoTableHeader({
-  elapsedSec,
+  clockKey,
   lastAction,
   status,
   uiFx,
@@ -314,7 +323,7 @@ export function UnoTableHeader({
   onPractice,
   onClose,
 }: {
-  elapsedSec: number;
+  clockKey: string;
   lastAction: string;
   status: UnoMatchState["status"];
   uiFx: WorldUiFxProfile;
@@ -322,6 +331,17 @@ export function UnoTableHeader({
   onPractice: () => void;
   onClose: () => void;
 }) {
+  const [clock, setClock] = useState<{ key: string; sec: number }>({ key: "", sec: 0 });
+  useEffect(() => {
+    if (!clockKey) return;
+    const id = window.setInterval(
+      () => setClock((p) => ({ key: clockKey, sec: p.key === clockKey ? p.sec + 1 : 1 })),
+      1000,
+    );
+    return () => window.clearInterval(id);
+  }, [clockKey]);
+  const elapsedSec = clock.key === clockKey ? clock.sec : 0;
+
   return (
     <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:pt-1.5">
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">

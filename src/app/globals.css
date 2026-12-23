@@ -1187,29 +1187,29 @@
     100% { opacity: 0; transform: translate3d(var(--win-cx, 20px), var(--win-cy, 210px), 0) scale(0.85) rotate(480deg); }
   }
 
-  .uno-modal-enter { animation: uno-modal-enter 220ms var(--ease-out) both; }
-  .uno-wheel-enter { animation: uno-wheel-enter 200ms var(--ease-out) both; }
-  .uno-fly-custom { animation: uno-fly-custom var(--uno-dur, 380ms) var(--ease-out) both; }
-  .uno-fly-bottom { animation: uno-fly-bottom var(--uno-dur, 380ms) var(--ease-out) both; }
-  .uno-fly-top { animation: uno-fly-top var(--uno-dur, 380ms) var(--ease-out) both; }
-  .uno-fly-left { animation: uno-fly-left var(--uno-dur, 380ms) var(--ease-out) both; }
-  .uno-fly-right { animation: uno-fly-right var(--uno-dur, 380ms) var(--ease-out) both; }
-  .uno-draw-bottom { animation: uno-draw-to-bottom var(--uno-dur, 360ms) var(--ease-out) both; }
-  .uno-draw-top { animation: uno-draw-to-top var(--uno-dur, 360ms) var(--ease-out) both; }
-  .uno-draw-left { animation: uno-draw-to-left var(--uno-dur, 360ms) var(--ease-out) both; }
-  .uno-draw-right { animation: uno-draw-to-right var(--uno-dur, 360ms) var(--ease-out) both; }
-  .uno-card-deal { animation: uno-card-deal 300ms var(--ease-out) both; }
-  .uno-card-draw-in { animation: uno-card-draw-in 320ms var(--ease-out) both; }
-  .uno-impact-ring { animation: uno-impact-ring 440ms var(--ease-out) forwards; }
-  .uno-discard-land { animation: uno-discard-land 240ms var(--ease-out) both; }
-  .uno-action-pop { animation: uno-action-pop 1250ms var(--ease-out) both; }
-  .uno-seat-shake { animation: uno-seat-shake 420ms ease-in-out both; }
-  .uno-seat-tag-pop { animation: uno-seat-tag-pop 1150ms var(--ease-out) both; }
-  .uno-badge-bump { animation: uno-badge-bump 240ms var(--ease-out) both; }
-  .uno-think-dot { animation: uno-think-dot 1.1s ease-in-out infinite; }
-  .uno-draw-nudge { animation: uno-draw-nudge 1.2s ease-in-out infinite; }
-  .uno-confetti { animation: uno-confetti-fall 1.65s cubic-bezier(0.22, 0.72, 0.32, 1) forwards; }
-  .uno-ring-burst { animation: uno-ring-burst 520ms var(--ease-out) both; }
+  .uno-modal-enter { animation: uno-modal-enter 260ms var(--ease-out) both; }
+  .uno-wheel-enter { animation: uno-wheel-enter 240ms var(--ease-out) both; }
+  .uno-fly-custom { animation: uno-fly-custom var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-fly-bottom { animation: uno-fly-bottom var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-fly-top { animation: uno-fly-top var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-fly-left { animation: uno-fly-left var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-fly-right { animation: uno-fly-right var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-draw-bottom { animation: uno-draw-to-bottom var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-draw-top { animation: uno-draw-to-top var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-draw-left { animation: uno-draw-to-left var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-draw-right { animation: uno-draw-to-right var(--uno-dur, 540ms) cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; will-change: transform, opacity; }
+  .uno-card-deal { animation: uno-card-deal 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .uno-card-draw-in { animation: uno-card-draw-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; }
+  .uno-impact-ring { animation: uno-impact-ring 580ms var(--ease-out) forwards; }
+  .uno-discard-land { animation: uno-discard-land 320ms var(--ease-out) both; }
+  .uno-action-pop { animation: uno-action-pop 1700ms var(--ease-out) both; }
+  .uno-seat-shake { animation: uno-seat-shake 500ms ease-in-out both; }
+  .uno-seat-tag-pop { animation: uno-seat-tag-pop 1600ms var(--ease-out) both; }
+  .uno-badge-bump { animation: uno-badge-bump 300ms var(--ease-out) both; }
+  .uno-think-dot { animation: uno-think-dot 1.2s ease-in-out infinite; }
+  .uno-draw-nudge { animation: uno-draw-nudge 1.35s ease-in-out infinite; }
+  .uno-confetti { animation: uno-confetti-fall 1.85s cubic-bezier(0.22, 0.72, 0.32, 1) forwards; }
+  .uno-ring-burst { animation: uno-ring-burst 640ms var(--ease-out) both; }
   .ttt-mark-pop { animation: ttt-mark-pop 220ms var(--ease-out) both; }
   .win-crest-pop { animation: win-crest-pop 520ms var(--ease-out) both; }
   .win-uno-fan { animation: win-uno-fan 560ms var(--ease-out) both; }
