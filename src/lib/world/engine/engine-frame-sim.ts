@@ -172,6 +172,7 @@ export function stepSimulation(
           else if (pending.kind === "jeepney") boardJeepney(ctx, "cruise");
           else if (pending.kind === "npc") {
             ctx.townNpcs.talkToNpc(pending.id, selfAvatar.x, selfAvatar.y, ctx.currentSky.phase);
+            ctx.state.onInteract(pending);
           } else if (pending.kind === "zone" && pending.id === "lounge") sitOnLounge(ctx);
           else ctx.state.onInteract(pending);
         }

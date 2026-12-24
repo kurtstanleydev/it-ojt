@@ -454,7 +454,7 @@ export function stepAvatarsAndAmbient(
         updatePandesalSpatialAudioTick(ctx, playerWorldX, playerWorldZ, listenerYaw);
       }
       if (!inCourtMatch) {
-        ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality);
+        ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality, ctx.currentSky.phase);
       }
     }
     // Post-traffic pushout ensures moving vehicles/NPCs never clip into a player on the frame they advance

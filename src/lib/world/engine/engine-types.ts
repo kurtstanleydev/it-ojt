@@ -23,7 +23,8 @@ import type {
   buildWorldHitboxGrid,
   NearbyInteractable,
 } from "@/lib/world/layout";
-import type { TownNpcsHandles } from "@/lib/world/npc/town-npcs";
+import type { NpcBondActionKind } from "@/lib/world/npc/town-npc-relationships";
+import type { NpcInteractionResult, NpcLiveSnapshot, TownNpcsHandles } from "@/lib/world/npc/town-npcs";
 import type {
   BuiltMotorcycle,
   MotorcycleModelId,
@@ -100,6 +101,8 @@ export const MAX_TRAIL_PIPS = 28;
 export interface World3DHandle {
   say: (text: string, fromUserChat?: boolean) => void;
   setKeeperSpeech: (text: string) => void;
+  interactNpc: (npcId: string, action: NpcBondActionKind) => NpcInteractionResult | null;
+  getNpcLiveStates: () => NpcLiveSnapshot[];
   emote: (emote: WorldEmoteId) => void;
   playItemShowcase: (prop: WorldShowcasePropId, anim: WorldShowcaseAnim) => void;
   preloadShop: (shopId: WorldShopZoneId) => void;
@@ -164,9 +167,7 @@ export interface World3DHandle {
   zoomBy: (delta: number) => void;
   resetCamera: () => void;
   capturePostcard: (title: string) => void;
-  getLiveBroadcastSnapshot: () => Omit<WorldMovePayload, "userId"> & {
-    style: WorldAvatarStyle;
-  };
+  getLiveBroadcastSnapshot: () => Omit<WorldMovePayload, "userId"> & { style: WorldAvatarStyle };
 }
 
 export interface World3DEngineState {

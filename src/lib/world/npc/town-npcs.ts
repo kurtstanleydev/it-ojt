@@ -2,22 +2,39 @@ import type * as THREE from "three";
 import type { LabelAnchorData } from "@/lib/world/label-projector";
 import type { NearbyInteractable } from "@/lib/world/layout";
 import {
+  buildNpcSnapshot,
+  handleNpcDramaReaction,
+  speakNpcNow,
+  stepNpcLocomotion,
+  stepNpcSocialAi,
+  type LiveTownNpc,
+  type NpcInteractionResult,
+  type NpcLiveSnapshot,
+  type SocialAiState,
+} from "@/lib/world/npc/town-npc-ai";
+import {
   generateNpcReplyToMessage,
-  NPC_CONVERSATION_SCRIPTS,
   TOWN_NPC_SPECS,
   type TownNpcId,
-  type TownNpcSpec,
 } from "@/lib/world/npc/town-npc-dialogs";
+import {
+  pickNpcGossipLine,
+  pickTieredNpcLine,
+  recordNpcInteraction,
+  type NpcBondActionKind,
+} from "@/lib/world/npc/town-npc-relationships";
+import { resolveNpcSchedule } from "@/lib/world/npc/town-npc-schedules";
 import type { TrafficDramaEvent } from "@/lib/world/outdoors/vehicle-traffic";
 import { playWorldChime } from "@/lib/world/sfx";
 import {
   createThreeAvatarRig,
   type AvatarPoseOptions,
   type AvatarSharedKit,
-  type ThreeAvatarRig,
 } from "@/lib/world/three-avatar";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import type { ResolvedSkyPhase, WorldEmoteId, WorldGraphicsQuality } from "@/lib/world/types";
+
+export type { NpcInteractionResult, NpcLiveSnapshot } from "@/lib/world/npc/town-npc-ai";
 
 const npcPoseScratch: AvatarPoseOptions = {
   isMoving: false,
@@ -36,32 +53,6 @@ function getNpcCullRadius(quality: WorldGraphicsQuality): number {
   return quality === "high" ? 96 : quality === "balanced" ? 82 : quality === "eco" ? 68 : 40;
 }
 
-interface LiveTownNpc {
-  readonly spec: TownNpcSpec;
-  readonly rig: ThreeAvatarRig;
-  readonly proxy: THREE.Object3D;
-  wx: number;
-  wy: number;
-  yaw: number;
-  targetWx: number;
-  targetWy: number;
-  idleTimerSec: number;
-  walkPhase: number;
-  isMoving: boolean;
-  chatText: string | null;
-  chatUntilMs: number;
-  emote: WorldEmoteId | null;
-  emoteUntilMs: number;
-  poseCooldownSec: number;
-  pendingSpeech: {
-    text: string;
-    emote: WorldEmoteId | null;
-    atMs: number;
-    faceWx?: number;
-    faceWy?: number;
-  } | null;
-}
-
 export interface TownNpcsHandles {
   interactables: THREE.Object3D[];
   initVisibility: (playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) => void;
@@ -74,6 +65,7 @@ export interface TownNpcsHandles {
     playerX3d?: number,
     playerZ3d?: number,
     quality?: WorldGraphicsQuality,
+    skyPhase?: ResolvedSkyPhase,
   ) => void;
   appendLabels: (
     out: LabelAnchorData[],
@@ -84,7 +76,17 @@ export interface TownNpcsHandles {
   findNearestNpc: (px: number, py: number) => NearbyInteractable | null;
   getNpcObstacles: () => readonly { readonly wx: number; readonly wy: number }[];
   getNpcPosition: (npcId: string) => { wx: number; wy: number; name: string; roleTitle: string } | null;
+  getNpcLiveState: (npcId: string) => NpcLiveSnapshot | null;
+  getAllNpcLiveStates: () => NpcLiveSnapshot[];
   talkToNpc: (npcId: string, playerWx: number, playerWy: number, skyPhase: ResolvedSkyPhase) => void;
+  interactWithNpc: (
+    npcId: string,
+    action: NpcBondActionKind,
+    playerWx: number,
+    playerWy: number,
+    skyPhase: ResolvedSkyPhase,
+  ) => NpcInteractionResult | null;
+  onPlayerEmote: (emote: WorldEmoteId, playerWx: number, playerWy: number) => void;
   handlePlayerChat: (
     text: string,
     playerWx: number,
@@ -95,10 +97,9 @@ export interface TownNpcsHandles {
 }
 
 /**
- * Spawns and orchestrates 8 living outdoor Philippine town NPCs (Traffic Enforcer,
- * Bayan Terminal Barker, Plaza Regular, Starsbak Coder, Jabili Squad, Basketball Scout,
- * Campfire Guitarist, Gym Runner) with wide random dialogs, NPC-to-NPC conversations,
- * Kamote conflict reactions, and real interactive replies to player chat!
+ * Spawns and orchestrates 11 living Philippine town NPCs with anti-swarming Manila-time
+ * daily schedules, seated hangouts, canon NPC-to-NPC conversations, persistent friendship
+ * bonding, and diegetic reactions to player emotes & chat.
  */
 export function buildTownNpcs(
   three: typeof THREE,
@@ -109,10 +110,26 @@ export function buildTownNpcs(
   const proxyMat = new three.MeshBasicMaterial({ visible: false });
   const proxyGeo = new three.BoxGeometry(1.1, 1.8, 1.1);
 
+  const aiState: SocialAiState = {
+    activeSkyPhase: "day",
+    scriptCursor: 0,
+    nextConvoSec: 18,
+    nextMonologueSec: 14,
+  };
+  let aiTickAccumSec = 0;
+
   const npcs: LiveTownNpc[] = TOWN_NPC_SPECS.map((spec, idx) => {
+    const initial = resolveNpcSchedule(spec.id, aiState.activeSkyPhase);
     const rig = createThreeAvatarRig(three, avatarKit, spec.style, {
       hideBackpack: true,
       staticStyle: true,
+    });
+    let shadowAssigned = false;
+    rig.root.traverse((obj) => {
+      if (obj instanceof three.Mesh && obj.castShadow) {
+        if (shadowAssigned) obj.castShadow = false;
+        else shadowAssigned = true;
+      }
     });
     rig.root.position.set(to3dX(spec.homeWx), 0, to3dZ(spec.homeWy));
     rig.root.rotation.y = spec.baseYaw;
@@ -132,85 +149,34 @@ export function buildTownNpcs(
       wx: spec.homeWx,
       wy: spec.homeWy,
       yaw: spec.baseYaw,
+      homeSlotWx: initial.slot.wx,
+      homeSlotWy: initial.slot.wy,
+      homeSlotYaw: initial.slot.yaw,
+      slotSeated: Boolean(initial.slot.seated),
+      venueId: initial.venue.id,
+      venueLabel: initial.venue.label,
+      activity: initial.entry.activity,
+      mood: initial.entry.mood,
+      waypoints: [],
+      waypointIdx: 0,
       targetWx: spec.homeWx,
       targetWy: spec.homeWy,
-      idleTimerSec: 2 + (idx % 4) * 1.4,
+      idleTimerSec: 2.5 + (idx % 4) * 1.4,
       walkPhase: idx * 0.9,
       isMoving: false,
+      isSeated: false,
       chatText: null,
       chatUntilMs: 0,
       emote: null,
       emoteUntilMs: 0,
       poseCooldownSec: 0,
+      lastEmoteBondMs: 0,
       pendingSpeech: null,
     };
   });
 
   const npcById = new Map<TownNpcId, LiveTownNpc>(npcs.map((n) => [n.spec.id, n]));
   const npcObstacleBuf = npcs.map((n) => ({ wx: n.wx, wy: n.wy }));
-  let scriptCursor = 0;
-  let nextConvoSec = 20;
-  let nextMonologueSec = 15;
-
-  function speakNow(
-    npc: LiveTownNpc,
-    text: string,
-    wallNowMs: number,
-    durationMs = 4600,
-    emote: WorldEmoteId | null = null,
-    faceWx?: number,
-    faceWy?: number,
-  ) {
-    npc.chatText = text;
-    npc.chatUntilMs = wallNowMs + durationMs;
-    if (emote) {
-      npc.emote = emote;
-      npc.emoteUntilMs = wallNowMs + 2800;
-    }
-    if (faceWx !== undefined && faceWy !== undefined) {
-      npc.yaw = Math.atan2(faceWx - npc.wx, faceWy - npc.wy);
-      npc.targetWx = npc.wx;
-      npc.targetWy = npc.wy;
-      npc.idleTimerSec = 3.2;
-    }
-  }
-
-  function handleDramaReaction(drama: TrafficDramaEvent, wallNowMs: number) {
-    if (drama.kind === "enforcer-bust" && drama.enforcerLine) {
-      const marco = npcById.get("enforcer-marco");
-      if (marco) {
-        speakNow(marco, drama.enforcerLine, wallNowMs, 4600, "help");
-      }
-      const bong = npcById.get("barker-bong");
-      if (bong) {
-        bong.pendingSpeech = {
-          text: drama.bystanderComment,
-          emote: "cheer",
-          atMs: wallNowMs + 2300,
-          faceWx: marco?.wx,
-          faceWy: marco?.wy,
-        };
-      }
-      return;
-    }
-    // Nearest bystander NPC comments on a road clash!
-    let closest: LiveTownNpc | null = null;
-    let bestD = 22;
-    for (const n of npcs) {
-      const d = Math.hypot(to3dX(n.wx) - drama.x3d, to3dZ(n.wy) - drama.z3d);
-      if (d < bestD) {
-        bestD = d;
-        closest = n;
-      }
-    }
-    if (closest) {
-      closest.pendingSpeech = {
-        text: drama.bystanderComment,
-        emote: "wave",
-        atMs: wallNowMs + 2100,
-      };
-    }
-  }
 
   function animate(
     nowSec: number,
@@ -221,88 +187,26 @@ export function buildTownNpcs(
     playerX3d?: number,
     playerZ3d?: number,
     quality: WorldGraphicsQuality = "balanced",
+    skyPhase: ResolvedSkyPhase = "day",
   ) {
-    if (drama) handleDramaReaction(drama, wallNowMs);
+    if (drama) handleNpcDramaReaction(npcs, npcById, drama, wallNowMs);
     const cullR = getNpcCullRadius(quality);
     const cullSq = cullR * cullR;
 
-    // 1. Scheduled multi-turn NPC-to-NPC neighborhood conversations
-    nextConvoSec -= dt;
-    if (nextConvoSec <= 0) {
-      nextConvoSec = 48 + (scriptCursor % 4) * 8;
-      const sc = NPC_CONVERSATION_SCRIPTS[scriptCursor % NPC_CONVERSATION_SCRIPTS.length]!;
-      scriptCursor += 1;
-      const a = npcById.get(sc.speakerA);
-      const b = npcById.get(sc.speakerB);
-      if (a && b && wallNowMs > a.chatUntilMs && wallNowMs > b.chatUntilMs) {
-        speakNow(a, sc.lineA, wallNowMs, 3400, "wave", b.wx, b.wy);
-        b.pendingSpeech = {
-          text: sc.lineB,
-          emote: "cheer",
-          atMs: wallNowMs + 2150,
-          faceWx: a.wx,
-          faceWy: a.wy,
-        };
-        if (sc.followA) {
-          a.pendingSpeech = {
-            text: sc.followA,
-            emote: null,
-            atMs: wallNowMs + 4550,
-            faceWx: b.wx,
-            faceWy: b.wy,
-          };
-        }
-      }
+    aiTickAccumSec += dt;
+    if (aiTickAccumSec >= 0.25) {
+      stepNpcSocialAi(npcs, npcById, aiState, wallNowMs, aiTickAccumSec, skyPhase);
+      aiTickAccumSec = 0;
     }
 
-    // 2. Ambient random wide monologues across the island
-    nextMonologueSec -= dt;
-    if (nextMonologueSec <= 0) {
-      nextMonologueSec = 30 + (scriptCursor % 3) * 7;
-      const npc = npcs[scriptCursor % npcs.length]!;
-      scriptCursor += 1;
-      if (wallNowMs > npc.chatUntilMs && !npc.pendingSpeech) {
-        const line = npc.spec.ambientLines[scriptCursor % npc.spec.ambientLines.length]!;
-        speakNow(npc, line, wallNowMs, 3400);
-      }
-    }
-
-    // 3. Step gentle NPC patrol movement, facing & avatar pose
     for (let i = 0; i < npcs.length; i += 1) {
       const n = npcs[i]!;
       if (n.pendingSpeech && wallNowMs >= n.pendingSpeech.atMs) {
         const p = n.pendingSpeech;
         n.pendingSpeech = null;
-        speakNow(n, p.text, wallNowMs, 4500, p.emote, p.faceWx, p.faceWy);
+        speakNpcNow(n, p.text, wallNowMs, 4500, p.emote, p.faceWx, p.faceWy);
       }
-
-      if (!reducedMotion) {
-        const dx = n.targetWx - n.wx;
-        const dy = n.targetWy - n.wy;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 4) {
-          const step = Math.min(dist, 58 * dt);
-          n.wx += (dx / dist) * step;
-          n.wy += (dy / dist) * step;
-          n.isMoving = true;
-          n.walkPhase += dt * 7.8;
-          const desiredYaw = Math.atan2(dx, dy);
-          let diff = desiredYaw - n.yaw;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          n.yaw += diff * Math.min(1, dt * 8);
-        } else {
-          n.isMoving = false;
-          n.idleTimerSec -= dt;
-          if (n.idleTimerSec <= 0) {
-            n.idleTimerSec = 3.5 + ((i * 7 + Math.floor(nowSec)) % 5);
-            const ang = ((nowSec * 0.7 + i * 2.1) % (Math.PI * 2));
-            const r = n.spec.patrolRadiusPx * (0.45 + ((i * 3 + Math.floor(nowSec)) % 5) * 0.11);
-            n.targetWx = n.spec.homeWx + Math.cos(ang) * r;
-            n.targetWy = n.spec.homeWy + Math.sin(ang) * r;
-          }
-        }
-      }
+      if (!reducedMotion) stepNpcLocomotion(n, i, nowSec, dt);
 
       const x3 = to3dX(n.wx);
       const z3 = to3dZ(n.wy);
@@ -323,10 +227,10 @@ export function buildTownNpcs(
       } else {
         n.poseCooldownSec = 0;
       }
-      const liveEmote = n.emote && wallNowMs < n.emoteUntilMs ? n.emote : null;
       npcPoseScratch.isMoving = n.isMoving;
       npcPoseScratch.walkPhase = n.walkPhase;
-      npcPoseScratch.activeEmote = liveEmote;
+      npcPoseScratch.isSittingSpot = n.isSeated ? "lounge" : null;
+      npcPoseScratch.activeEmote = n.emote && wallNowMs < n.emoteUntilMs ? n.emote : null;
       npcPoseScratch.nowSec = nowSec;
       npcPoseScratch.dt = dt;
       npcPoseScratch.reducedMotion = reducedMotion;
@@ -335,14 +239,48 @@ export function buildTownNpcs(
   }
 
   function initVisibility(playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) {
-    const cullR = getNpcCullRadius(quality);
-    const cullSq = cullR * cullR;
-    for (let i = 0; i < npcs.length; i += 1) {
-      const n = npcs[i]!;
+    const cullSq = getNpcCullRadius(quality) ** 2;
+    for (const n of npcs) {
       const dx = to3dX(n.wx) - playerX3d;
       const dz = to3dZ(n.wy) - playerZ3d;
       n.rig.root.visible = dx * dx + dz * dz <= cullSq;
     }
+  }
+
+  function interactWithNpc(
+    npcId: string,
+    action: NpcBondActionKind,
+    playerWx: number,
+    playerWy: number,
+    skyPhase: ResolvedSkyPhase,
+  ): NpcInteractionResult | null {
+    const npc = npcById.get(npcId as TownNpcId);
+    if (!npc) return null;
+    const nowMs = Date.now();
+    const res = recordNpcInteraction(npc.spec.id, action);
+    let reply = "";
+    let emote: WorldEmoteId = "wave";
+
+    if (action === "gossip") {
+      reply = pickNpcGossipLine(npc.spec.id, aiState.scriptCursor++);
+      emote = "cheer";
+    } else if (action === "hangout") {
+      reply = res.leveledUp
+        ? `Solid tambay! Officially ${res.nextTier.label} na tayo!`
+        : `Sarap tumambay dito sa ${npc.venueLabel}! Balik ka lang anytime!`;
+      emote = "dance";
+    } else if (action === "treat") {
+      reply = res.leveledUp
+        ? `Uy ${npc.spec.favoriteTreat.label}?! Salamat — ${res.nextTier.label} na tayo!`
+        : `Grabe, paborito ko yung ${npc.spec.favoriteTreat.label}! Thank you intern!`;
+      emote = "coffee";
+    } else {
+      reply = pickTieredNpcLine(npc.spec.id, skyPhase, aiState.scriptCursor++);
+    }
+
+    speakNpcNow(npc, reply, nowMs, 5200, emote, playerWx, playerWy);
+    playWorldChime(res.leveledUp ? 880 : 720);
+    return { reply, xpGained: res.xpGained, leveledUp: res.leveledUp, tierLabel: res.nextTier.label };
   }
 
   return {
@@ -355,13 +293,12 @@ export function buildTownNpcs(
         const z3 = to3dZ(n.wy);
         const dist = Math.hypot(x3 - playerX3d, z3 - playerZ3d);
         const hasSpeech = Boolean(n.chatText && wallNowMs < n.chatUntilMs);
-        // Project speaking NPCs within 16m and quiet nearby NPCs within 11m so screen stays clean
         if (!hasSpeech && dist > 11) continue;
         if (hasSpeech && dist > 16) continue;
         out.push({
           id: `npc-${n.spec.id}`,
           worldX: x3,
-          worldY: 1.84,
+          worldY: n.isSeated ? 1.56 : 1.84,
           worldZ: z3,
           firstName: n.spec.name,
           avatarUrl: null,
@@ -383,7 +320,7 @@ export function buildTownNpcs(
             kind: "npc",
             id: n.spec.id,
             label: `Talk to ${n.spec.name}`,
-            hint: n.spec.roleTitle,
+            hint: `${n.spec.roleTitle} · ${n.mood}`,
             dist: d,
           };
         }
@@ -393,9 +330,8 @@ export function buildTownNpcs(
     getNpcObstacles() {
       for (let i = 0; i < npcs.length; i += 1) {
         const n = npcs[i]!;
-        const slot = npcObstacleBuf[i]!;
-        slot.wx = n.wx;
-        slot.wy = n.wy;
+        npcObstacleBuf[i]!.wx = n.wx;
+        npcObstacleBuf[i]!.wy = n.wy;
       }
       return npcObstacleBuf;
     },
@@ -403,27 +339,23 @@ export function buildTownNpcs(
       const n = npcById.get(npcId as TownNpcId);
       return n ? { wx: n.wx, wy: n.wy, name: n.spec.name, roleTitle: n.spec.roleTitle } : null;
     },
+    getNpcLiveState(npcId: string) {
+      const n = npcById.get(npcId as TownNpcId);
+      return n ? buildNpcSnapshot(n, npcs) : null;
+    },
+    getAllNpcLiveStates() {
+      return npcs.map((n) => buildNpcSnapshot(n, npcs));
+    },
     talkToNpc(npcId: string, playerWx: number, playerWy: number, skyPhase: ResolvedSkyPhase) {
+      interactWithNpc(npcId, "chat", playerWx, playerWy, skyPhase);
       const npc = npcById.get(npcId as TownNpcId);
       if (!npc) return;
       const nowMs = Date.now();
-      const baseLine = npc.spec.greetLines[scriptCursor++ % npc.spec.greetLines.length]!;
-      const line =
-        skyPhase === "night" && scriptCursor % 2 === 0
-          ? `OT mode? ${baseLine}`
-          : skyPhase === "uwian" && scriptCursor % 2 === 0
-            ? `Uwian na! ${baseLine}`
-            : baseLine;
-      speakNow(npc, line, nowMs, 5200, "wave", playerWx, playerWy);
-      playWorldChime(720);
-
-      // If another NPC is within conversation distance, they may chime in!
       for (const other of npcs) {
         if (other === npc) continue;
         if (Math.hypot(other.wx - npc.wx, other.wy - npc.wy) < 280) {
-          const chimeLine = other.spec.ambientLines[scriptCursor++ % other.spec.ambientLines.length]!;
           other.pendingSpeech = {
-            text: chimeLine,
+            text: other.spec.ambientLines[aiState.scriptCursor++ % other.spec.ambientLines.length]!,
             emote: "cheer",
             atMs: nowMs + 2300,
             faceWx: playerWx,
@@ -433,35 +365,47 @@ export function buildTownNpcs(
         }
       }
     },
+    interactWithNpc,
+    onPlayerEmote(emote: WorldEmoteId, playerWx: number, playerWy: number) {
+      const nowMs = Date.now();
+      for (const n of npcs) {
+        if (Math.hypot(n.wx - playerWx, n.wy - playerWy) > 240) continue;
+        if (nowMs - n.lastEmoteBondMs < 15_000) continue;
+        n.lastEmoteBondMs = nowMs;
+        recordNpcInteraction(n.spec.id, "emote");
+        const reply =
+          emote === "coffee"
+            ? "Uy kape vibes! Cheers!"
+            : emote === "dance"
+              ? "Haha solid moves intern!"
+              : emote === "cheer"
+                ? "Apir! Good vibes!"
+                : "Uy hello! Ingat sa shift!";
+        n.pendingSpeech = {
+          text: reply,
+          emote: emote === "wave" ? "wave" : "cheer",
+          atMs: nowMs + 420,
+          faceWx: playerWx,
+          faceWy: playerWy,
+        };
+        break;
+      }
+    },
     handlePlayerChat(text: string, playerWx: number, playerWy: number, skyPhase: ResolvedSkyPhase) {
       const nowMs = Date.now();
-      // Find up to 2 nearby NPCs within earshot (720px = 18m) who actually answer your message!
       const candidates = npcs
         .map((n) => ({ npc: n, dist: Math.hypot(n.wx - playerWx, n.wy - playerWy) }))
         .filter((e) => e.dist <= 720)
         .sort((a, b) => a.dist - b.dist);
-
       const first = candidates[0]?.npc;
       if (!first) return;
-      const reply1 = generateNpcReplyToMessage(first.spec.name, first.spec.id, text, skyPhase, scriptCursor++);
-      first.pendingSpeech = {
-        text: reply1.text,
-        emote: reply1.emote,
-        atMs: nowMs + 650,
-        faceWx: playerWx,
-        faceWy: playerWy,
-      };
-
+      recordNpcInteraction(first.spec.id, "chat");
+      const r1 = generateNpcReplyToMessage(first.spec.name, first.spec.id, text, skyPhase, aiState.scriptCursor++);
+      first.pendingSpeech = { text: r1.text, emote: r1.emote, atMs: nowMs + 650, faceWx: playerWx, faceWy: playerWy };
       const second = candidates[1]?.npc;
       if (second && candidates[1]!.dist <= 440) {
-        const reply2 = generateNpcReplyToMessage(second.spec.name, second.spec.id, text, skyPhase, scriptCursor++);
-        second.pendingSpeech = {
-          text: reply2.text,
-          emote: reply2.emote,
-          atMs: nowMs + 2250,
-          faceWx: playerWx,
-          faceWy: playerWy,
-        };
+        const r2 = generateNpcReplyToMessage(second.spec.name, second.spec.id, text, skyPhase, aiState.scriptCursor++);
+        second.pendingSpeech = { text: r2.text, emote: r2.emote, atMs: nowMs + 2250, faceWx: playerWx, faceWy: playerWy };
       }
     },
     dispose() {

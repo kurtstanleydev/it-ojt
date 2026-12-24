@@ -457,6 +457,7 @@ export function triggerNearbyInteract(ctx: EngineContext) {
       ctx.selfAvatar.y,
       ctx.currentSky.phase,
     );
+    ctx.state.onInteract(nearby);
     return;
   }
   if (nearby.kind === "bike") {

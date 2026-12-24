@@ -17,7 +17,6 @@ import {
   type RoomGeometryBounds,
   type RoomShellMaterials,
 } from "@/lib/world/studio/room-types";
-import { addStudioExteriorGraffiti } from "@/lib/world/studio/studio-graffiti";
 import {
   createBeadboardWainscotTexture,
   createHoneyOakTexture,
@@ -313,7 +312,7 @@ export function buildRoomShell(
   acLed.position.set(sX(878) + 0.72, fY + 3.06, northZ + 0.45);
   parent.add(acBody, acIntakeLine, acVent, acVane, acDisplay, acLed);
 
-  // West cottage wall + authentic Pinoy exterior street graffiti murals
+  // West cottage wall
   const westLower = new three.Mesh(new three.BoxGeometry(0.32, 0.96, officeD), sageTrimMat);
   westLower.position.set(westX - 0.16, fY + 0.48, centerZ);
   westLower.castShadow = true;
@@ -323,7 +322,6 @@ export function buildRoomShell(
   westUpper.position.set(westX - 0.16, fY + 0.96 + (wallH - 0.96) * 0.5, centerZ);
   westUpper.castShadow = true;
   parent.add(westUpper);
-  addStudioExteriorGraffiti(three, parent, bounds, anisotropy);
 
   // Full Windowed East Cottage Wall split cleanly around the open Playroom Archway (y: 340..465)
   const archNorthY = PLAYROOM_ARCH_NORTH_Y;

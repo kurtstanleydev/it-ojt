@@ -465,7 +465,10 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         memberById={memberById} currentUserId={currentUser.id} currentUserFirstName={currentUser.firstName}
         isSitting={isSitting} corkboardPosts={corkboardPosts} weeklyReflection={weeklyReflection}
         notifications={notifications} onlineCount={realtime.onlineCount} coffeeCups={coffeeCups}
-        wishCount={wishCount} soundscape={soundscape} graphicsQuality={session.renderSettings.quality} onToggleSit={handleToggleSit}
+        wishCount={wishCount} soundscape={soundscape} skyMood={skyMood} graphicsQuality={session.renderSettings.quality} onToggleSit={handleToggleSit}
+        getNpcLiveStates={() => canvasHandleRef.current?.getNpcLiveStates() ?? []}
+        onInteractNpc={(npcId, action) => { const res = canvasHandleRef.current?.interactNpc(npcId, action) ?? null; if (res?.leveledUp) logSelf("note", `reached ${res.tierLabel} friendship!`); return res; }}
+        onWalkToPoint={(wx, wy) => canvasHandleRef.current?.walkToPoint(wx, wy)}
         onSitCampfire={() => canvasHandleRef.current?.sitAtCampfire()}
         onToastMarshmallow={() => { setActivePanel(null); canvasHandleRef.current?.playItemShowcase("marshmallow", "present"); canvasHandleRef.current?.say("Toasting marshmallows!"); realtime.broadcastEmote("cheer"); realtime.broadcastChat("Toasting marshmallows!"); }}
         onEnableCampfireAudio={() => setSoundscape("campfire")}

@@ -6,17 +6,26 @@ import type { WorldShopActionPayload } from "@/components/world/world-shop-panel
 import type { NotificationsPayload } from "@/lib/notifications/notification-helpers";
 import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import type { DeskShowcasePreset } from "@/lib/world/studio/desk-showcase-camera";
+import type { NpcBondActionKind } from "@/lib/world/npc/town-npc-relationships";
+import type { NpcInteractionResult, NpcLiveSnapshot } from "@/lib/world/npc/town-npcs";
+import { getManilaDecimalHour, resolveSkyPhaseFromHour } from "@/lib/world/sky";
 import type {
   WorldActivePanel,
   WorldCorkboardPost,
   WorldGraphicsQuality,
   WorldInitialData,
   WorldMemberSnapshot,
+  WorldSkyMood,
   WorldSoundscape,
   WorldWeeklyReflectionDraft,
   WorldWorkspaceStats,
   WorldZoneId,
 } from "@/lib/world/types";
+
+const WorldNpcCard = dynamic(
+  () => import("@/components/world/world-npc-card").then((m) => m.WorldNpcCard),
+  { ssr: false },
+);
 
 const WorldCorkboardPanel = dynamic(
   () => import("@/components/world/world-corkboard-panel").then((m) => m.WorldCorkboardPanel),
@@ -75,7 +84,11 @@ interface WorldActiveModalProps {
   coffeeCups: number;
   wishCount: number;
   soundscape: WorldSoundscape;
+  skyMood?: WorldSkyMood;
   graphicsQuality?: WorldGraphicsQuality;
+  getNpcLiveStates?: () => NpcLiveSnapshot[];
+  onInteractNpc?: (npcId: string, action: NpcBondActionKind) => NpcInteractionResult | null;
+  onWalkToPoint?: (wx: number, wy: number) => void;
   onToggleSit: () => void;
   onSitCampfire: () => void;
   onToastMarshmallow: () => void;
@@ -122,7 +135,11 @@ export function WorldActiveModal({
   coffeeCups,
   wishCount,
   soundscape,
+  skyMood = "live",
   graphicsQuality = "balanced",
+  getNpcLiveStates,
+  onInteractNpc,
+  onWalkToPoint,
   onToggleSit,
   onSitCampfire,
   onToastMarshmallow,
@@ -189,7 +206,21 @@ export function WorldActiveModal({
     );
   }
 
+  if (activePanel.kind === "npc") {
+    const live = getNpcLiveStates?.().find((n) => n.id === activePanel.npcId) ?? null;
+    return (
+      <WorldNpcCard
+        npcId={activePanel.npcId}
+        liveState={live}
+        onAction={(id, action) => onInteractNpc?.(id, action) ?? null}
+        onClose={onClose}
+      />
+    );
+  }
+
   if (activePanel.kind === "corkboard") {
+    const resolvedPhase =
+      skyMood === "live" ? resolveSkyPhaseFromHour(getManilaDecimalHour()) : skyMood;
     return (
       <WorldCorkboardPanel
         polaroids={initialData.polaroids}
@@ -197,6 +228,11 @@ export function WorldActiveModal({
         currentUserId={currentUserId}
         currentUserFirstName={currentUserFirstName}
         viewerCanSeeFeed={initialData.viewerPermissions?.canSeeFeed ?? true}
+        skyPhase={resolvedPhase}
+        liveNpcs={getNpcLiveStates?.() ?? []}
+        sendWorldEvent={sendWorldEvent}
+        subscribeWorldEvent={subscribeWorldEvent}
+        onWalkToPoint={onWalkToPoint}
         onPostCreated={onPostCreated}
         onPostDeleted={onPostDeleted}
         onClose={onClose}

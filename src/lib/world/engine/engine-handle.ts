@@ -33,6 +33,7 @@ import {
   AVATAR_RADIUS, BASKETBALL_HOOP_POS, buildWorldHitboxGrid, getGroundElevation, OUTDOOR_WORLD_BOUNDS, WORLD_ZONES,
 } from "@/lib/world/layout";
 import { generateNpcReplyToMessage } from "@/lib/world/npc/town-npc-dialogs";
+import type { NpcBondActionKind } from "@/lib/world/npc/town-npc-relationships";
 import { WorldPathfinder } from "@/lib/world/pathfinding";
 import { getManilaClockParts, getSkyPalette } from "@/lib/world/sky";
 import { playDeskCustomizeSfx } from "@/lib/world/sfx-desk";
@@ -76,6 +77,18 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       ctx.keeperChatText = text;
       ctx.keeperChatExpiresAt = Date.now() + 5500;
     },
+    interactNpc(npcId: string, action: NpcBondActionKind) {
+      return ctx.townNpcs.interactWithNpc(
+        npcId,
+        action,
+        ctx.selfAvatar.x,
+        ctx.selfAvatar.y,
+        ctx.currentSky.phase,
+      );
+    },
+    getNpcLiveStates() {
+      return ctx.townNpcs.getAllNpcLiveStates();
+    },
     emote(emote: WorldEmoteId) {
       ctx.selfAvatar.emote = emote;
       ctx.selfAvatar.emoteExpiresAt = Date.now() + 3600;
@@ -83,6 +96,9 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       const ey = ctx.activeInterior ? 0 : getGroundElevation(ctx.selfAvatar.x, ctx.selfAvatar.y);
       const ez = ctx.activeInterior ? ctx.interiorPlayer.z : to3dZ(ctx.selfAvatar.y);
       if (!ctx.reducedMotion) ctx.vfx.spawnEmoteBurst(ex, ey, ez, emote);
+      if (!ctx.activeInterior) {
+        ctx.townNpcs.onPlayerEmote(emote, ctx.selfAvatar.x, ctx.selfAvatar.y);
+      }
       if (emote === "cheer" || emote === "uwian") triggerJump(ctx);
     },
     playItemShowcase(prop: WorldShowcasePropId, anim: WorldShowcaseAnim) {

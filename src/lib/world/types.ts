@@ -469,6 +469,7 @@ export interface WorldMotoMontageState {
 
 export type WorldActivePanel =
   | { kind: "desk"; memberId: string; initialTab?: "overview" | "customize" }
+  | { kind: "npc"; npcId: string }
   | { kind: "expedition" }
   | { kind: "corkboard" }
   | { kind: "whiteboard" }

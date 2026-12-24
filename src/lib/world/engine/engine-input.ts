@@ -272,6 +272,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
         const dist = Math.hypot(ctx.selfAvatar.x - npcPos.wx, ctx.selfAvatar.y - npcPos.wy);
         if (dist < 130) {
           ctx.townNpcs.talkToNpc(npcId, ctx.selfAvatar.x, ctx.selfAvatar.y, ctx.currentSky.phase);
+          ctx.state.onInteract(target);
         } else {
           startOutdoorWalk(ctx, npcPos.wx, npcPos.wy, target);
         }

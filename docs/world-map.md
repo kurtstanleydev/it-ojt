@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (316 files)
+## `src/lib/world` (320 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -55,7 +55,7 @@
 - `three-town-shops.ts` (127L) — buildThreeTownShops
 - `three-utils.ts` (201L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
-- `types.ts` ([!484L]) — t:WorldSkyMood, t:ResolvedSkyPhase
+- `types.ts` ([!485L]) — t:WorldSkyMood, t:ResolvedSkyPhase
 - `world-queries.ts` (373L) — getWorldInitialData
 
 ### audio
@@ -117,16 +117,16 @@
 - `engine/engine-fps.ts` ([!497L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!498L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (455L) — stepCamera
-- `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
-- `engine/engine-handle.ts` ([!482L]) — createWorld3DHandle, updateEngineState, destroyEngine
-- `engine/engine-input.ts` ([!493L]) — isEditableElement, clearTransientInputs, attachEngineInputs
-- `engine/engine-lighting.ts` (397L) — applyRenderQuality, applyInteriorLighting, teardownInterior
+- `engine/engine-frame-sim.ts` ([!497L]) — stepSimulation
+- `engine/engine-handle.ts` ([!498L]) — createWorld3DHandle, updateEngineState, destroyEngine
+- `engine/engine-input.ts` ([!494L]) — isEditableElement, clearTransientInputs, attachEngineInputs
+- `engine/engine-lighting.ts` (396L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
 - `engine/engine-props.ts` ([!468L]) — getOrCreateRig, endShowcase, clearWorkoutHandProps
 - `engine/engine-remote-avatars.ts` (334L) — buildCurrentMovePayload, broadcastCurrentMove, stepRemoteAvatars
-- `engine/engine-stations.ts` ([!475L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
-- `engine/engine-types.ts` ([!497L]) — MAX_TRAIL_PIPS
+- `engine/engine-stations.ts` ([!476L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
+- `engine/engine-types.ts` ([!498L]) — MAX_TRAIL_PIPS
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
 - `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
 - `engine/scene-optimizer.ts` ([!482L]) — optimizeStaticSubtree
@@ -209,8 +209,13 @@
 - `layout/layout-street-anchors.ts` (182L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
 
 ### npc
-- `npc/town-npc-dialogs.ts` (430L) — TOWN_NPC_SPECS, NPC_CONVERSATION_SCRIPTS, generateNpcReplyToMessage
-- `npc/town-npcs.ts` ([!473L]) — buildTownNpcs
+- `npc/town-npc-ai.ts` (303L) — speakNpcNow, applyNpcScheduleForPhase, handleNpcDramaReaction
+- `npc/town-npc-catalog.ts` (458L) — TOWN_NPC_SPECS, TOWN_NPC_BY_ID
+- `npc/town-npc-dialogs.ts` (267L) — NPC_CONVERSATION_SCRIPTS, generateNpcReplyToMessage
+- `npc/town-npc-relations.ts` (144L) — NPC_RELATIONSHIPS, getNpcRelations
+- `npc/town-npc-relationships.ts` (249L) — NPC_FRIENDSHIP_TIERS, resetNpcBondsForTests, subscribeNpcBondChanges
+- `npc/town-npc-schedules.ts` (323L) — TOWN_VENUES, TOWN_COMMUNITY_EVENTS, resolveNpcSchedule
+- `npc/town-npcs.ts` (417L) — buildTownNpcs
 
 ### outdoors
 - `outdoors/badminton-arena-props.ts` (350L) — BWF_PAD_W, BWF_PAD_L, createBwfCourtTexture
@@ -315,9 +320,8 @@
 - `studio/desk-workstation.ts` ([!467L]) — buildDeskWorkstation
 - `studio/playroom-layout.ts` (145L) — PLAYROOM_ARCH_NORTH_Y, PLAYROOM_ARCH_SOUTH_Y, PLAYROOM_NORTH_WALL_DEPTH
 - `studio/room-decor.ts` (418L) — buildRoomDecor
-- `studio/room-shell.ts` (464L) — buildRoomShell
+- `studio/room-shell.ts` (462L) — buildRoomShell
 - `studio/room-types.ts` (86L) — SCALE_3D, to3dX, to3dZ
-- `studio/studio-graffiti.ts` (266L) — addStudioExteriorGraffiti
 - `studio/studio-zones.ts` (143L) — buildStudioZones
 - `studio/zone-pantry.ts` (223L) — buildPantryZone
 - `studio/zone-playroom-props.ts` (199L) — buildPlayroomTttAndArcade
@@ -368,7 +372,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (120 files)
+## `src/components/world` (122 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -379,7 +383,7 @@
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
 - `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
-- `world-active-modal.tsx` (311L) — WorldActiveModal
+- `world-active-modal.tsx` (347L) — WorldActiveModal
 - `world-audio-controls.tsx` (134L) — useWorldAudioSettings, WorldAudioVolumeSliders
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
 - `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
@@ -394,7 +398,7 @@
 - `world-boxing-setup.tsx` (324L) — BoxingPreMatchSetup
 - `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
-- `world-corkboard-panel.tsx` (248L) — WorldCorkboardPanel
+- `world-corkboard-panel.tsx` (303L) — WorldCorkboardPanel
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
 - `world-desk-panel.tsx` (464L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
@@ -426,16 +430,17 @@
 - `world-minigame-setup.tsx` (5L)
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
 - `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins
-- `world-minimap.tsx` (112L) — WorldMiniMap
+- `world-minimap.tsx` (105L) — WorldMiniMap
 - `world-mobile-controls.tsx` (243L) — WorldMobileControls
 - `world-moto-compact-cluster.tsx` (450L) — CompactMotoGaugeCard, MobileMotoTopPill, MobileBottomCockpitCluster
 - `world-moto-controls.tsx` (286L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
 - `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
 - `world-moto-pedal-icons.tsx` (145L) — BrakeRotorIcon, ThrottleChevronIcon, DriftSlideIcon
 - `world-moto-thumb-pads.tsx` ([!498L]) — MobileMotoThumbPads
+- `world-npc-card.tsx` (230L) — WorldNpcCard
 - `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
-- `world-overlays.tsx` (443L) — resolveInteractPanel, WorldViewportControls
+- `world-overlays.tsx` (446L) — resolveInteractPanel, WorldViewportControls
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
 - `world-racquet-hotbar.tsx` (392L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` ([!470L]) — WorldRacquetHud
@@ -461,6 +466,7 @@
 - `world-store-overlay.tsx` (135L) — WorldStoreOverlay
 - `world-store-ui.tsx` (274L) — StoreModalShell, KioskStepBar, StoreProductImage
 - `world-telemetry-panel.tsx` (243L) — WorldTelemetryPanel
+- `world-town-pulse-tab.tsx` (234L) — WorldTownPulseTab
 - `world-ttt-modal.tsx` ([!472L]) — WorldTttModal
 - `world-uno-card.tsx` ([!483L]) — UNO_CARD_PALETTE, UnoCardFace, UnoCardBack
 - `world-uno-fx.tsx` (445L) — pickNextUnoBotName, hashUnoCardAngle, formatUnoClock
@@ -470,7 +476,7 @@
 - `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
-- `world-workspace.tsx` ([!492L]) — WorldWorkspace
+- `world-workspace.tsx` ([!495L]) — WorldWorkspace
 
 ### fps
 - `fps/fps-buy-menu.tsx` (366L) — FpsBuyMenu

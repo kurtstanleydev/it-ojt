@@ -1180,8 +1180,8 @@ describe("world Manila sky phases", () => {
       expect(SHOP_EXTERIOR_SCALES[shopId].z).toBeGreaterThanOrEqual(1.24);
     }
 
-    // 2. All 8 outdoor town NPCs spawn clear of hitboxes and carry rich ambient + greeting dialog banks
-    expect(TOWN_NPC_SPECS).toHaveLength(8);
+    // 2. All 11 outdoor town NPCs spawn clear of hitboxes and carry rich ambient + greeting dialog banks
+    expect(TOWN_NPC_SPECS).toHaveLength(11);
     const npcIds = new Set(TOWN_NPC_SPECS.map((n) => n.id));
     for (const npc of TOWN_NPC_SPECS) {
       expect(

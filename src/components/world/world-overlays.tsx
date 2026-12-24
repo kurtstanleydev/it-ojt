@@ -96,9 +96,12 @@ export function resolveInteractPanel(
   if (target.kind === "desk") {
     return { kind: "desk", memberId: target.id };
   }
+  if (target.kind === "npc") {
+    return { kind: "npc", npcId: target.id };
+  }
   if (PANEL_ZONES.has(target.id)) {
     return {
-      kind: target.id as Exclude<NonNullable<WorldActivePanel>["kind"], "desk">,
+      kind: target.id as Exclude<NonNullable<WorldActivePanel>["kind"], "desk" | "npc">,
     };
   }
   return null;

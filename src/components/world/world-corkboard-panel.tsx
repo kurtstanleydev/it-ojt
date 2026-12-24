@@ -4,7 +4,10 @@ import { ArrowUpRight, Loader2, Pin, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { WorldTownPulseTab } from "@/components/world/world-town-pulse-tab";
+import type { NpcLiveSnapshot } from "@/lib/world/npc/town-npcs";
 import type {
+  ResolvedSkyPhase,
   WorldCorkboardPost,
   WorldPolaroidItem,
 } from "@/lib/world/types";
@@ -15,6 +18,14 @@ interface WorldCorkboardPanelProps {
   currentUserId: string;
   currentUserFirstName: string;
   viewerCanSeeFeed?: boolean;
+  skyPhase?: ResolvedSkyPhase;
+  liveNpcs?: readonly NpcLiveSnapshot[];
+  sendWorldEvent?: (topic: string, data: Record<string, unknown>, allowSolo?: boolean) => void;
+  subscribeWorldEvent?: (
+    topic: string,
+    handler: (payload: Record<string, unknown>) => void,
+  ) => () => void;
+  onWalkToPoint?: (wx: number, wy: number) => void;
   onPostCreated: (post: WorldCorkboardPost) => void;
   onPostDeleted: (id: string) => void;
   onClose: () => void;
@@ -33,10 +44,16 @@ export function WorldCorkboardPanel({
   currentUserId,
   currentUserFirstName,
   viewerCanSeeFeed = true,
+  skyPhase = "day",
+  liveNpcs = [],
+  sendWorldEvent,
+  subscribeWorldEvent,
+  onWalkToPoint,
   onPostCreated,
   onPostDeleted,
   onClose,
 }: WorldCorkboardPanelProps) {
+  const [activeTab, setActiveTab] = useState<"feed" | "pulse">("pulse");
   const [draft, setDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -112,8 +129,32 @@ export function WorldCorkboardPanel({
           <div className="flex items-center gap-2">
             <Pin className="h-4 w-4 text-primary" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-foreground">
-              Team Corkboard
+              Community Board
             </h2>
+            <div className="ml-1 inline-flex rounded-md border border-border bg-canvas p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setActiveTab("pulse")}
+                className={`rounded px-2 py-0.5 font-medium transition-colors ${
+                  activeTab === "pulse"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Town Pulse
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("feed")}
+                className={`rounded px-2 py-0.5 font-medium transition-colors ${
+                  activeTab === "feed"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Team Feed
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             {viewerCanSeeFeed ? (
@@ -137,6 +178,18 @@ export function WorldCorkboardPanel({
         </div>
 
         <div className="space-y-5 overflow-y-auto p-4">
+          {activeTab === "pulse" && sendWorldEvent && subscribeWorldEvent && onWalkToPoint ? (
+            <WorldTownPulseTab
+              skyPhase={skyPhase}
+              currentUserFirstName={currentUserFirstName}
+              liveNpcs={liveNpcs}
+              sendWorldEvent={sendWorldEvent}
+              subscribeWorldEvent={subscribeWorldEvent}
+              onWalkToPoint={onWalkToPoint}
+              onClose={onClose}
+            />
+          ) : (
+          <>
           {viewerCanSeeFeed ? (
             <form
               onSubmit={(e) => void handleSubmit(e)}
@@ -241,6 +294,8 @@ export function WorldCorkboardPanel({
               </div>
             </div>
           ) : null}
+          </>
+          )}
         </div>
       </div>
     </div>
