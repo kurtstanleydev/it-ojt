@@ -253,7 +253,7 @@ export function WorldStoreHud({
         session.hasEmptyTray ||
         session.shopId === "starsbak" ||
         (session.shopId === "seven-evelyn" && basketQty > 0)) ? (
-        <div className="pointer-events-none absolute right-14 bottom-[4.75rem] left-14 z-20 flex justify-center sm:right-2.5 sm:bottom-14 sm:left-2.5 [@media(max-height:540px)]:right-20 [@media(max-height:540px)]:bottom-11 [@media(max-height:540px)]:left-20">
+        <div className="pointer-events-none absolute right-14 bottom-[4.75rem] left-14 z-20 flex justify-center sm:right-2.5 sm:bottom-[3.85rem] sm:left-2.5 [@media(max-height:540px)]:right-20 [@media(max-height:540px)]:bottom-[3.35rem] [@media(max-height:540px)]:left-20">
           <div className="pointer-events-auto flex w-full max-w-lg flex-col gap-2 rounded-xl border border-border bg-surface/96 p-2.5 text-foreground shadow-[var(--shadow-popover)] [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:p-2">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">

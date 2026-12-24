@@ -289,7 +289,7 @@ export function WorldViewportControls({
       ) : null}
 
       {nearby && !hideMobileControls && !mobileChatOpen ? (
-        <div className="pointer-events-none absolute right-3 bottom-[4.35rem] left-3 z-20 flex justify-center md:bottom-14 [@media(max-height:540px)_and_(orientation:landscape)]:bottom-[3.4rem]">
+        <div className="pointer-events-none absolute right-3 bottom-[4.5rem] left-3 z-20 flex justify-center md:bottom-[3.65rem] [@media(max-height:540px)_and_(orientation:landscape)]:bottom-[3.45rem]">
           <button
             type="button"
             onClick={onTriggerNearby}

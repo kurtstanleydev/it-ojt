@@ -350,7 +350,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
       ) : null}
 
       <WorldViewportControls
-        nearby={nearby} playerPos={playerPos} avatarMarkers={extras.avatarMarkers} onlineChatMembers={extras.onlineChatMembers} isInShop={activeShop !== null}
+        nearby={storeExp.isSeated || storeExp.isPhotoOpMode || activePanel?.kind === "npc" ? null : nearby} playerPos={playerPos} avatarMarkers={extras.avatarMarkers} onlineChatMembers={extras.onlineChatMembers} isInShop={activeShop !== null}
         drawerOpen={drawerOpen} menuTab={menuTab} initialSettingsTab={settingsSubTab}
         hideMobileControls={anyOverlayOpen || mobileChatOpen || isMontageActive || isKartRacing || activeVehicle?.kind === "motorcycle"}
         hideMiniMap={anyOverlayOpen || isMontageActive || isKartRacing}
@@ -436,7 +436,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         />
       ) : null}
 
-      {!anyOverlayOpen && !isMontageActive && !isKartRacing && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
+      {!anyOverlayOpen && !isMontageActive && !isKartRacing && !storeExp.isPhotoOpMode && !(activeVehicle?.kind === "motorcycle" && (cameraMode === "first-person" || viewport.isCompactLandscape)) ? (
         <div className={activeVehicle?.kind === "motorcycle" ? "hidden [@media(hover:hover)_and_(pointer:fine)]:block" : undefined}>
           <WorldFloatingBottomHud
             isSitting={isSitting}

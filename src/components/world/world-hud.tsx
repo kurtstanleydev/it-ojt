@@ -395,7 +395,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
     <div className="pointer-events-none absolute right-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5">
       {/* Pop-up Emote Tray */}
       {emotesOpen ? (
-        <div className="pointer-events-auto relative z-30 mb-1 flex max-w-[min(22rem,calc(100vw-1.5rem))] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-border/85 bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:mb-0">
+        <div className="pointer-events-auto relative z-40 mb-1 flex max-w-[min(22rem,calc(100vw-1.5rem))] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-border/85 bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:mb-0">
           {WORLD_EMOTES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

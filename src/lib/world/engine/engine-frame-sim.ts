@@ -311,9 +311,9 @@ export function stepSimulation(
       }
     }
 
-    // Find nearest interactive station inside the shop (hidden during mini-game or photo-op)
+    // Find nearest interactive station inside the shop (hidden while seated, in mini-game, or photo-op)
     let nearestSt: NearbyInteractable | null = null;
-    if (!ctx.activeWorkoutStation && !ctx.activeStoreVisual?.isPhotoOpMode) {
+    if (!interiorPlayer.seatedStation && !ctx.activeWorkoutStation && !ctx.activeStoreVisual?.isPhotoOpMode) {
       for (const st of activeInterior.stations) {
         const { dist: d, limit } = getInteriorStationDistance(interiorPlayer.x, interiorPlayer.z, st);
         if (d <= limit && (!nearestSt || d < nearestSt.dist)) {
