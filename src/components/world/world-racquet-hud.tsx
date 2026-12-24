@@ -12,7 +12,7 @@ import {
   applyRacquetNetSnapshot, createRacquetMatch, exportRacquetNetSnapshot, snapshotRacquetFrame,
   stepRacquetMatch, triggerRacquetAwaken, triggerRacquetBubble, triggerRacquetDash, triggerRacquetEmote,
   triggerRacquetJump, triggerRacquetShot, triggerRacquetSpirit,
-  type BadmintonSpiritId, type RacquetCameraMode, type RacquetDifficulty, type RacquetInput, type RacquetLiveFrame,
+  type BadmintonDoublesRole, type BadmintonFormat, type BadmintonSpiritId, type RacquetCameraMode, type RacquetDifficulty, type RacquetInput, type RacquetLiveFrame,
   type RacquetMatchMode, type RacquetMatchState, type RacquetNetSnapshot, type RacquetShotKind, type RacquetSport,
   type RacquetTimingGrade,
 } from "@/lib/world/games/racquet-sim";
@@ -57,6 +57,9 @@ export function WorldRacquetHud({
   const [setupMode, setSetupMode] = useState<RacquetMatchMode>("bot");
   const [setupDiff, setSetupDiff] = useState<RacquetDifficulty>("casual");
   const [setupSpirit, setSetupSpirit] = useState<BadmintonSpiritId>("curve");
+  const [setupFormat, setSetupFormat] = useState<BadmintonFormat>("1v1");
+  const [setupDoublesRole, setSetupDoublesRole] = useState<BadmintonDoublesRole>("auto");
+  const [setupSkillsEnabled, setSetupSkillsEnabled] = useState(false);
   const [activeMode, setActiveMode] = useState<RacquetMatchMode>("bot");
   const [oppLabel, setOppLabel] = useState("BOT");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -331,7 +334,7 @@ export function WorldRacquetHud({
       const k = e.key.toLowerCase();
       if (k === " ") { e.preventDefault(); if (isBadminton) fireJump(); else startSwingCharge(); }
       else if (k === "f") { e.preventDefault(); startSwingCharge(); }
-      else if (k === "e") { e.preventDefault(); fireShot(isBadminton ? "set" : "drop", 0); }
+      else if (k === "e") { e.preventDefault(); fireShot(isBadminton && simRef.current.skillsEnabled ? "set" : "drop", 0); }
       else if (k === "j") { e.preventDefault(); fireShot("drop", 0); }
       else if (k === "k") { e.preventDefault(); fireShot("smash", 0.88); }
       else if (k === "l") { e.preventDefault(); fireShot("lob", 0); }
@@ -356,7 +359,7 @@ export function WorldRacquetHud({
       if (inSetupRef.current || menuOpenRef.current || simRef.current.status !== "playing" || isInteractiveTarget(e.target)) return;
       updatePointerAim(e.clientX, e.clientY);
       if (e.button === 0) startSwingCharge();
-      else if (e.button === 2) { e.preventDefault(); fireShot(isBadminton ? "set" : "drop", 0); }
+      else if (e.button === 2) { e.preventDefault(); fireShot(isBadminton && simRef.current.skillsEnabled ? "set" : "drop", 0); }
     };
     const onMouseUp = (e: MouseEvent) => { if (e.button === 0 && chargeStartRef.current !== null) releaseSwingCharge(); };
     const onContextMenu = (e: MouseEvent) => {
@@ -385,8 +388,8 @@ export function WorldRacquetHud({
 
   function startMatch(mode: RacquetMatchMode, diff: RacquetDifficulty, spirit: BadmintonSpiritId) {
     matchIdRef.current = createMatchId(sport); hostIdRef.current = currentUserId;
-    setActiveMode(mode); setOppLabel(mode === "practice" ? "DRILL" : mode === "bot" ? (diff === "pro" ? "PRO BOT" : "BOT") : "PVP");
-    simRef.current = createRacquetMatch(sport, mode, diff, spirit);
+    setActiveMode(mode); setOppLabel(mode === "practice" ? "DRILL" : mode === "bot" ? (setupFormat === "2v2" && isBadminton ? "2V2 AI" : diff === "pro" ? "PRO BOT" : "BOT") : "PVP");
+    simRef.current = createRacquetMatch(sport, mode, diff, spirit, { format: setupFormat, skillsEnabled: setupSkillsEnabled, doublesRole: setupDoublesRole });
     lastCueRef.current = 0; reportedRef.current = null; inSetupRef.current = false;
     setPaused(false); setInSetup(false); syncHud();
     if (mode === "pvp") sendWorldEvent(TOPIC, { kind: "state", sport, matchId: matchIdRef.current, hostId: currentUserId, hostName: currentUserName, net: exportRacquetNetSnapshot(simRef.current) });
@@ -419,8 +422,11 @@ export function WorldRacquetHud({
       <WorldRacquetSetup
         sport={sport} title={title} uiFx={uiFx}
         setupMode={setupMode} setupDiff={setupDiff} setupSpirit={setupSpirit}
+        setupFormat={setupFormat} setupDoublesRole={setupDoublesRole} setupSkillsEnabled={setupSkillsEnabled} setupCamera={cameraMode}
         pendingHostName={pendingPvp?.hostName ?? null}
         onChangeMode={setSetupMode} onChangeDiff={setSetupDiff} onChangeSpirit={setSetupSpirit}
+        onChangeFormat={setSetupFormat} onChangeDoublesRole={setSetupDoublesRole}
+        onToggleSkills={() => setSetupSkillsEnabled((v) => !v)} onCycleCamera={cycleCamera}
         onJoinPvp={joinPendingPvp} onStart={() => startMatch(setupMode, setupDiff, setupSpirit)} onExit={onExit}
       />
     );

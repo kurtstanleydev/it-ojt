@@ -197,7 +197,7 @@ export function WorldRacquetDesktopHud({
             onClick={onFireDash}
           />
 
-          {isBadminton ? (
+          {isBadminton && hud.skillsEnabled ? (
             <>
               <AbilityTile
                 keyCap="1"
@@ -279,10 +279,10 @@ export function WorldRacquetDesktopHud({
 
           <ActionChip
             keyCap="RMB"
-            label={isBadminton ? "Set" : "Dink"}
-            ariaLabel={isBadminton ? "Set shuttle (RMB or E)" : "Dink shot (RMB or E)"}
+            label={isBadminton ? (hud.skillsEnabled ? "Set" : "Drop") : "Dink"}
+            ariaLabel={isBadminton ? (hud.skillsEnabled ? "Set shuttle (RMB or E)" : "Tight net drop (RMB or E)") : "Dink shot (RMB or E)"}
             icon={isBadminton ? <ShuttlecockIcon className="h-3.5 w-3.5" /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />}
-            onClick={() => onFireShot(isBadminton ? "set" : "drop", 0)}
+            onClick={() => onFireShot(isBadminton ? (hud.skillsEnabled ? "set" : "drop") : "drop", 0)}
             className={
               isBadminton && hud.isSelfSet
                 ? "border-emerald-400/60 bg-emerald-500/18 text-emerald-100"
@@ -307,7 +307,7 @@ export function WorldRacquetDesktopHud({
             }
           />
 
-          {isBadminton ? (
+          {isBadminton && hud.skillsEnabled ? (
             <>
               <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-white/12" />
               <button

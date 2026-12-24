@@ -1,5 +1,6 @@
 import { createInputBuffer } from "@/lib/world/game-feel";
 import { to3dX, to3dZ } from "@/lib/world/studio/room-types";
+import { evaluateNetTapeContact, stepDoublesPartnerAI } from "@/lib/world/games/racquet-doubles";
 import {
   canRacquetStrike,
   executeRacquetStrike,
@@ -19,6 +20,8 @@ import {
   predictRacquetLanding,
   RACQUET_NET_MIN_Z,
   RACQUET_SPORT_SPECS,
+  type BadmintonDoublesRole,
+  type BadmintonFormat,
   type BadmintonSpiritId,
   type RacquetCueKind,
   type RacquetDifficulty,
@@ -37,10 +40,13 @@ export { triggerRacquetBubble, triggerRacquetEmote };
 function resetForServe(s: RacquetMatchState, spec: SportSpec): void {
   const sz = spec.halfL * 0.64, pS = s.serving === "player";
   const sideSign = s.sport === "pickleball" ? ((s.playerScore + s.opponentScore) % 2 === 0 ? 1 : -1) : 0;
-  s.playerX = sideSign * 1.45; s.playerZ = sz;
+  s.playerX = s.format === "2v2" ? 1.85 : sideSign * 1.45; s.playerZ = sz;
   s.playerVx = 0; s.playerVz = 0;
-  s.opponentX = -sideSign * 1.45; s.opponentZ = -sz;
+  s.opponentX = s.format === "2v2" ? -1.85 : -sideSign * 1.45; s.opponentZ = -sz;
   s.opponentVx = 0; s.opponentVz = 0;
+  s.allyX = -2.0; s.allyZ = spec.halfL * 0.48; s.allyVx = 0; s.allyVz = 0; s.allySwing = 0; s.allyJumpY = 0; s.allyJumpT = 0; s.allyStrikeCd = 0;
+  s.rival2X = 2.0; s.rival2Z = -spec.halfL * 0.48; s.rival2Vx = 0; s.rival2Vz = 0; s.rival2Swing = 0; s.rival2JumpY = 0; s.rival2JumpT = 0; s.rival2StrikeCd = 0;
+  s.shuttleKph = 0; s.hitQuality = "none";
   s.bouncesOnSide = 0; s.rallyCount = 0; s.lastHitter = null; s.phase = "serve";
   s.phaseTimer = !pS && s.mode !== "pvp" ? 0.62 : 0;
   s.playerJumpT = 0; s.opponentJumpT = 0; s.playerJumpY = 0; s.opponentJumpY = 0;
@@ -68,11 +74,17 @@ export function createRacquetMatch(
   mode: RacquetMatchMode,
   difficulty: RacquetDifficulty = "casual",
   spirit: BadmintonSpiritId = "curve",
+  opts?: { format?: BadmintonFormat; skillsEnabled?: boolean; doublesRole?: BadmintonDoublesRole },
 ): RacquetMatchState {
   const spec = RACQUET_SPORT_SPECS[sport];
+  const format: BadmintonFormat = sport === "badminton" && mode !== "pvp" ? (opts?.format ?? "1v1") : "1v1";
   const s: RacquetMatchState = {
-    sport, mode, difficulty, spirit,
-    courtCenterX: to3dX(spec.cx2d), courtCenterZ: to3dZ(spec.cy2d),
+    sport, mode, difficulty, spirit, format,
+    skillsEnabled: sport === "badminton" ? (opts?.skillsEnabled ?? true) : false,
+    doublesRole: opts?.doublesRole ?? "auto",
+    shuttleKph: 0, hitQuality: "none", allyStrikeCd: 0, allyJumpT: 0, rival2StrikeCd: 0, rival2JumpT: 0,
+    courtCenterX: sport === "badminton" ? 0 : to3dX(spec.cx2d),
+    courtCenterZ: sport === "badminton" ? 0 : to3dZ(spec.cy2d),
     status: mode === "pvp" ? "lobby" : "playing", winner: null, phase: "serve", phaseTimer: 0,
     playerX: 0, playerZ: spec.halfL * 0.64, playerVx: 0, playerVz: 0,
     opponentX: 0, opponentZ: -spec.halfL * 0.64, opponentVx: 0, opponentVz: 0,
@@ -231,7 +243,7 @@ export function triggerRacquetDash(
 
 /** Arms your Racket Rivals Spirit Ability (`1`) for the next strike (Badminton). */
 export function triggerRacquetSpirit(state: RacquetMatchState): RacquetMatchState {
-  if (state.status !== "playing" || state.sport !== "badminton" || state.spiritCooldown > 0 || state.spiritArmed) return state;
+  if (state.status !== "playing" || state.sport !== "badminton" || !state.skillsEnabled || state.spiritCooldown > 0 || state.spiritArmed) return state;
   state.spiritArmed = true;
   setRacquetCue(state, "spirit", `${state.spirit.toUpperCase()} READY!`);
   state.seq += 1;
@@ -240,7 +252,7 @@ export function triggerRacquetSpirit(state: RacquetMatchState): RacquetMatchStat
 
 /** Triggers 6-second Golden Awakening Overdrive (`2`) when Awakening gauge reaches 100%. */
 export function triggerRacquetAwaken(state: RacquetMatchState): RacquetMatchState {
-  if (state.status !== "playing" || state.sport !== "badminton" || state.awakening < 100 || state.awakenTimer > 0) return state;
+  if (state.status !== "playing" || state.sport !== "badminton" || !state.skillsEnabled || state.awakening < 100 || state.awakenTimer > 0) return state;
   state.awakening = 0;
   state.awakenTimer = 6.0;
   state.awakenBurstSeq += 1;
@@ -372,6 +384,17 @@ export function stepRacquetMatch(
     state.opponentWindup = Math.max(0, state.opponentWindup - safeDt * 5);
   } else stepBotAi(state, spec, safeDt);
 
+  // 2v2 BWF Doubles Partner Rotation AI (South Ally + North Rival #2)
+  if (state.sport === "badminton" && state.format === "2v2") {
+    const allyRt = { x: state.allyX ?? -2, z: state.allyZ ?? 4.2, vx: state.allyVx ?? 0, vz: state.allyVz ?? 0, swing: state.allySwing ?? 0, swingKind: state.allySwingKind ?? "drive", jumpY: state.allyJumpY ?? 0, jumpT: state.allyJumpT, sideHand: state.allySideHand ?? 1, strikeCd: state.allyStrikeCd };
+    stepDoublesPartnerAI(allyRt, true, state.playerX, state.playerZ, state, spec, safeDt, state.doublesRole, (shot, bias) => executeRacquetStrike(state, "player", shot, bias, false, 0.35), () => nextRacquetRand(state));
+    Object.assign(state, { allyX: allyRt.x, allyZ: allyRt.z, allyVx: allyRt.vx, allyVz: allyRt.vz, allySwing: allyRt.swing, allySwingKind: allyRt.swingKind, allyJumpY: allyRt.jumpY, allyJumpT: allyRt.jumpT, allySideHand: allyRt.sideHand, allyStrikeCd: allyRt.strikeCd });
+
+    const r2Rt = { x: state.rival2X ?? 2, z: state.rival2Z ?? -4.2, vx: state.rival2Vx ?? 0, vz: state.rival2Vz ?? 0, swing: state.rival2Swing ?? 0, swingKind: state.rival2SwingKind ?? "drive", jumpY: state.rival2JumpY ?? 0, jumpT: state.rival2JumpT, sideHand: state.rival2SideHand ?? 1, strikeCd: state.rival2StrikeCd };
+    stepDoublesPartnerAI(r2Rt, false, state.opponentX, state.opponentZ, state, spec, safeDt, "auto", (shot, bias) => executeRacquetStrike(state, "opponent", shot, bias, false, state.difficulty === "pro" ? 0.35 : 0.1), () => nextRacquetRand(state));
+    Object.assign(state, { rival2X: r2Rt.x, rival2Z: r2Rt.z, rival2Vx: r2Rt.vx, rival2Vz: r2Rt.vz, rival2Swing: r2Rt.swing, rival2SwingKind: r2Rt.swingKind, rival2JumpY: r2Rt.jumpY, rival2JumpT: r2Rt.jumpT, rival2SideHand: r2Rt.sideHand, rival2StrikeCd: r2Rt.strikeCd });
+  }
+
   if (state.phase === "point_pause") {
     state.phaseTimer -= safeDt;
     if (state.phaseTimer <= 0) {
@@ -408,9 +431,10 @@ export function stepRacquetMatch(
   state.ballVz *= dXZ;
   state.ballVy = state.ballVy * dY - (spec.gravity + state.ballMagnusY) * safeDt;
   state.ballX += state.ballVx * safeDt; state.ballY += state.ballVy * safeDt; state.ballZ += state.ballVz * safeDt;
+  state.shuttleKph = Math.min(360, Math.round(Math.hypot(state.ballVx, state.ballVy, state.ballVz) * 14.5));
   state.timeToLand = Math.max(0, state.timeToLand - safeDt);
 
-  if (spec.allowWallBounce && Math.abs(state.ballX) >= spec.wallX) {
+  if (spec.allowWallBounce && state.skillsEnabled && Math.abs(state.ballX) >= spec.wallX) {
     state.ballX = Math.sign(state.ballX) * (spec.wallX - 0.04);
     state.ballVx = -state.ballVx * 0.94;
     state.ballCurveX = -state.ballCurveX * 0.4;
@@ -420,11 +444,19 @@ export function stepRacquetMatch(
     setRacquetCue(state, "wall_bounce", "WALL BOUNCE!");
   }
 
-  if (((prevZ > 0 && state.ballZ <= 0) || (prevZ < 0 && state.ballZ >= 0)) && state.ballY < spec.netH - 0.08) {
-    state.ballVx *= 0.1; state.ballVz *= -0.15;
-    setRacquetCue(state, "net", "Net fault!");
-    awardPoint(state, state.lastHitter === "opponent" ? "player" : "opponent", "Net fault!");
-    return state;
+  if ((prevZ > 0 && state.ballZ <= 0) || (prevZ < 0 && state.ballZ >= 0)) {
+    const netRes = state.sport === "badminton"
+      ? evaluateNetTapeContact(state.ballY, spec.netH, nextRacquetRand(state))
+      : state.ballY < spec.netH - 0.08 ? "fault" : "clear";
+    if (netRes === "tumble") {
+      state.ballY = spec.netH + 0.06; state.ballVx *= 0.45; state.ballVz *= 0.32; state.ballVy = 1.65;
+      predictRacquetLanding(state, spec); setRacquetCue(state, "net", "NET CORD TUMBLE!");
+    } else if (netRes === "fault") {
+      state.ballVx *= 0.1; state.ballVz *= -0.15;
+      setRacquetCue(state, "net", "Net fault!");
+      awardPoint(state, state.lastHitter === "opponent" ? "player" : "opponent", "Net fault!");
+      return state;
+    }
   }
 
   if (tryBubbleAutoSave(state, spec)) {

@@ -130,7 +130,7 @@ export function WorldRacquetHotbar({
     matchPoint ||
     awakened ||
     (!isBadminton && hud.popUpReady) ||
-    (isBadminton && hud.rallyCount >= 3 && activeMode !== "practice");
+    (isBadminton && ((hud.shuttleKph ?? 0) > 40 || (hud.hitQuality && hud.hitQuality !== "none") || hud.format === "2v2" || (hud.rallyCount >= 3 && activeMode !== "practice")));
 
   return (
     <>
@@ -213,6 +213,21 @@ export function WorldRacquetHotbar({
           {/* Slim Situational Sub-Tags (only when active — never bloats calm scorebug) */}
           {showSubTag ? (
             <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-bold tracking-wider">
+              {isBadminton && hud.format === "2v2" ? (
+                <span className="rounded-md border border-teal-400/45 bg-slate-950/90 px-1.5 py-0.5 text-teal-300">
+                  2V2
+                </span>
+              ) : null}
+              {isBadminton && (hud.shuttleKph ?? 0) > 40 ? (
+                <span className="rounded-md border border-white/14 bg-slate-950/90 px-1.5 py-0.5 text-sky-300 tabular-nums">
+                  {hud.shuttleKph} KM/H
+                </span>
+              ) : null}
+              {isBadminton && hud.hitQuality && hud.hitQuality !== "none" ? (
+                <span className={cn("rounded-md border bg-slate-950/90 px-1.5 py-0.5", hud.hitQuality === "PERFECT" ? "border-emerald-400/55 text-emerald-300" : hud.hitQuality === "STRETCHED" ? "border-amber-400/55 text-amber-300" : "border-white/16 text-white/80")}>
+                  {hud.hitQuality}
+                </span>
+              ) : null}
               {isBadminton && hud.rallyCount >= 3 && activeMode !== "practice" ? (
                 <span className="rounded-md border border-white/14 bg-slate-950/90 px-1.5 py-0.5 text-white/85 tabular-nums">
                   RALLY {hud.rallyCount}

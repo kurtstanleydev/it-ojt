@@ -251,6 +251,7 @@ export function createInitialEngineContext(
     motoMontage: null,
     montageCamScratch: createMotoMontageCameraOut(),
     activeRacquetFrame: null,
+    activeBadmintonArena: null,
     racquetHandProp: null,
     racquetHandSport: null,
     racquetCameraShake: 0,

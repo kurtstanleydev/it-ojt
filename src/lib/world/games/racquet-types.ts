@@ -3,6 +3,9 @@ import type { InputBuffer } from "@/lib/world/game-feel";
 export type RacquetSport = "badminton" | "pickleball";
 export type RacquetMatchMode = "practice" | "bot" | "pvp";
 export type RacquetDifficulty = "casual" | "pro";
+export type BadmintonFormat = "1v1" | "2v2";
+export type BadmintonDoublesRole = "auto" | "front" | "back";
+export type BadmintonHitQuality = "none" | "PERFECT" | "GOOD" | "STRETCHED";
 export type RacquetShotKind = "drive" | "drop" | "lob" | "smash" | "set";
 export type RacquetSide = "player" | "opponent";
 export type RacquetStatus = "lobby" | "playing" | "finished";
@@ -47,6 +50,28 @@ export interface RacquetLiveFrame {
   opponentZ: number;
   opponentVx: number;
   opponentVz: number;
+  /** Optional 2v2 Doubles partners (active when format === "2v2"). */
+  format?: BadmintonFormat;
+  skillsEnabled?: boolean;
+  doublesRole?: BadmintonDoublesRole;
+  shuttleKph?: number;
+  hitQuality?: BadmintonHitQuality;
+  allyX?: number;
+  allyZ?: number;
+  allyVx?: number;
+  allyVz?: number;
+  allySwing?: number;
+  allySwingKind?: RacquetShotKind;
+  allyJumpY?: number;
+  allySideHand?: -1 | 1;
+  rival2X?: number;
+  rival2Z?: number;
+  rival2Vx?: number;
+  rival2Vz?: number;
+  rival2Swing?: number;
+  rival2SwingKind?: RacquetShotKind;
+  rival2JumpY?: number;
+  rival2SideHand?: -1 | 1;
   ballX: number;
   ballY: number;
   ballZ: number;
@@ -159,7 +184,7 @@ export interface SportSpec {
 export const RACQUET_SPORT_SPECS: Record<RacquetSport, SportSpec> = {
   badminton: {
     cx2d: -1350, cy2d: 290, halfW: 4.6, wallX: 4.95, halfL: 8.8, netH: 1.55,
-    dragXZ: 1.12, dragY: 0.92, gravity: 7.4, allowBounce: false, allowWallBounce: true,
+    dragXZ: 1.38, dragY: 0.96, gravity: 7.6, allowBounce: false, allowWallBounce: true,
     bounceRestitution: 0, kitchenZ: 0, strikeR: 2.05, lungeR: 2.75, speed: 9.0, targetScore: 7,
   },
   pickleball: {
@@ -193,6 +218,15 @@ export const RACQUET_SPIKE_COOLDOWN: Record<RacquetSport, number> = {
 export interface RacquetMatchState extends RacquetNetSnapshot {
   mode: RacquetMatchMode;
   difficulty: RacquetDifficulty;
+  format: BadmintonFormat;
+  skillsEnabled: boolean;
+  doublesRole: BadmintonDoublesRole;
+  shuttleKph: number;
+  hitQuality: BadmintonHitQuality;
+  allyStrikeCd: number;
+  allyJumpT: number;
+  rival2StrikeCd: number;
+  rival2JumpT: number;
   courtCenterX: number;
   courtCenterZ: number;
   lastHitter: RacquetSide | null;
@@ -295,6 +329,18 @@ export function snapshotRacquetFrame(
   t.playerVx = state.playerVx; t.playerVz = state.playerVz;
   t.opponentX = cx + state.opponentX; t.opponentZ = cz + state.opponentZ;
   t.opponentVx = state.opponentVx; t.opponentVz = state.opponentVz;
+  t.format = state.format; t.skillsEnabled = state.skillsEnabled; t.doublesRole = state.doublesRole;
+  t.shuttleKph = state.shuttleKph; t.hitQuality = state.hitQuality;
+  if (state.format === "2v2") {
+    t.allyX = cx + (state.allyX ?? -2.1); t.allyZ = cz + (state.allyZ ?? 4.4);
+    t.allyVx = state.allyVx ?? 0; t.allyVz = state.allyVz ?? 0;
+    t.allySwing = state.allySwing ?? 0; t.allySwingKind = state.allySwingKind ?? "drive";
+    t.allyJumpY = state.allyJumpY ?? 0; t.allySideHand = state.allySideHand ?? 1;
+    t.rival2X = cx + (state.rival2X ?? 2.1); t.rival2Z = cz + (state.rival2Z ?? -4.4);
+    t.rival2Vx = state.rival2Vx ?? 0; t.rival2Vz = state.rival2Vz ?? 0;
+    t.rival2Swing = state.rival2Swing ?? 0; t.rival2SwingKind = state.rival2SwingKind ?? "drive";
+    t.rival2JumpY = state.rival2JumpY ?? 0; t.rival2SideHand = state.rival2SideHand ?? 1;
+  }
   t.ballX = cx + state.ballX; t.ballY = state.ballY; t.ballZ = cz + state.ballZ;
   t.ballVx = state.ballVx; t.ballVy = state.ballVy; t.ballVz = state.ballVz;
   t.targetX = cx + state.targetX; t.targetZ = cz + state.targetZ;

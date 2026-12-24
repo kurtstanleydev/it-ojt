@@ -40,23 +40,23 @@ export function stepAvatarsAndAmbient(
     for (const rig of avatarRigs.values()) rig.root.visible = false;
     for (const entry of ctx.remoteBikeMeshes.values()) entry.built.group.visible = false;
     if (rippleMesh.visible) rippleMesh.visible = false;
-    const kp = ctx.activeKartFrame.player;
-    ctx.framePlayerX = kp.x; ctx.framePlayerZ = kp.z; ctx.frameGroundY = 0;
+    const kp = ctx.activeKartFrame.player; ctx.framePlayerX = kp.x; ctx.framePlayerZ = kp.z; ctx.frameGroundY = 0;
     updateDynamicSunShadow(ctx, kp.x, kp.z, nowMs);
     if (nowMs - ctx.lastSpatialAudioMs >= 100) { ctx.lastSpatialAudioMs = nowMs; updatePandesalSpatialAudioTick(ctx, kp.x, kp.z, kp.yaw); }
-    vfx.update(dt, reducedMotion);
-    return;
+    vfx.update(dt, reducedMotion); return;
   }
-  if (ctx.activeBasketballArena && (ctx.activeFullCourtFrame?.active || ctx.activeBasketballPose?.active)) {
+  const bball = Boolean(ctx.activeBasketballArena && (ctx.activeFullCourtFrame?.active || ctx.activeBasketballPose?.active));
+  const badm = Boolean(ctx.activeBadmintonArena && ctx.activeRacquetFrame?.active);
+  if (bball || badm) {
     for (const rig of avatarRigs.values()) rig.root.visible = false;
     for (const entry of ctx.remoteBikeMeshes.values()) entry.built.group.visible = false;
     if (rippleMesh.visible) rippleMesh.visible = false;
-    ctx.activeBasketballArena.animate(nowSec, dt, reducedMotion, ctx.activeQuality);
-    const fc = ctx.activeFullCourtFrame?.active ? ctx.activeFullCourtFrame : null;
-    ctx.framePlayerX = fc ? fc.cameraFocusDx : ctx.activeBasketballPose!.playerDx;
-    ctx.framePlayerZ = fc ? fc.cameraFocusDz : ctx.activeBasketballPose!.playerDz;
-    ctx.frameGroundY = 0; updateDynamicSunShadow(ctx, 0, 0, nowMs); vfx.update(dt, reducedMotion);
-    return;
+    if (bball) {
+      ctx.activeBasketballArena!.animate(nowSec, dt, reducedMotion, ctx.activeQuality);
+      const fc = ctx.activeFullCourtFrame?.active ? ctx.activeFullCourtFrame : null;
+      ctx.framePlayerX = fc ? fc.cameraFocusDx : ctx.activeBasketballPose!.playerDx; ctx.framePlayerZ = fc ? fc.cameraFocusDz : ctx.activeBasketballPose!.playerDz;
+    } else { ctx.activeBadmintonArena!.animate(nowSec, dt, reducedMotion, ctx.activeQuality); ctx.framePlayerX = ctx.activeRacquetFrame!.playerX; ctx.framePlayerZ = ctx.activeRacquetFrame!.playerZ; }
+    ctx.frameGroundY = 0; updateDynamicSunShadow(ctx, 0, 0, nowMs); vfx.update(dt, reducedMotion); return;
   }
 
   const selfRig = getOrCreateRig(ctx, currentUser.id, ctx.state.selfStyle);

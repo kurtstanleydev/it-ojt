@@ -14,6 +14,7 @@ import {
   startOutdoorWalk, toggleSitAtMyDesk, triggerJump, triggerNearbyInteract, unseatInteriorPlayer, unseatOutdoorPlayer,
 } from "@/lib/world/engine/engine-stations";
 import { restartKartRace, startKartRace, stopKartRace } from "@/lib/world/engine/engine-activities";
+import { handleSetRacquetFrame, teardownBadmintonArena } from "@/lib/world/engine/engine-badminton";
 import {
   handleLaunchKurokoShot, handleSetBasketballPose, handleSetFullCourtFrame, teardownBasketballArena,
 } from "@/lib/world/engine/engine-basketball";
@@ -273,9 +274,8 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
         ctx.selfAvatar.jumpY = 0;
         ctx.racquetCameraShake = 0;
       }
-      syncRacquetHandProp(ctx, frame?.active ? frame.sport : null);
-      ctx.activeRacquetFrame = frame;
-      ctx.outdoors.syncRacquetFrame(frame);
+      syncRacquetHandProp(ctx, frame?.active && frame.sport !== "badminton" ? frame.sport : null);
+      handleSetRacquetFrame(ctx, frame);
     },
     startKartRace(config) { if (ctx.activeInterior) exitShop(ctx); startKartRace(ctx, config); },
     restartKartRace(config) { restartKartRace(ctx, config); },
@@ -461,6 +461,7 @@ export function destroyEngine(
   ctx.townNpcs.dispose();
   stopKartRace(ctx);
   teardownBasketballArena(ctx);
+  teardownBadmintonArena(ctx);
   stopFpsMatch(ctx);
   stopMotoMontage(ctx, false);
   stopMotoAudio();

@@ -1,3 +1,4 @@
+import { evaluateBwfHitQuality } from "@/lib/world/games/racquet-doubles";
 import {
   clampVal, predictRacquetLanding, RACQUET_NET_MIN_Z, RACQUET_SPIKE_COOLDOWN, RACQUET_SPORT_SPECS,
   RACQUET_STRIKE_COOLDOWN, solveRacquetArc, type BadmintonSpiritId, type RacquetCueKind,
@@ -229,19 +230,9 @@ export function triggerRacquetEmote(state: RacquetMatchState): RacquetMatchState
 
 /** Activates Badminton Bubble Guard (`B`): 0.85s protective aura expanding reach & auto-lifting diving saves (7s CD). */
 export function triggerRacquetBubble(state: RacquetMatchState): RacquetMatchState {
-  if (
-    state.status !== "playing" ||
-    state.sport !== "badminton" ||
-    state.bubbleCooldown > 0 ||
-    state.playerBubbleTimer > 0
-  ) {
-    return state;
-  }
-  state.playerBubbleTimer = RACQUET_BUBBLE_DURATION;
-  state.bubbleCooldown = RACQUET_BUBBLE_COOLDOWN;
-  setRacquetCue(state, "bubble", "BUBBLE GUARD!");
-  state.seq += 1;
-  return state;
+  if (state.status !== "playing" || state.sport !== "badminton" || !state.skillsEnabled || state.bubbleCooldown > 0 || state.playerBubbleTimer > 0) return state;
+  state.playerBubbleTimer = RACQUET_BUBBLE_DURATION; state.bubbleCooldown = RACQUET_BUBBLE_COOLDOWN;
+  setRacquetCue(state, "bubble", "BUBBLE GUARD!"); state.seq += 1; return state;
 }
 
 /** Auto-pops low wide incoming badminton shots safely high back into play while Bubble Guard (`B`) is active. */
@@ -363,9 +354,12 @@ export function executeRacquetStrike(
     }
   }
   s.timingGrade = grade;
+  if (isBadminton) {
+    s.hitQuality = isServe ? "GOOD" : evaluateBwfHitQuality(hitDist, spec.strikeR, isPlayer && s.diveSlideT > 0, isAirborne);
+  }
 
   let usedSpirit: BadmintonSpiritId | null = null;
-  if (isBadminton && isPlayer && !isServe && s.spiritArmed) {
+  if (isBadminton && s.skillsEnabled && isPlayer && !isServe && s.spiritArmed) {
     usedSpirit = s.spirit;
     s.spiritArmed = false;
     s.spiritCooldown = 6.5;
@@ -463,7 +457,13 @@ export function executeRacquetStrike(
     s.ballY = Math.max(s.ballY, 0.78);
   }
 
+  if (isBadminton && !isServe && s.hitQuality === "STRETCHED" && shot !== "smash") {
+    minNetClearY = Math.max(minNetClearY, spec.netH + 0.85);
+    flightT = Math.max(flightT, 1.18);
+  }
+
   solveRacquetArc(s, spec, aimX, aimZ, Math.max(0.32, flightT), minNetClearY);
+  s.shuttleKph = Math.min(360, Math.round(Math.hypot(s.ballVx, s.ballVy, s.ballVz) * 14.5));
   s.lastHitter = side; s.bouncesOnSide = 0; s.phase = "rally"; s.rallyCount += 1;
   if (isPlayer) {
     s.playerSwing = 1; s.playerSwingKind = shot; s.playerCharge = 0;

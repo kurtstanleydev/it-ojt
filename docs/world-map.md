@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (309 files)
+## `src/lib/world` (313 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -110,22 +110,23 @@
 - `engine/boot-warmup.ts` (184L) — BOOT_COMPILE_TIMEOUT_MS, DEFAULT_MIN_WARMUP_FRAMES, WARMUP_SWEEP_YAW_OFFSETS
 - `engine/dynamic-resolution.ts` (114L) — DRS_SCALE_STEPS, createDrsState, resetDrsState
 - `engine/engine-activities.ts` ([!493L]) — startKartRace, restartKartRace, stopKartRace
+- `engine/engine-badminton.ts` (85L) — ensureBadmintonArena, teardownBadmintonArena, handleSetRacquetFrame
 - `engine/engine-basketball.ts` (196L) — ensureBasketballArena, teardownBasketballArena, handleSetBasketballPose
-- `engine/engine-context.ts` (359L) — createInitialEngineContext
+- `engine/engine-context.ts` (360L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
 - `engine/engine-fps.ts` ([!497L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!498L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` (455L) — stepCamera
 - `engine/engine-frame-sim.ts` ([!496L]) — stepSimulation
-- `engine/engine-handle.ts` ([!481L]) — createWorld3DHandle, updateEngineState, destroyEngine
+- `engine/engine-handle.ts` ([!482L]) — createWorld3DHandle, updateEngineState, destroyEngine
 - `engine/engine-input.ts` ([!493L]) — isEditableElement, clearTransientInputs, attachEngineInputs
-- `engine/engine-lighting.ts` (396L) — applyRenderQuality, applyInteriorLighting, teardownInterior
+- `engine/engine-lighting.ts` (397L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
 - `engine/engine-props.ts` ([!468L]) — getOrCreateRig, endShowcase, clearWorkoutHandProps
 - `engine/engine-remote-avatars.ts` (334L) — buildCurrentMovePayload, broadcastCurrentMove, stepRemoteAvatars
 - `engine/engine-stations.ts` ([!475L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
-- `engine/engine-types.ts` ([!496L]) — MAX_TRAIL_PIPS
+- `engine/engine-types.ts` ([!497L]) — MAX_TRAIL_PIPS
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
 - `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
 - `engine/scene-optimizer.ts` ([!481L]) — optimizeStaticSubtree
@@ -162,9 +163,10 @@
 - `games/minigame-tutorials.ts` (396L) — MINIGAME_TUTORIAL_STORAGE_KEY, MINIGAME_TUTORIALS, createPracticeState
 - `games/multiplayer-sync.ts` (99L) — shouldAdoptRemoteLobby, latchFullCourtInput, consumeFullCourtLatchedInputs
 - `games/racquet-camera.ts` (123L) — createRacquetCameraPoseOut, computeRacquetCameraPoseInto
+- `games/racquet-doubles.ts` (199L) — createDoublesPartner, evaluateBwfHitQuality, evaluateNetTapeContact
 - `games/racquet-mechanics.ts` ([!489L]) — RACQUET_JUMP_VY, RACQUET_JUMP_GRAVITY, RACQUET_JUMP_COST
-- `games/racquet-sim.ts` ([!465L]) — createRacquetMatch, triggerRacquetShot, triggerRacquetJump
-- `games/racquet-types.ts` (377L) — RACQUET_SPORT_SPECS, BADMINTON_SPIRITS, RACQUET_STRIKE_COOLDOWN
+- `games/racquet-sim.ts` ([!497L]) — createRacquetMatch, triggerRacquetShot, triggerRacquetJump
+- `games/racquet-types.ts` (423L) — RACQUET_SPORT_SPECS, BADMINTON_SPIRITS, RACQUET_STRIKE_COOLDOWN
 - `games/ttt-engine.ts` (166L) — evaluateTttBoard, createTttState, applyTttMove
 - `games/uno-engine.ts` ([!499L]) — UNO_COLORS, createUnoDeck, createUnoLobby
 
@@ -208,6 +210,8 @@
 - `npc/town-npcs.ts` ([!473L]) — buildTownNpcs
 
 ### outdoors
+- `outdoors/badminton-arena-props.ts` (350L) — BWF_PAD_W, BWF_PAD_L, createBwfCourtTexture
+- `outdoors/badminton-arena.ts` (331L) — buildFullScaleBadmintonArena
 - `outdoors/basketball-arena-props.ts` ([!496L]) — ARENA_PAD_W, ARENA_PAD_L, createProArenaCourtTexture
 - `outdoors/basketball-arena.ts` (433L) — buildFullScaleBasketballArena
 - `outdoors/basketball-hooper-anim.ts` (289L) — animateArticulatedHooper, syncKurokoPairInto
@@ -430,10 +434,10 @@
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
 - `world-overlays.tsx` (443L) — resolveInteractPanel, WorldViewportControls
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
-- `world-racquet-hotbar.tsx` (377L) — WorldRacquetHotbar
-- `world-racquet-hud.tsx` (464L) — WorldRacquetHud
+- `world-racquet-hotbar.tsx` (392L) — WorldRacquetHotbar
+- `world-racquet-hud.tsx` ([!470L]) — WorldRacquetHud
 - `world-racquet-mobile-controls.tsx` (215L) — ShuttlecockIcon, SpiritIcon, WorldRacquetMobileControls
-- `world-racquet-setup.tsx` (349L) — WorldRacquetSetup
+- `world-racquet-setup.tsx` (392L) — WorldRacquetSetup
 - `world-roster-drawer.tsx` ([!477L]) — WorldRosterDrawer
 - `world-seven-atm-modal.tsx` (450L) — WorldSevenAtmModal
 - `world-seven-cliqq-data.ts` (243L) — CLIQQ_SERVICES, PROVIDERS_BY_SERVICE, CLIQQ_FEATURED_PICKS

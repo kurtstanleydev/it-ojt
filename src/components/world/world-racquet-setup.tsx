@@ -1,10 +1,13 @@
 "use client";
 
-import { Play, Snowflake, Sparkles, Trophy, Users, Wind, X, Zap } from "lucide-react";
+import { Camera, Play, Snowflake, Sparkles, Trophy, Users, Wind, X, Zap } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import {
   BADMINTON_SPIRITS,
+  type BadmintonDoublesRole,
+  type BadmintonFormat,
   type BadmintonSpiritId,
+  type RacquetCameraMode,
   type RacquetDifficulty,
   type RacquetMatchMode,
   type RacquetSport,
@@ -19,19 +22,33 @@ export interface WorldRacquetSetupProps {
   setupMode: RacquetMatchMode;
   setupDiff: RacquetDifficulty;
   setupSpirit: BadmintonSpiritId;
+  setupFormat?: BadmintonFormat;
+  setupDoublesRole?: BadmintonDoublesRole;
+  setupSkillsEnabled?: boolean;
+  setupCamera?: RacquetCameraMode;
   pendingHostName: string | null;
   onChangeMode: (mode: RacquetMatchMode) => void;
   onChangeDiff: (diff: RacquetDifficulty) => void;
   onChangeSpirit: (spirit: BadmintonSpiritId) => void;
+  onChangeFormat?: (fmt: BadmintonFormat) => void;
+  onChangeDoublesRole?: (role: BadmintonDoublesRole) => void;
+  onToggleSkills?: () => void;
+  onCycleCamera?: () => void;
   onJoinPvp: () => void;
   onStart: () => void;
   onExit: () => void;
 }
 
 const SPIRIT_META: Record<BadmintonSpiritId, { label: string; icon: ReactNode }> = {
-  curve: { label: "Curve", icon: <Wind className="h-4 w-4" aria-hidden="true" /> },
-  frost: { label: "Frost", icon: <Snowflake className="h-4 w-4" aria-hidden="true" /> },
-  slam: { label: "Slam", icon: <Zap className="h-4 w-4" aria-hidden="true" /> },
+  curve: { label: "Curve", icon: <Wind className="h-3.5 w-3.5" aria-hidden="true" /> },
+  frost: { label: "Frost", icon: <Snowflake className="h-3.5 w-3.5" aria-hidden="true" /> },
+  slam: { label: "Slam", icon: <Zap className="h-3.5 w-3.5" aria-hidden="true" /> },
+};
+
+const CAM_NAMES: Record<RacquetCameraMode, string> = {
+  dynamic: "Dynamic",
+  broadcast: "Broadcast",
+  "court-low": "Court-Low",
 };
 
 export function WorldRacquetSetup({
@@ -41,31 +58,37 @@ export function WorldRacquetSetup({
   setupMode,
   setupDiff,
   setupSpirit,
+  setupFormat = "1v1",
+  setupDoublesRole = "auto",
+  setupSkillsEnabled = false,
+  setupCamera = "dynamic",
   pendingHostName,
   onChangeMode,
   onChangeDiff,
   onChangeSpirit,
+  onChangeFormat,
+  onChangeDoublesRole,
+  onToggleSkills,
+  onCycleCamera,
   onJoinPvp,
   onStart,
   onExit,
 }: WorldRacquetSetupProps) {
   const isBadminton = sport === "badminton";
-  const activeSpirit =
-    BADMINTON_SPIRITS.find((s) => s.id === setupSpirit) ?? BADMINTON_SPIRITS[0]!;
+  const isDoubles = isBadminton && setupMode !== "pvp" && setupFormat === "2v2";
+  const activeSpirit = BADMINTON_SPIRITS.find((s) => s.id === setupSpirit) ?? BADMINTON_SPIRITS[0]!;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onExit();
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onExit(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onExit]);
 
-  const accentBorder = isBadminton ? "border-sky-500/80 bg-sky-500/12" : "border-emerald-500/80 bg-emerald-500/12";
-  const accentText = isBadminton ? "text-sky-400" : "text-emerald-400";
+  const accentBorder = isBadminton ? "border-teal-400/80 bg-teal-500/14" : "border-emerald-500/80 bg-emerald-500/12";
+  const accentText = isBadminton ? "text-teal-300" : "text-emerald-400";
   const ctaClass = isBadminton
-    ? "bg-sky-500 text-zinc-950 hover:bg-sky-400"
-    : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400";
+    ? "bg-teal-400 text-slate-950 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-teal-300"
+    : "bg-emerald-500 text-zinc-950 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-emerald-400";
 
   return (
     <div
@@ -73,277 +96,297 @@ export function WorldRacquetSetup({
       aria-modal="true"
       aria-label={`${title} Lobby`}
       className={cn(
-        "pointer-events-auto fixed inset-0 z-50 flex flex-col bg-[#0B0D10]/96 text-zinc-100",
-        uiFx.backdropBlur && "backdrop-blur-md",
+        "pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#070B14]/72 p-2.5 pt-[max(0.6rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))] sm:p-5",
+        uiFx.backdropBlur && "backdrop-blur-sm",
       )}
     >
-      {/* Top Court Command Bar */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex min-w-0 items-center gap-2">
+      <div className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/14 bg-[#0B0F18]/94 text-zinc-100 shadow-2xl">
+        {/* Compact Tournament Header */}
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5 sm:px-5 [@media(max-height:520px)]:py-1.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Trophy className={cn("h-4 w-4 shrink-0", accentText)} aria-hidden="true" />
-            <span className="truncate font-mono text-xs font-bold tracking-[0.14em] uppercase text-white sm:text-[13px]">
-              {title}
+            <span className="truncate font-mono text-xs font-extrabold tracking-[0.14em] uppercase text-white sm:text-[13px]">
+              {isBadminton ? "OJT BWF Pro Arena" : title}
+            </span>
+            <span className={cn("hidden rounded px-1.5 py-0.5 font-mono text-[10px] font-bold sm:inline", isBadminton ? "bg-teal-500/20 text-teal-300" : "bg-emerald-500/20 text-emerald-300")}>
+              {isBadminton ? (isDoubles ? "2V2 DOUBLES" : "1V1 SINGLES") : "KITCHEN COURT"}
             </span>
           </div>
-          <span className="hidden h-4 w-px bg-white/15 sm:block" />
-          <span className="hidden font-mono text-[11px] uppercase tracking-wider text-zinc-400 sm:inline">
-            {isBadminton ? "NW Meadow · Spirit Court" : "SE Meadow · Kitchen Court"}
-          </span>
-        </div>
 
-        <button
-          type="button"
-          onClick={onExit}
-          aria-label={`Close ${title} Lobby`}
-          className="inline-flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white active:scale-95 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:w-8"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </header>
+          <button
+            type="button"
+            onClick={onExit}
+            aria-label={`Close ${title} Lobby`}
+            className="inline-flex h-8 w-8 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10 [@media(hover:hover)_and_(pointer:fine)]:hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </header>
 
-      {/* Main 2-Column Court Split */}
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 sm:py-5 [@media(max-height:520px)]:py-2">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3">
-          {/* Left: Custom Overhead Court Blueprint */}
-          <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-7 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2">
-            {pendingHostName ? (
-              <div
-                className={cn(
-                  "flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 sm:px-4 sm:py-2.5",
-                  isBadminton ? "border-sky-500/45 bg-sky-500/12" : "border-emerald-500/45 bg-emerald-500/12",
-                )}
-              >
-                <span className="min-w-0 truncate text-xs font-semibold text-white">
-                  {pendingHostName} opened a 1v1 court
-                </span>
-                <button
-                  type="button"
-                  onClick={onJoinPvp}
-                  className={cn(
-                    "inline-flex h-8 shrink-0 touch-manipulation items-center rounded-lg px-3 font-mono text-[11px] font-bold uppercase active:scale-95",
-                    ctaClass,
-                  )}
-                >
-                  Join 1v1
-                </button>
-              </div>
-            ) : null}
-
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-              {isBadminton ? "Badminton Court Blueprint" : "Pickleball Court Blueprint"}
-            </p>
-
-            <div className="rounded-xl border border-white/12 bg-[#111419] p-3 sm:p-4 [@media(max-height:520px)]:p-2.5">
-              <div
-                className={cn(
-                  "flex h-32 items-center justify-center rounded-lg border p-2.5 sm:h-52 sm:p-3 [@media(max-height:520px)]:h-24",
-                  isBadminton ? "border-sky-500/20 bg-[#0C1D24]" : "border-emerald-500/20 bg-[#0D211B]",
-                )}
-              >
-                <svg viewBox="0 0 320 180" className="h-full w-full" aria-hidden="true">
-                  {/* Court surface */}
-                  <rect
-                    x="20"
-                    y="16"
-                    width="280"
-                    height="148"
-                    rx="4"
-                    fill={isBadminton ? "#0E4A5C" : "#115E48"}
-                    stroke="#FFFFFF"
-                    strokeOpacity="0.7"
-                    strokeWidth="2"
-                  />
-                  {isBadminton ? (
-                    <>
-                      {/* Singles sidelines + service lines */}
-                      <line x1="20" y1="32" x2="300" y2="32" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
-                      <line x1="20" y1="148" x2="300" y2="148" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
-                      <line x1="120" y1="16" x2="120" y2="164" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.5" />
-                      <line x1="200" y1="16" x2="200" y2="164" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.5" />
-                      <line x1="20" y1="90" x2="120" y2="90" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
-                      <line x1="200" y1="90" x2="300" y2="90" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
-                    </>
-                  ) : (
-                    <>
-                      {/* Pickleball NVZ Kitchen Zones */}
-                      <rect x="118" y="16" width="84" height="148" fill="#10B981" fillOpacity="0.22" />
-                      <line x1="118" y1="16" x2="118" y2="164" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="1.8" />
-                      <line x1="202" y1="16" x2="202" y2="164" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="1.8" />
-                      <line x1="20" y1="90" x2="118" y2="90" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="1.4" />
-                      <line x1="202" y1="90" x2="300" y2="90" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="1.4" />
-                      <text x="138" y="34" fill="#A7F3D0" fontSize="9" fontFamily="monospace" fontWeight="700">NVZ</text>
-                      <text x="167" y="34" fill="#A7F3D0" fontSize="9" fontFamily="monospace" fontWeight="700">NVZ</text>
-                    </>
-                  )}
-                  {/* Center Net */}
-                  <line x1="160" y1="12" x2="160" y2="168" stroke="#FFFFFF" strokeWidth="3" strokeDasharray="4 3" />
-                  {/* Players & Shuttle/Ball */}
-                  <circle cx="82" cy="96" r="8.5" fill={isBadminton ? "#38BDF8" : "#34D399"} stroke="#FFFFFF" strokeWidth="2" />
-                  <circle cx="238" cy="84" r="8.5" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="2" />
-                  <path d="M 92 92 Q 160 44 226 82" fill="none" stroke="#FACC15" strokeWidth="2" strokeDasharray="4 4" />
-                  <circle cx="160" cy="60" r="4.5" fill="#FACC15" />
-                </svg>
-              </div>
-              <div className="mt-3 flex items-center justify-between text-xs text-zinc-400">
-                <span>
-                  {isBadminton
-                    ? "Jump Smashes · Drop Shots · Spirit Ultimates"
-                    : "Dinks · Fast-Hands Kitchen Volleys · Spin Drives"}
-                </span>
-                <span className={cn("font-mono text-[11px]", accentText)}>
-                  {setupMode === "practice" ? "FREE RALLY" : "FIRST TO 7"}
-                </span>
-              </div>
+        {/* Streamlined 2-Column Body */}
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4 [@media(max-height:520px)]:py-2">
+          {pendingHostName ? (
+            <div className={cn("mb-3 flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2", isBadminton ? "border-teal-400/45 bg-teal-500/12" : "border-emerald-500/45 bg-emerald-500/12")}>
+              <span className="min-w-0 truncate text-xs font-semibold text-white">{pendingHostName} opened a 1v1 court</span>
+              <button type="button" onClick={onJoinPvp} className={cn("inline-flex h-7 shrink-0 touch-manipulation items-center rounded-lg px-3 font-mono text-[11px] font-bold uppercase active:scale-95", ctaClass)}>
+                Join 1v1
+              </button>
             </div>
-
-            {/* 3 Match Mode Cards */}
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-              {(
-                [
-                  { id: "practice", label: "Practice", sub: "Free Rally", icon: Sparkles },
-                  { id: "bot", label: "vs Bot", sub: "First to 7", icon: Trophy },
-                  { id: "pvp", label: "1v1 Online", sub: "Teammate", icon: Users },
-                ] as const
-              ).map(({ id, label, sub, icon: Icon }) => {
-                const active = setupMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onChangeMode(id)}
-                    className={cn(
-                      "flex min-w-0 touch-manipulation flex-col items-start rounded-xl border p-2.5 text-left transition-colors active:scale-[0.98] sm:p-3",
-                      active
-                        ? cn(accentBorder, "text-white")
-                        : "border-white/10 bg-[#111419] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
-                    )}
-                  >
-                    <Icon className={cn("h-4 w-4", accentText)} aria-hidden="true" />
-                    <span className="mt-1.5 w-full truncate text-xs font-bold sm:mt-2">{label}</span>
-                    <span className="mt-0.5 w-full truncate font-mono text-[9.5px] text-zinc-400 sm:text-[10px]">{sub}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Right: Difficulty & Spirit Power Cards */}
-          <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-6 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2.5 [@media(max-height:520px)]:border-l [@media(max-height:520px)]:border-white/10 [@media(max-height:520px)]:pl-3">
-            {setupMode === "bot" ? (
-              <section className="space-y-2">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                  Bot Difficulty
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: "casual", label: "Casual", sub: "Relaxed rallies" },
-                      { id: "pro", label: "Pro", sub: "Sharp smashes & drops" },
-                    ] as const
-                  ).map((d) => {
-                    const active = setupDiff === d.id;
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => onChangeDiff(d.id)}
-                        className={cn(
-                          "rounded-xl border px-3.5 py-2.5 text-left transition-colors active:scale-[0.98]",
-                          active
-                            ? cn(accentBorder, "text-white")
-                            : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25",
-                        )}
-                      >
-                        <p className="text-xs font-bold">{d.label}</p>
-                        <p className="font-mono text-[10px] text-zinc-400">{d.sub}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : null}
-
-            {isBadminton ? (
-              <section className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                    Spirit Power
-                  </p>
-                  <span className="font-mono text-[11px] text-sky-400">{activeSpirit.name}</span>
-                </div>
-                <div className="space-y-2">
-                  {BADMINTON_SPIRITS.map((sp) => {
-                    const active = setupSpirit === sp.id;
-                    return (
-                      <button
-                        key={sp.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => onChangeSpirit(sp.id)}
-                        className={cn(
-                          "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors active:scale-[0.99]",
-                          active
-                            ? "border-sky-500/80 bg-sky-500/12 text-white"
-                            : "border-white/10 bg-[#111419] text-zinc-300 hover:border-white/25",
-                        )}
-                      >
-                        <span className={cn("mt-0.5 shrink-0", active ? "text-sky-300" : "text-zinc-400")}>
-                          {SPIRIT_META[sp.id].icon}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold">{SPIRIT_META[sp.id].label} · {sp.name}</p>
-                          <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">{sp.desc}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : (
-              <section className="rounded-xl border border-white/10 bg-[#111419] p-4 space-y-2">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                  Kitchen Court Rules
-                </p>
-                <p className="text-xs leading-relaxed text-zinc-300">
-                  Control the Non-Volley Zone with soft dinks, angle drives down the line, and dive-save corner shots. First player to 7 points wins the match.
-                </p>
-              </section>
-            )}
-          </div>
-        </div>
-      </main>
-
-      {/* Pinned Bottom Launch Bar */}
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
-        <div className="min-w-0 truncate font-mono text-xs text-zinc-300">
-          <span className="font-semibold text-white">{title}</span>
-          <span className="mx-2 text-zinc-600">/</span>
-          <span className={accentText}>
-            {setupMode === "practice" ? "Free Rally" : setupMode === "pvp" ? "1v1 Online" : `vs ${setupDiff.toUpperCase()} Bot`}
-          </span>
-          {isBadminton ? (
-            <span className="hidden sm:inline">
-              <span className="mx-2 text-zinc-600">/</span>
-              <span className="text-zinc-400">{SPIRIT_META[setupSpirit].label} Spirit</span>
-            </span>
           ) : null}
-        </div>
 
-        <button
-          type="button"
-          onClick={onStart}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-5 font-mono text-xs font-bold uppercase tracking-wider transition-colors active:scale-[0.98]",
-            ctaClass,
-          )}
-        >
-          <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-          {setupMode === "pvp" ? "Open Lobby" : "Start Match"}
-        </button>
-      </footer>
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12 md:gap-4 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3">
+            {/* Left: Mode Cards + Court Blueprint + Quick Settings */}
+            <div className="min-w-0 space-y-2.5 md:col-span-6 [@media(max-height:520px)]:col-span-6">
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "bot", label: "Play Now", sub: "vs Pro AI", icon: Trophy },
+                    { id: "pvp", label: "Online", sub: "1v1 PvP", icon: Users },
+                    { id: "practice", label: "Practice", sub: "Free Rally", icon: Sparkles },
+                  ] as const
+                ).map(({ id, label, sub, icon: Icon }) => {
+                  const active = setupMode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onChangeMode(id)}
+                      className={cn(
+                        "flex min-w-0 touch-manipulation flex-col items-start rounded-xl border p-2 text-left transition-colors active:scale-[0.98] sm:p-2.5",
+                        active ? cn(accentBorder, "text-white") : "border-white/10 bg-white/[0.03] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
+                      )}
+                    >
+                      <Icon className={cn("h-3.5 w-3.5", accentText)} aria-hidden="true" />
+                      <span className="mt-1 w-full truncate text-xs font-bold">{label}</span>
+                      <span className="w-full truncate font-mono text-[9.5px] text-zinc-400">{sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Regulation Court Blueprint (Shows 2v2 Doubles Formation!) */}
+              <div className="rounded-xl border border-white/10 bg-[#111622] p-2.5">
+                <div className={cn("flex h-28 items-center justify-center rounded-lg border p-1.5 sm:h-36 [@media(max-height:520px)]:h-20", isBadminton ? "border-teal-500/25 bg-[#0C1D24]" : "border-emerald-500/20 bg-[#0D211B]")}>
+                  <svg viewBox="0 0 320 180" className="h-full w-full" aria-hidden="true">
+                    <rect x="20" y="16" width="280" height="148" rx="4" fill={isBadminton ? "#0F766E" : "#115E48"} stroke="#FFFFFF" strokeOpacity="0.8" strokeWidth="2" />
+                    {isBadminton ? (
+                      <>
+                        <line x1="20" y1="30" x2="300" y2="30" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
+                        <line x1="20" y1="150" x2="300" y2="150" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
+                        <line x1="120" y1="16" x2="120" y2="164" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.5" />
+                        <line x1="200" y1="16" x2="200" y2="164" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.5" />
+                        <line x1="20" y1="90" x2="120" y2="90" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
+                        <line x1="200" y1="90" x2="300" y2="90" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.2" />
+                      </>
+                    ) : (
+                      <>
+                        <rect x="118" y="16" width="84" height="148" fill="#10B981" fillOpacity="0.22" />
+                        <line x1="118" y1="16" x2="118" y2="164" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="1.8" />
+                        <line x1="202" y1="16" x2="202" y2="164" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="1.8" />
+                      </>
+                    )}
+                    <line x1="160" y1="12" x2="160" y2="168" stroke="#FFFFFF" strokeWidth="3" strokeDasharray="4 3" />
+                    {isDoubles ? (
+                      <>
+                        <circle cx="82" cy="60" r="8" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.8" />
+                        <circle cx="106" cy="120" r="8" fill="#0EA5E9" stroke="#FFFFFF" strokeWidth="1.8" />
+                        <circle cx="238" cy="60" r="8" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="1.8" />
+                        <circle cx="214" cy="120" r="8" fill="#E11D48" stroke="#FFFFFF" strokeWidth="1.8" />
+                      </>
+                    ) : (
+                      <>
+                        <circle cx="84" cy="94" r="8.5" fill={isBadminton ? "#38BDF8" : "#34D399"} stroke="#FFFFFF" strokeWidth="2" />
+                        <circle cx="236" cy="86" r="8.5" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="2" />
+                      </>
+                    )}
+                    <path d="M 94 90 Q 160 44 226 84" fill="none" stroke="#FACC15" strokeWidth="2" strokeDasharray="4 4" />
+                    <circle cx="160" cy="60" r="4.5" fill="#FACC15" />
+                  </svg>
+                </div>
+
+                {/* Quick Camera + Optional Signature Skills Toggle */}
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {onCycleCamera ? (
+                    <button
+                      type="button"
+                      onClick={onCycleCamera}
+                      className="flex h-8 items-center justify-between rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[10px] font-semibold text-zinc-200 transition-colors active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10"
+                    >
+                      <span className="flex items-center gap-1.5 text-zinc-400">
+                        <Camera className="h-3 w-3 text-teal-300" aria-hidden="true" /> Cam
+                      </span>
+                      <span className="font-bold text-white">{CAM_NAMES[setupCamera]}</span>
+                    </button>
+                  ) : null}
+                  {isBadminton && onToggleSkills ? (
+                    <button
+                      type="button"
+                      onClick={onToggleSkills}
+                      className={cn(
+                        "flex h-8 items-center justify-between rounded-lg border px-2.5 font-mono text-[10px] font-semibold transition-colors active:scale-95",
+                        setupSkillsEnabled
+                          ? "border-amber-400/55 bg-amber-500/15 text-amber-200"
+                          : "border-teal-400/40 bg-teal-500/12 text-teal-200",
+                      )}
+                    >
+                      <span className="text-zinc-300">Skills</span>
+                      <span className="font-bold">{setupSkillsEnabled ? "On (Spirits)" : "Off (Pure BWF)"}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Format (1v1/2v2), Doubles Role, Difficulty & Optional Spirits */}
+            <div className="min-w-0 space-y-2.5 md:col-span-6 [@media(max-height:520px)]:col-span-6">
+              {isBadminton && setupMode !== "pvp" && onChangeFormat ? (
+                <div>
+                  <p className="mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                    Match Format
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: "1v1", label: "1v1 Singles", desc: "Pure tactical duel" },
+                        { id: "2v2", label: "2v2 Doubles", desc: "BWF Front/Back rotation" },
+                      ] as const
+                    ).map((f) => {
+                      const active = setupFormat === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => onChangeFormat(f.id)}
+                          className={cn(
+                            "rounded-xl border px-3 py-2 text-left transition-colors active:scale-[0.98]",
+                            active ? cn(accentBorder, "text-white") : "border-white/10 bg-white/[0.03] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
+                          )}
+                        >
+                          <p className="text-xs font-bold">{f.label}</p>
+                          <p className="truncate text-[10.5px] text-zinc-400">{f.desc}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {isDoubles && onChangeDoublesRole ? (
+                <div>
+                  <p className="mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                    Doubles Rotation Role
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "auto", label: "Auto BWF" },
+                        { id: "front", label: "Front Net" },
+                        { id: "back", label: "Back Smash" },
+                      ] as const
+                    ).map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        aria-pressed={setupDoublesRole === r.id}
+                        onClick={() => onChangeDoublesRole(r.id)}
+                        className={cn(
+                          "h-8 rounded-lg border font-mono text-[10.5px] font-bold transition-colors active:scale-95",
+                          setupDoublesRole === r.id ? cn(accentBorder, "text-white") : "border-white/10 bg-white/[0.03] text-zinc-400 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
+                        )}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {setupMode === "bot" ? (
+                <div>
+                  <p className="mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                    AI Difficulty
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(["casual", "pro"] as const).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        aria-pressed={setupDiff === d}
+                        onClick={() => onChangeDiff(d)}
+                        className={cn(
+                          "h-9 rounded-xl border font-mono text-xs font-bold uppercase transition-colors active:scale-95",
+                          setupDiff === d ? cn(accentBorder, "text-white") : "border-white/10 bg-white/[0.03] text-zinc-300 [@media(hover:hover)_and_(pointer:fine)]:hover:border-white/25",
+                        )}
+                      >
+                        {d === "casual" ? "Casual" : "BWF Pro"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {isBadminton && setupSkillsEnabled ? (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Signature Spirit</p>
+                    <span className="font-mono text-[10px] font-semibold" style={{ color: activeSpirit.colorHex }}>{activeSpirit.desc}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {BADMINTON_SPIRITS.map((sp) => {
+                      const active = setupSpirit === sp.id;
+                      const m = SPIRIT_META[sp.id];
+                      return (
+                        <button
+                          key={sp.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => onChangeSpirit(sp.id)}
+                          className={cn(
+                            "flex items-center justify-center gap-1.5 rounded-xl border py-2 font-mono text-xs font-bold transition-colors active:scale-95",
+                            active ? "border-amber-400/70 bg-amber-500/15 text-white" : "border-white/10 bg-white/[0.03] text-zinc-300",
+                          )}
+                        >
+                          <span style={{ color: sp.colorHex }}>{m.icon}</span>
+                          <span>{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : isBadminton ? (
+                <div className="rounded-xl border border-teal-500/20 bg-teal-500/8 px-3 py-2 text-[11px] text-teal-100/90">
+                  <span className="font-mono font-bold text-teal-300">PURE BWF MODE:</span> Authentic shuttlecock air drag, net-cord tumbles, jump smashes & footwork hit quality. Toggle <span className="font-mono font-semibold">Skills</span> above to add Spirits & Awakening.
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </main>
+
+        {/* Pinned Launch Footer */}
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#080B12] px-4 py-2.5 sm:px-5 [@media(max-height:520px)]:py-1.5">
+          <div className="min-w-0 truncate font-mono text-[11px] text-zinc-300">
+            <span className="font-bold text-white">{isBadminton ? (isDoubles ? "2v2 Doubles" : "1v1 Singles") : title}</span>
+            <span className="mx-1.5 text-zinc-600">·</span>
+            <span className={accentText}>{setupMode === "bot" ? (setupDiff === "pro" ? "BWF Pro AI" : "Casual AI") : setupMode.toUpperCase()}</span>
+            {isBadminton ? (
+              <>
+                <span className="mx-1.5 text-zinc-600">·</span>
+                <span className="text-zinc-400">{setupSkillsEnabled ? "Skills On" : "Pure BWF"}</span>
+              </>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={onStart}
+            className={cn("inline-flex h-9 shrink-0 touch-manipulation items-center gap-2 rounded-xl px-5 font-mono text-xs font-black tracking-wider uppercase shadow-lg transition-colors active:scale-[0.97]", ctaClass)}
+          >
+            <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            <span>Serve</span>
+          </button>
+        </footer>
+      </div>
     </div>
   );
 }
