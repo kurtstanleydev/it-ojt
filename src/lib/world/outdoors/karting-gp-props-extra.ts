@@ -24,6 +24,7 @@ import {
   MAX_KART_SPRING_TRAPS,
 } from "@/lib/world/vehicles/kart-items";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
+import { getKartChassisSpec } from "@/lib/world/vehicles/kart-roster";
 
 export interface GpExtraPropsHandles {
   readonly sync: (frame: KartRaceLiveFrame, tSec: number) => void;
@@ -447,17 +448,18 @@ export function createGpExtraPropsController(
       const showWave = !isPotatoQuality(quality) && ((waveAge >= 0 && waveAge < 0.72) || frame.items.abilityActiveTimer > 0);
       abilityWaveMesh.visible = showWave;
       if (showWave) {
+        const spec = getKartChassisSpec(frame.kartId);
         abilityWaveMesh.position.set(frame.player.x, frame.player.elevationY + 0.24 + frame.player.hopY, frame.player.z);
         abilityWaveMesh.rotation.z = -tSec * 5.2;
         if (waveAge >= 0 && waveAge < 0.72) {
           const u = waveAge / 0.72;
           abilityWaveMesh.scale.setScalar(1.0 + u * 4.8);
           abilityWaveMat.opacity = Math.max(0.08, (1 - u) * 0.88);
-          abilityWaveMat.color.setHex(0xfacc15);
+          abilityWaveMat.color.set(spec.accentHex);
         } else {
           abilityWaveMesh.scale.setScalar(1.18 + Math.sin(tSec * 12) * 0.14);
           abilityWaveMat.opacity = 0.48;
-          abilityWaveMat.color.setHex(0x38bdf8);
+          abilityWaveMat.color.set(spec.bodyHex);
         }
       }
     },

@@ -1230,4 +1230,84 @@ describe("Karting GP Mario-Kart Item Box FX & Wall/Car Collision Dizzy Spinouts"
     expect(bajaRace.airVy).toBeGreaterThan(12.5); // 11.4 * 1.26 Baja Buggy jumpMult!
     expect(bajaRace.eventBanner).toBe("MEGA CANNON!");
   });
+
+  it("gives all 14 chassis mechanically distinct Signature Superpowers", () => {
+    const banners = new Set<string>();
+    for (const id of KART_CHASSIS_IDS) {
+      const st = createKartRaceState({ mode: "gp", trackId: "ojt-international", kartId: id });
+      st.status = "racing";
+      st.abilityCharge = 1.0;
+      // Place rival 0 slightly ahead within range for combat/freeze/siphon/stomp checks
+      const rv = st.rivals[0]!;
+      rv.x = st.x + Math.sin(st.yaw) * 8;
+      rv.z = st.z + Math.cos(st.yaw) * 8;
+      rv.speedKph = 90;
+      const startX = st.x;
+      const startZ = st.z;
+      expect(activatePlayerKartAbility(st), `${id} ability activates`).toBe(true);
+      expect(st.abilityCharge).toBe(0);
+      expect(st.vfxEventSeq).toBeGreaterThan(0);
+      expect(st.eventBanner).toBeTruthy();
+      banners.add(st.eventBanner!);
+
+      if (id === "apex-f1") expect(st.shells.some((s) => s.active)).toBe(true);
+      if (id === "drift-gt") {
+        expect(st.oilBombs.some((o) => o.active)).toBe(true);
+        expect(st.turboStage).toBe(3);
+      }
+      if (id === "jeepney-turbo") {
+        expect(st.megaTimer).toBeGreaterThan(3);
+        expect(st.shieldTimer).toBeGreaterThan(3);
+      }
+      if (id === "cyber-blade") {
+        expect(st.fakeBoxes.some((f) => f.active)).toBe(true);
+        expect(st.cloakTimer).toBeGreaterThan(2);
+        expect(Math.hypot(st.x - startX, st.z - startZ)).toBeGreaterThan(15);
+      }
+      if (id === "baja-buggy") {
+        expect(st.airVy).toBeGreaterThan(8);
+        expect(st.springTraps.filter((s) => s.active).length).toBeGreaterThanOrEqual(2);
+      }
+      if (id === "neon-hypercar") {
+        expect(st.hyperJetTimer).toBeGreaterThan(2);
+        expect(st.coins).toBe(3);
+      }
+      if (id === "rally-evo") expect(st.bananas.filter((b) => b.active).length).toBeGreaterThanOrEqual(3);
+      if (id === "toda-trike") {
+        expect(st.magnetTimer).toBeGreaterThan(5);
+        expect(st.coins).toBe(2);
+        expect(st.bananas.some((b) => b.active)).toBe(true);
+      }
+      if (id === "muscle-v8") {
+        expect(st.vfxEventKind).toBe("boomerang");
+        expect(rv.spinOutTimer).toBeGreaterThan(0);
+      }
+      if (id === "hover-glider") {
+        expect(st.airVy).toBeGreaterThan(9);
+        const vyBefore = st.airVy;
+        stepKartRace(st, { throttle: 1, brake: 0, drift: 0, steer: 0 }, 0.05, 100);
+        // Low-gravity glide loses < 0.45 m/s over 0.05s (vs 0.925 m/s normal gravity)
+        expect(vyBefore - st.airVy).toBeLessThan(0.45);
+      }
+      if (id === "formula-e") {
+        expect(st.vfxEventKind).toBe("zap");
+        expect(rv.freezeTimer).toBeGreaterThan(2.5);
+        expect(st.shieldTimer).toBeGreaterThan(2.5);
+      }
+      if (id === "monster-rig") {
+        expect(st.megaTimer).toBeGreaterThan(3);
+        expect(rv.airVy).toBeGreaterThan(7);
+      }
+      if (id === "samurai-bike") {
+        expect(st.cloakTimer).toBeGreaterThan(2.5);
+        expect(st.shells.some((s) => s.active)).toBe(true);
+      }
+      if (id === "sari-cart") {
+        expect(st.fireworks.filter((f) => f.active).length).toBeGreaterThanOrEqual(2);
+        expect(st.fakeBoxes.some((f) => f.active)).toBe(true);
+        expect(rv.inkedTimer).toBeGreaterThan(2);
+      }
+    }
+    expect(banners.size).toBe(14);
+  });
 });

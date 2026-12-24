@@ -260,7 +260,8 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       triggerBanner(state, "JUMP TRICK!", 0.85);
     }
     state.airY += state.airVy * dt;
-    state.airVy -= (brake > 0.35 && state.airY > 0.35 ? 34.0 : 18.5) * dt;
+    const airGravity = brake > 0.35 && state.airY > 0.35 ? 34.0 : (state.kartId === "hover-glider" && state.abilityActiveTimer > 0 ? 6.8 : 18.5);
+    state.airVy -= airGravity * dt;
     if (state.airY <= 0) {
       state.airY = 0; state.airVy = 0;
       const didTrick = state.trickActive;
@@ -288,7 +289,8 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
       state.driftBlend = Math.min(1, state.driftBlend + dt * 6.5);
       const sameDir = rawSteer * state.driftDir > 0.15 ? 1.2 : 0.78;
       const surfaceDriftBonus = state.activeSurfaceZone === "cobble-rumble" ? 1.18 : state.activeSurfaceZone === "ice-wet" ? 1.22 : 1.0;
-      state.driftCharge = Math.min(1, state.driftCharge + dt * 0.72 * sameDir * chassis.driftMult * surfaceDriftBonus);
+      const driftAbilityMult = state.kartId === "drift-gt" && state.abilityActiveTimer > 0 ? 2.0 : 1.0;
+      state.driftCharge = Math.min(1, state.driftCharge + dt * 0.72 * sameDir * chassis.driftMult * surfaceDriftBonus * driftAbilityMult);
       state.turboStage = state.driftCharge >= 0.99 ? 3 : state.driftCharge >= 0.75 ? 2 : state.driftCharge >= 0.42 ? 1 : 0;
     }
   } else {
@@ -349,7 +351,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
   if (boostActive && !isSpinLocked) {
     state.speedKph += (maxKph - state.speedKph) * Math.min(1, dt * 6.8);
   } else if (throttle > 0.05 && !isSpinLocked) {
-    const accel = (state.inGravel ? 17 : state.offTrack ? 24 : 48) * chassis.accelMult;
+    const accel = (state.inGravel ? 17 : state.offTrack ? 24 : 48) * chassis.accelMult * (state.kartId === "rally-evo" && state.abilityActiveTimer > 0 ? 1.4 : 1);
     const decelOverCap = state.inGravel && state.starTimer <= 0 ? 58 : 34;
     state.speedKph = state.speedKph < maxKph ? Math.min(maxKph, state.speedKph + accel * throttle * dt) : Math.max(maxKph, state.speedKph - decelOverCap * dt);
   } else if (brake > 0.05 && !isSpinLocked) {
@@ -369,7 +371,7 @@ export function stepKartRace(state: KartRaceState, input: KartRaceInput, rawDt: 
     state.yaw += state.driftDir * (1.02 * chassis.steerMult * state.driftBlend) * mod * brakeBite * dt;
     state.visualSlip += (state.driftDir * (0.24 + 0.07 * Math.max(0, steerAlign)) * chassis.driftSlipMult * iceSlip - state.visualSlip) * Math.min(1, dt * 7.5);
   } else {
-    const highSpeedUndersteer = Math.max(0.68, 1 - Math.max(0, state.speedKph - 62) * 0.008);
+    const highSpeedUndersteer = state.kartId === "apex-f1" && state.abilityActiveTimer > 0 ? 1.22 : Math.max(0.68, 1 - Math.max(0, state.speedKph - 62) * 0.008);
     state.yaw += state.smoothedSteer * 1.62 * chassis.steerMult * highSpeedUndersteer * (state.inGravel ? 0.74 : 1) * speedNorm * (state.speedKph >= -0.1 ? 1 : -1) * dt;
     state.visualSlip += (0 - state.visualSlip) * Math.min(1, dt * (state.activeSurfaceZone === "ice-wet" ? 4.2 : 8.5));
   }

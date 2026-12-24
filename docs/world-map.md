@@ -260,7 +260,7 @@
 - `outdoors/karting-gp-fx.ts` (388L) — evalItemBoxRespawnScale, createExtrudedQuestionMarkGeometry, createGpItemBoxVisuals
 - `outdoors/karting-gp-item-vfx.ts` (236L) — createGpItemVfxController
 - `outdoors/karting-gp-nonlinear-props.ts` (223L) — createGpNonLinearPropsController
-- `outdoors/karting-gp-props-extra.ts` ([!465L]) — createGpExtraPropsController
+- `outdoors/karting-gp-props-extra.ts` ([!467L]) — createGpExtraPropsController
 - `outdoors/karting-gp-props.ts` (452L) — createGpTrackPropsController
 - `outdoors/karting-gp-textures.ts` (378L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
 - `outdoors/karting-models.ts` (424L) — makeBoostPadTexture, buildSculptedGoKartMesh, poseSculptedGoKartRig
@@ -347,7 +347,7 @@
 - `textures/texture-helpers.ts` (93L) — hash2d, makeCanvasTexture, drawWrapped
 
 ### vehicles
-- `vehicles/kart-abilities.ts` (142L) — activateKartSignatureAbility
+- `vehicles/kart-abilities.ts` (274L) — activateKartSignatureAbility
 - `vehicles/kart-collisions.ts` (421L) — computeEasedSpinYaw, computeDizzyIntensity, triggerPlayerSpinOut
 - `vehicles/kart-gameplay-craft.ts` (250L) — updateIncomingThreatAndParryWindow, tryParryIncomingThreat, stepWrongWayAndStuckRescue
 - `vehicles/kart-gp-course-profiles.ts` (137L) — KART_COURSE_PROFILES, getKartCourseProfile
@@ -358,7 +358,7 @@
 - `vehicles/kart-gp-tracks.ts` (363L) — KART_TRACK_IDS, KART_TRACK_CATALOG, getKartTrackSpec
 - `vehicles/kart-intro-montage.ts` (137L) — computeKartIntroCameraInto, applyKartIntroMontageCamera
 - `vehicles/kart-items.ts` ([!495L]) — KART_ROULETTE_DURATION_SEC, KART_ITEM_ROULETTE_CYCLE, KART_ITEM_LABELS
-- `vehicles/kart-physics.ts` ([!490L]) — createKartRaceState, activatePlayerKartItem, activatePlayerKartAbility
+- `vehicles/kart-physics.ts` ([!492L]) — createKartRaceState, activatePlayerKartItem, activatePlayerKartAbility
 - `vehicles/kart-powerups.ts` (432L) — findRaceLeaderId, activateKartPowerItem, stepKartCoins
 - `vehicles/kart-race-init.ts` (312L) — createKartRaceStateImpl, stepKartBoxesAndPads, stepAllRivalsAndBumps
 - `vehicles/kart-rivals-ai.ts` (463L) — createInitialRivals, resolveRivalPackSpacing, stepRivalKart
