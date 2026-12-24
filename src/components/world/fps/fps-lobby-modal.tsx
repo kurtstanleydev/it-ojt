@@ -104,9 +104,19 @@ export function FpsLobbyModal({
   });
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-[60] flex flex-col overflow-hidden bg-[#0B0D10]/94 text-zinc-100 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Tactical Arena Lobby"
+      onClick={onClose}
+      className="pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center bg-[#070B14]/72 p-2.5 pt-[max(0.6rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))] pl-[max(0.6rem,env(safe-area-inset-left))] pr-[max(0.6rem,env(safe-area-inset-right))] sm:p-5 [@media(max-height:520px)]:p-1.5"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/14 bg-[#0B0F18]/96 text-zinc-100 shadow-2xl [@media(max-height:520px)]:max-h-[96dvh]"
+      >
       {/* Top Command Bar — flat hairlines, underline active tabs, compact in landscape */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#08090C]/90 px-3 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0F18] px-4 sm:px-5">
         <div className="flex min-w-0 items-center gap-2 sm:gap-6">
           <div className="flex shrink-0 items-center gap-2 py-2.5 [@media(max-height:520px)]:py-1.5">
             <Crosshair className="h-4 w-4 text-amber-400" />
@@ -449,6 +459,7 @@ export function FpsLobbyModal({
           </button>
         </div>
       </footer>
+      </div>
     </div>
   );
 }

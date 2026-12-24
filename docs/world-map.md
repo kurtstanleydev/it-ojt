@@ -392,18 +392,18 @@
 - `world-basketball-hud.tsx` ([!485L]) — WorldBasketballHud
 - `world-basketball-multiplayer.tsx` (349L) — WorldBasketballMultiplayer
 - `world-basketball-scorebug.tsx` (300L) — BasketballScorebug, BasketballDesktopActionBar
-- `world-basketball-setup.tsx` (367L) — BasketballPreMatchSetup
+- `world-basketball-setup.tsx` (368L) — BasketballPreMatchSetup
 - `world-basketball-style-bar.tsx` (457L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
-- `world-boxing-setup.tsx` (324L) — BoxingPreMatchSetup
+- `world-boxing-setup.tsx` (327L) — BoxingPreMatchSetup
 - `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (303L) — WorldCorkboardPanel
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
 - `world-desk-panel.tsx` (464L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
-- `world-game-launcher.tsx` (122L) — GameSettingRow, GameSegmentedControl, GameOpenInviteBanner
+- `world-game-launcher.tsx` (123L) — GameSettingRow, GameSegmentedControl, GameOpenInviteBanner
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
 - `world-hud.tsx` ([!486L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
@@ -415,7 +415,7 @@
 - `world-kart-hud.tsx` (462L) — WorldKartHud
 - `world-kart-item-art.tsx` (337L) — ITEM_FRAME_TONE, KartPowerItemArt
 - `world-kart-item-roulette.tsx` (342L) — WorldKartItemRoulette
-- `world-kart-setup.tsx` (450L) — WorldKartSetup
+- `world-kart-setup.tsx` (453L) — WorldKartSetup
 - `world-kart-winner-montage.tsx` (254L) — WorldKartWinnerMontage
 - `world-live-chatbox.tsx` (400L) — countUnreadChatEntries, WorldLiveChatbox
 - `world-mailbox-panel.tsx` (190L) — WorldMailboxPanel
@@ -446,7 +446,7 @@
 - `world-racquet-hotbar.tsx` (392L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` ([!470L]) — WorldRacquetHud
 - `world-racquet-mobile-controls.tsx` (215L) — ShuttlecockIcon, SpiritIcon, WorldRacquetMobileControls
-- `world-racquet-setup.tsx` (392L) — WorldRacquetSetup
+- `world-racquet-setup.tsx` (393L) — WorldRacquetSetup
 - `world-roster-drawer.tsx` ([!477L]) — WorldRosterDrawer
 - `world-seven-atm-modal.tsx` (450L) — WorldSevenAtmModal
 - `world-seven-cliqq-data.ts` (243L) — CLIQQ_SERVICES, PROVIDERS_BY_SERVICE, CLIQQ_FEATURED_PICKS
@@ -488,7 +488,7 @@
 - `fps/fps-icons.tsx` (222L) — FpsWeaponIcon, FpsFireIcon, FpsScopeIcon
 - `fps/fps-leaderboard-panel.tsx` (360L) — FpsPlayerFaceAvatar, FpsLeaderboardPanel
 - `fps/fps-lobby-loadout-tab.tsx` (213L) — FpsLobbyLoadoutTab
-- `fps/fps-lobby-modal.tsx` (454L) — FpsLobbyModal
+- `fps/fps-lobby-modal.tsx` ([!465L]) — FpsLobbyModal
 - `fps/fps-map-blueprint.tsx` (139L) — FpsMapBlueprint
 - `fps/fps-mobile-controls.tsx` (452L) — FpsMobileControls
 - `fps/fps-pause-menu.tsx` (94L) — FpsPauseMenu

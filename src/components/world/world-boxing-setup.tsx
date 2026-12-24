@@ -61,13 +61,15 @@ export function BoxingPreMatchSetup({
       role="dialog"
       aria-modal="true"
       aria-label="Boxing Ring Fight Night Lobby"
-      className={cn(
-        "pointer-events-auto fixed inset-0 z-50 flex flex-col bg-[#0B0D10]/96 text-zinc-100",
-        uiFx.backdropBlur && "backdrop-blur-md",
-      )}
+      onClick={onExit}
+      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#070B14]/72 p-2.5 pt-[max(0.6rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))] pl-[max(0.6rem,env(safe-area-inset-left))] pr-[max(0.6rem,env(safe-area-inset-right))] sm:p-5 [@media(max-height:520px)]:p-1.5"
     >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/14 bg-[#0B0F18]/96 text-zinc-100 shadow-2xl [@media(max-height:520px)]:max-h-[96dvh]"
+      >
       {/* Top Fight Night Header */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0D10] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B0F18] px-4 py-2.5 sm:px-5 [@media(max-height:520px)]:py-1.5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <Swords className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
@@ -104,8 +106,8 @@ export function BoxingPreMatchSetup({
       </header>
 
       {/* Main 2-Column Fight Card Split */}
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 sm:py-5 [@media(max-height:520px)]:py-2">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-5 sm:py-4 [@media(max-height:520px)]:py-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5 [@media(max-height:520px)]:grid-cols-12 [@media(max-height:520px)]:gap-3">
           {/* Left: Overhead Ring Blueprint & Tale-of-the-Tape */}
           <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-7 [@media(max-height:520px)]:col-span-6 [@media(max-height:520px)]:space-y-2">
             {pendingPvpHost ? (
@@ -303,7 +305,7 @@ export function BoxingPreMatchSetup({
       </main>
 
       {/* Pinned Bottom Launch Bar */}
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0D10] px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 [@media(max-height:520px)]:py-1.5">
+      <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0B0F18] px-4 py-2.5 sm:px-5 [@media(max-height:520px)]:py-1.5">
         <div className="min-w-0 truncate font-mono text-xs text-zinc-300">
           <span className="font-semibold text-white">{mode === "bot" ? `vs ${opp.label} Bot` : "1v1 Online"}</span>
           <span className="mx-2 text-zinc-600">/</span>
@@ -319,6 +321,7 @@ export function BoxingPreMatchSetup({
           {mode === "bot" ? "Enter Ring" : "Open Lobby"}
         </button>
       </footer>
+      </div>
     </div>
   );
 }
