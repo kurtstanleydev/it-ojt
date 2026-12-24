@@ -21,6 +21,12 @@ import {
   generateRandomMotorcycleFleet,
   type BuiltMotorcycle,
 } from "@/lib/world/outdoors/street-motorcycles";
+import {
+  evaluateSmartTrafficGuidance,
+  getTrafficDimensions,
+  type TrafficAgentSnapshot,
+  type TrafficGuidanceOut,
+} from "@/lib/world/outdoors/traffic-ai";
 import { from3dX, from3dZ } from "@/lib/world/three-room";
 import type { WorldGraphicsQuality, WorldZoneId } from "@/lib/world/types";
 
@@ -81,6 +87,7 @@ export interface RoamingMotoAgent {
   currentSpeed: number;
   readonly cruiseSpeed: number;
   readonly baseLaneOffset: number;
+  dynamicLaneOffset: number;
   readonly highOnly: boolean;
   lastX3d: number;
   lastZ3d: number;
@@ -95,7 +102,7 @@ export interface RoamingMotoAgent {
 const EXTRA_JEEP_CONFIGS: ReadonlyArray<{
   livery: JeepneyLiveryId; loopIdx: 1 | 3 | 4; frac: number; speed: number; balancedOnly: boolean;
 }> = [
-  { livery: "patok-chrome", loopIdx: 1, frac: 0.36, speed: 6.4, balancedOnly: false },
+  { livery: "patok-chrome", loopIdx: 1, frac: 0.54, speed: 6.4, balancedOnly: false },
   { livery: "sarao-classic", loopIdx: 3, frac: 0.18, speed: 8.6, balancedOnly: true },
   { livery: "fiesta-gold", loopIdx: 4, frac: 0.64, speed: 8.2, balancedOnly: true },
 ];
@@ -141,6 +148,7 @@ function buildOneRoamingMotoAgent(
     distance: ((idx * 0.31 + 0.14) % 1) * lp.totalLength,
     currentSpeed: speed, cruiseSpeed: speed,
     baseLaneOffset: loopIdx === 0 || loopIdx === 3 ? 0.3 : -0.28,
+    dynamicLaneOffset: 0,
     highOnly, lastX3d: 0, lastZ3d: 0, lastYaw: 0, conflictHoldSec: 0,
     speechText: null, speechUntilMs: 0, pendingReplyText: null, pendingReplyAtMs: 0,
   };
@@ -176,8 +184,10 @@ export function syncRoamingMotoPose(
 ): void {
   const lp = loops[m.loopIdx]!;
   sampleRoadLoop(lp, m.distance, sample);
-  const weave = m.isKamote && speed > 1.2 ? Math.sin(nowSec * 3.1 + m.distance * 0.22) * 0.85 : 0;
-  const laneOff = m.baseLaneOffset + weave;
+  const weave = m.isKamote && speed > 1.2 && Math.abs(m.dynamicLaneOffset) < 0.15
+    ? Math.sin(nowSec * 3.1 + m.distance * 0.22) * 0.52
+    : 0;
+  const laneOff = m.baseLaneOffset + m.dynamicLaneOffset + weave;
   m.lastX3d = sample.x + Math.cos(sample.yaw) * laneOff;
   m.lastZ3d = sample.z - Math.sin(sample.yaw) * laneOff;
   m.lastYaw = sample.yaw;
@@ -365,6 +375,14 @@ export function applyExtraJeepneysSky(
   }
 }
 
+const extraJeepGuidanceScratch: TrafficGuidanceOut = {
+  targetSpeed: 0,
+  braking: false,
+  blockedAhead: false,
+  desiredLaneShift: 0,
+  leadId: null,
+};
+
 export function stepExtraRoamingJeepneys(
   jeeps: readonly ExtraRoamingJeepAgent[],
   loops: readonly PrecomputedRoadLoop[],
@@ -378,7 +396,9 @@ export function stepExtraRoamingJeepneys(
   baseTailIntensity = 0.45,
   stopMarkersByLoop?: readonly (readonly SignalStopMarker[])[],
   cullDistSq = Number.POSITIVE_INFINITY,
+  allAgents?: readonly TrafficAgentSnapshot[],
 ): void {
+  const jeepDim = getTrafficDimensions("jeep");
   for (let i = 0; i < jeeps.length; i += 1) {
     const j = jeeps[i]!;
     if (j.balancedOnly && low) continue;
@@ -388,9 +408,36 @@ export function stepExtraRoamingJeepneys(
       !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 4.8;
     const stops = stopMarkersByLoop?.[j.loopIdx];
     const holdRed = stops ? shouldHoldAtSignalStop(j.distance, lp.totalLength, stops, nowSec) : false;
-    const mustStop = yieldPlayer || holdRed;
-    const targetSpeed = mustStop ? 0 : j.cruiseSpeed;
-    j.currentSpeed += (targetSpeed - j.currentSpeed) * Math.min(1, dt * (mustStop ? 8.2 : 3.5));
+
+    let targetSpeed = j.cruiseSpeed;
+    let smartBraking = false;
+    if (allAgents && allAgents.length > 1) {
+      const egoId = `extra-jeep-${i}`;
+      const egoIdx = allAgents.findIndex((a) => a.id === egoId);
+      const egoSnap: TrafficAgentSnapshot =
+        egoIdx >= 0
+          ? allAgents[egoIdx]!
+          : {
+              id: egoId,
+              kind: "jeep",
+              x3d: sample.x,
+              z3d: sample.z,
+              yaw: sample.yaw,
+              speed: j.currentSpeed,
+              halfLen: jeepDim.halfLen,
+              halfWidth: jeepDim.halfWidth,
+              loopIdx: j.loopIdx,
+            };
+      evaluateSmartTrafficGuidance(
+        egoSnap, egoIdx, allAgents, j.cruiseSpeed, sample.turnRate, false, false, extraJeepGuidanceScratch,
+      );
+      targetSpeed = extraJeepGuidanceScratch.targetSpeed;
+      smartBraking = extraJeepGuidanceScratch.braking;
+    }
+
+    const mustStop = yieldPlayer || holdRed || targetSpeed < 0.05;
+    const desired = mustStop ? 0 : targetSpeed;
+    j.currentSpeed += (desired - j.currentSpeed) * Math.min(1, dt * (mustStop || smartBraking ? 9.5 : 3.5));
     if (j.currentSpeed > 0.05) {
       j.distance = (j.distance + dt * j.currentSpeed) % lp.totalLength;
       sampleRoadLoop(lp, j.distance, sample);
@@ -410,7 +457,7 @@ export function stepExtraRoamingJeepneys(
     j.rig.group.position.set(sample.x, (fH + rH) * 0.5, sample.z);
     j.rig.group.rotation.y = sample.yaw;
     j.rig.bodyPivot.rotation.z = -Math.atan2(fH - rH, 2.7);
-    j.rig.taillightMat.emissiveIntensity = mustStop ? 2.5 : baseTailIntensity;
+    j.rig.taillightMat.emissiveIntensity = mustStop || smartBraking ? 2.5 : baseTailIntensity;
     j.rig.bodyPivot.position.y =
       j.currentSpeed > 0.25 ? Math.abs(Math.sin(nowSec * 13 + i * 2.1)) * 0.016 : Math.sin(nowSec * 9) * 0.005;
     const spin = dt * j.currentSpeed * 2.8;

@@ -15,6 +15,12 @@ import {
 import type { DistrictMaterials } from "@/lib/world/outdoors/district-shared";
 import { JEEPNEY_LIVERIES, type VehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-builder";
 import {
+  evaluateSmartTrafficGuidance,
+  fillTrafficAgentsSnapshot,
+  type TrafficAgentSnapshot,
+  type TrafficGuidanceOut,
+} from "@/lib/world/outdoors/traffic-ai";
+import {
   applyExtraJeepneysSky, buildExtraRoamingJeepneys, buildRoamingMotoFleet, createDeferredRoamingSpawner,
   initRoamingTrafficLod, stepExtraRoamingJeepneys, syncExtraJeepneysVisibility, syncRoamingMotoPose,
   syncRoamingMotoVisibility, type ExtraRoamingJeepAgent, type JeepneyLiveState, type RoamingJeepRig,
@@ -107,6 +113,8 @@ export function buildTownTraffic(
   const roamingActiveObstacleBuf: RoamingMotoColliderSnapshot[] = [];
   const extraJeepObstacleBuf = extraJeeps.map(() => ({ wx: 0, wy: 0, yaw: 0 }));
   const extraJeepActiveBuf: JeepObstaclePose[] = [];
+  const trafficAgentsBuf: TrafficAgentSnapshot[] = [];
+  const guidanceScratch: TrafficGuidanceOut = { targetSpeed: 0, braking: false, blockedAhead: false, desiredLaneShift: 0, leadId: null };
 
   // 2. 7 Rideable Parked Motorcycles (5 Signature Models in Bayan Moto Bay + 2 Curbside)
   const bikes = buildRideableBikes(three, parent, proxyKit, anisotropy, texCache);
@@ -224,14 +232,25 @@ export function buildTownTraffic(
       dramaCounter += 1;
     }
 
-    // 1. BAYAN Jeepney
+    // Build unified live snapshot of ALL active road vehicles (0 overlap across loops & classes)
+    sampleRoadLoop(loopCcw, jeepDist, sample);
+    fillTrafficAgentsSnapshot(
+      trafficAgentsBuf,
+      { x3d: sample.x, z3d: sample.z, yaw: sample.yaw, speed: jeepSpeed },
+      extraJeeps, roamingMotos, potato, low,
+    );
+
+    // 1. BAYAN Jeepney (yields to motos, tricycles & cross-traffic too!)
     sampleRoadLoop(loopCcw, jeepDist, sample);
     const yieldForPlayer =
       !jeepCarryingPlayer && !ignorePlayerYield && Math.hypot(sample.x - playerX3d, sample.z - playerZ3d) < 4.8;
     const holdRed = shouldHoldAtSignalStop(jeepDist, loopCcw.totalLength, stopMarkersByLoop[0]!, nowSec);
 
     const targetCruise = jeepCarryingPlayer ? 8.8 : 5.4;
-    let mustStop = yieldForPlayer || holdRed;
+    evaluateSmartTrafficGuidance(
+      trafficAgentsBuf[0]!, 0, trafficAgentsBuf, targetCruise, sample.turnRate, false, false, guidanceScratch,
+    );
+    let mustStop = yieldForPlayer || holdRed || guidanceScratch.blockedAhead;
     if (!jeepCarryingPlayer && jeepStopTimer > 0) {
       jeepStopTimer = Math.max(0, jeepStopTimer - safeDt);
       mustStop = true;
@@ -250,8 +269,8 @@ export function buildTownTraffic(
       }
     }
 
-    const desiredJeepSpeed = mustStop ? 0 : targetCruise;
-    jeepSpeed += (desiredJeepSpeed - jeepSpeed) * Math.min(1, safeDt * (mustStop ? 7.5 : 3.5));
+    const desiredJeepSpeed = mustStop ? 0 : guidanceScratch.targetSpeed;
+    jeepSpeed += (desiredJeepSpeed - jeepSpeed) * Math.min(1, safeDt * (mustStop || guidanceScratch.braking ? 9.0 : 3.5));
     if (jeepSpeed > 0.05) {
       jeepDist = (jeepDist + safeDt * jeepSpeed) % loopCcw.totalLength;
       if (!jeepCarryingPlayer) {
@@ -293,7 +312,7 @@ export function buildTownTraffic(
     }
     stepExtraRoamingJeepneys(
       extraJeeps, loops, sample, nowSec, safeDt, low, playerX3d, playerZ3d,
-      ignorePlayerYield, baseTailIntensity, stopMarkersByLoop, trafficCullSq,
+      ignorePlayerYield, baseTailIntensity, stopMarkersByLoop, trafficCullSq, trafficAgentsBuf,
     );
     for (let i = 0; i < roamingMotos.length; i += 1) {
       const m = roamingMotos[i]!;
@@ -327,51 +346,42 @@ export function buildTownTraffic(
         }
       }
 
-      let blockedAhead = false;
-      if (m.loopIdx === 0) {
-        const gapJeep = ((jeepDist - m.distance) % lp.totalLength + lp.totalLength) % lp.totalLength;
-        if (gapJeep > 0.1 && gapJeep < 5.6) {
-          blockedAhead = true;
-          if (m.isKamote && !jeepCarryingPlayer && conflictCooldownSec <= 0 && !drama) {
-            conflictCooldownSec = 18;
-            jeepStopTimer = Math.max(jeepStopTimer, 3.6);
-            drama = triggerStreetConflict(
-              "jeep-clash", dramaCounter++, nowMs, sample.x, sample.z, m, null,
-              setJeepSpeech, () => playVehicleHornSfx("jeep"), Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 24,
-            );
+      const egoIdx = trafficAgentsBuf.findIndex((a) => a.id === m.id);
+      const isTrike = m.rig.spec.model === "tricycle";
+      if (egoIdx >= 0) {
+        evaluateSmartTrafficGuidance(
+          trafficAgentsBuf[egoIdx]!, egoIdx, trafficAgentsBuf, m.cruiseSpeed, sample.turnRate, !isTrike, m.isKamote, guidanceScratch,
+        );
+      } else {
+        guidanceScratch.targetSpeed = m.cruiseSpeed;
+        guidanceScratch.braking = false;
+        guidanceScratch.blockedAhead = false;
+        guidanceScratch.desiredLaneShift = 0;
+        guidanceScratch.leadId = null;
+      }
+      if (guidanceScratch.blockedAhead && m.isKamote && conflictCooldownSec <= 0 && !drama) {
+        if (guidanceScratch.leadId === "bayan-jeep" && !jeepCarryingPlayer) {
+          conflictCooldownSec = 18;
+          jeepStopTimer = Math.max(jeepStopTimer, 3.6);
+          drama = triggerStreetConflict("jeep-clash", dramaCounter++, nowMs, sample.x, sample.z, m, null, setJeepSpeech, () => playVehicleHornSfx("jeep"), Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 24);
+        } else if (guidanceScratch.leadId?.startsWith("traffic-moto-")) {
+          const leadMoto = roamingMotos.find((o) => o.id === guidanceScratch.leadId && !o.isKamote);
+          if (leadMoto) {
+            conflictCooldownSec = 16;
+            drama = triggerStreetConflict("rider-clash", dramaCounter++, nowMs, sample.x, sample.z, m, leadMoto, setJeepSpeech, () => playVehicleHornSfx("moto"), Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 22);
           }
         }
       }
-      if (!blockedAhead) {
-        for (let j = 0; j < roamingMotos.length; j += 1) {
-          if (i === j) continue;
-          const other = roamingMotos[j]!;
-          if (other.loopIdx !== m.loopIdx || (other.highOnly && low)) continue;
-          const gap = ((other.distance - m.distance) % lp.totalLength + lp.totalLength) % lp.totalLength;
-          if (gap > 0.1 && gap < 3.8) {
-            blockedAhead = true;
-            if (m.isKamote && !other.isKamote && conflictCooldownSec <= 0 && !drama) {
-              conflictCooldownSec = 16;
-              drama = triggerStreetConflict(
-                "rider-clash", dramaCounter++, nowMs, sample.x, sample.z, m, other,
-                setJeepSpeech, () => playVehicleHornSfx("moto"), Math.hypot(playerX3d - sample.x, playerZ3d - sample.z) < 22,
-              );
-            }
-            break;
-          }
-        }
+      m.dynamicLaneOffset += (guidanceScratch.desiredLaneShift - m.dynamicLaneOffset) * Math.min(1, safeDt * 4.5);
+      const stopNow = yieldPlayer || redHold || guidanceScratch.blockedAhead || m.conflictHoldSec > 0;
+      const targetSpd = stopNow ? 0 : guidanceScratch.targetSpeed;
+      m.currentSpeed += (targetSpd - m.currentSpeed) * Math.min(1, safeDt * (stopNow || guidanceScratch.braking ? 10.0 : 4.2));
+      if (m.currentSpeed > 0.05) m.distance = (m.distance + safeDt * m.currentSpeed) % lp.totalLength;
+      syncRoamingMotoPose(m, loops, sample, nowSec, safeDt, m.currentSpeed, stopNow || guidanceScratch.braking, baseTailIntensity, trafficCullSq, playerX3d, playerZ3d);
+      if (egoIdx >= 0) {
+        const snap = trafficAgentsBuf[egoIdx]!;
+        snap.x3d = m.lastX3d; snap.z3d = m.lastZ3d; snap.yaw = m.lastYaw; snap.speed = m.currentSpeed;
       }
-
-      const stopNow = yieldPlayer || redHold || blockedAhead || m.conflictHoldSec > 0;
-      const targetSpd = stopNow ? 0 : m.cruiseSpeed;
-      m.currentSpeed += (targetSpd - m.currentSpeed) * Math.min(1, safeDt * (stopNow ? 8.5 : 4.2));
-      if (m.currentSpeed > 0.05) {
-        m.distance = (m.distance + safeDt * m.currentSpeed) % lp.totalLength;
-      }
-      syncRoamingMotoPose(
-        m, loops, sample, nowSec, safeDt, m.currentSpeed, stopNow, baseTailIntensity,
-        trafficCullSq, playerX3d, playerZ3d,
-      );
     }
 
     return { arrivedStop, drama };

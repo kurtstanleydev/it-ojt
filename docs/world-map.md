@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (320 files)
+## `src/lib/world` (321 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -296,9 +296,10 @@
 - `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
 - `outdoors/town-districts.ts` (293L) — buildTownDistricts, buildTownDistrictsAsync
 - `outdoors/town-plaza.ts` ([!490L]) — buildTownPlaza
+- `outdoors/traffic-ai.ts` (295L) — getTrafficDimensions, evaluateSmartTrafficGuidance, fillTrafficAgentsSnapshot
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
-- `outdoors/traffic-fleet.ts` (419L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
-- `outdoors/vehicle-traffic.ts` ([!485L]) — buildTownTraffic
+- `outdoors/traffic-fleet.ts` ([!466L]) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
+- `outdoors/vehicle-traffic.ts` ([!495L]) — buildTownTraffic
 - `outdoors/weather-system.ts` (240L) — buildWeatherSystem
 
 ### store
