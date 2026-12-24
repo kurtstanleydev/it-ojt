@@ -3,12 +3,29 @@ import {
   createSevenLogoBoxTexture,
 } from "@/lib/world/exteriors/exterior-textures";
 import {
+  SEVEN_PARKED_SEDANS,
+  SEVEN_PARKING_BAYS,
+  SEVEN_PLANTERS,
+  SEVEN_PYLON,
+  SEVEN_SCOOTERS,
+} from "@/lib/world/exteriors/shop-compound-anchors";
+import {
+  addCompoundBollards,
+  addCompoundParkedSedans,
+  addCompoundParkingBays,
+  addCompoundPlanters,
+  addCompoundPylonTotem,
+  addCompoundScooters,
+  addWorldPatioTables,
+} from "@/lib/world/exteriors/shop-compound-props";
+import {
   addBush,
   addCommercialDoubleDoor,
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
 import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
+import { softBox } from "@/lib/world/model-geometry";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import { createShopSignTexture } from "@/lib/world/three-textures";
 import { makeBatchableSignBox } from "@/lib/world/three-utils";
@@ -245,13 +262,27 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
     sevHigh.add(st);
   }
 
-  // Rooftop Commercial AC Split Units & Vent Box (Balanced/High)
+  // Rooftop Commercial AC Split Units, Solar Panel Strip & Illuminated Corner "7" Beacon Cube (Balanced/High)
   for (const rx of [-1.6, 1.4]) {
-    const ac = new three.Mesh(new three.BoxGeometry(0.95, 0.52, 0.78), sevConcreteMat);
+    const ac = new three.Mesh(softBox(three, 0.95, 0.52, 0.78, 0.03), sevConcreteMat);
     ac.position.set(rx, 4.24, -0.8);
     ac.castShadow = true;
     sevBal.add(ac);
   }
+  const sevSolar = new three.Mesh(
+    new three.BoxGeometry(2.2, 0.06, 1.05),
+    new three.MeshStandardMaterial({ color: "#1E3A5F", roughness: 0.25, metalness: 0.45 }),
+  );
+  sevSolar.position.set(0, 4.18, 0.45);
+  sevSolar.rotation.x = 0.18;
+  sevBal.add(sevSolar);
+  // East-side commercial ice chest & beverage cooler outside service wall
+  const iceChest = new three.Mesh(softBox(three, 0.62, 0.86, 1.15, 0.03), kit.whiteMat);
+  iceChest.position.set(3.04, 0.51, -0.35);
+  iceChest.castShadow = true;
+  const iceStripe = new three.Mesh(new three.BoxGeometry(0.64, 0.14, 1.18), sevGreenMat);
+  iceStripe.position.set(3.04, 0.78, -0.35);
+  seven.add(iceChest, iceStripe);
 
   addBush(three, seven, kit, 3.05, 1.9, sevOrangeMat);
   addPorchGlowPool(seven, 2.95, true);
@@ -271,4 +302,24 @@ export function buildSevenEvelynExterior(ctx: ShopBuildContext): void {
   );
   parent.add(sevProxy);
   interactables.push(sevProxy);
+
+  // Full-Tile Seven Evelyn Compound (West Quick-Stop Parking + Moto Bay, East 24/7 Tambayan & Pylon)
+  addCompoundParkingBays(three, parent, SEVEN_PARKING_BAYS);
+  addCompoundParkedSedans(three, parent, SEVEN_PARKED_SEDANS);
+  addCompoundScooters(three, parent, kit, SEVEN_SCOOTERS);
+  addCompoundPlanters(three, parent, kit, SEVEN_PLANTERS);
+  addCompoundPylonTotem(ctx, SEVEN_PYLON);
+  addWorldPatioTables(ctx, [[3480, 695], [3480, 560]], sevGreenMat, kit.whiteMat, {
+    cupAccentMat: sevOrangeMat,
+    valanceMat: sevOrangeMat,
+  });
+  addCompoundBollards(
+    ctx,
+    [
+      [3095, 795],
+      [3385, 795],
+      [3555, 650],
+    ],
+    "#CCFBF1",
+  );
 }

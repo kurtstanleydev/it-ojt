@@ -1,4 +1,23 @@
 import {
+  STARSBAK_DT_ARCH_POS,
+  STARSBAK_DT_MENU_POS,
+  STARSBAK_PARKED_SEDANS,
+  STARSBAK_PARKING_BAYS,
+  STARSBAK_PERGOLA_POS,
+  STARSBAK_PLANTERS,
+  STARSBAK_PYLON,
+} from "@/lib/world/exteriors/shop-compound-anchors";
+import {
+  addCompoundBollards,
+  addCompoundParkedSedans,
+  addCompoundParkingBays,
+  addCompoundPergolaDeck,
+  addCompoundPlanters,
+  addCompoundPylonTotem,
+  addDriveThruCompoundKit,
+  addWorldPatioTables,
+} from "@/lib/world/exteriors/shop-compound-props";
+import {
   addBush,
   addCommercialDoubleDoor,
   addPatioTable,
@@ -6,6 +25,7 @@ import {
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
 import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
+import { softBox } from "@/lib/world/model-geometry";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createChalkboardTexture,
@@ -109,18 +129,38 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
   sbCedarFascia.castShadow = true;
   starsbak.add(sbCedarFascia);
 
-  // Deep Floating Matte-Charcoal Cantilevered Roof Slab + Warm Cedar Wood Soffit Underside
-  const sbRoofSlab = new three.Mesh(new three.BoxGeometry(6.98, 0.28, 5.74), sbCharcoalMat);
+  // Deep Floating Matte-Charcoal Cantilevered Roof Slab + Double-Height Reserve Clerestory Monitor!
+  const sbRoofSlab = new three.Mesh(softBox(three, 7.12, 0.28, 5.84, 0.04), sbCharcoalMat);
   sbRoofSlab.position.set(0, 3.74, 0.36);
   sbRoofSlab.castShadow = true;
   starsbak.add(sbRoofSlab);
-  const sbWoodSoffit = new three.Mesh(new three.BoxGeometry(6.8, 0.06, 5.56), kit.cedarSlatMat);
+  const sbWoodSoffit = new three.Mesh(new three.BoxGeometry(6.92, 0.06, 5.64), kit.cedarSlatMat);
   sbWoodSoffit.position.set(0, 3.58, 0.36);
   starsbak.add(sbWoodSoffit);
-  // Crisp Emerald Accent Reveal Trim Along Upper Roofline
-  const sbGreenRoofStrip = new three.Mesh(new three.BoxGeometry(7.04, 0.1, 5.8), sbGreenMat);
+  const sbGreenRoofStrip = new three.Mesh(new three.BoxGeometry(7.18, 0.1, 5.9), sbGreenMat);
   sbGreenRoofStrip.position.set(0, 3.92, 0.36);
   starsbak.add(sbGreenRoofStrip);
+  // Sculpted Upper Reserve Clerestory Lounge Monitor + Solar Array
+  const sbMonitor = new three.Mesh(softBox(three, 4.4, 0.68, 3.2, 0.04), sbCharcoalMat);
+  sbMonitor.position.set(0, 4.26, -0.15);
+  sbMonitor.castShadow = true;
+  starsbak.add(sbMonitor);
+  const sbMonitorGlass = new three.Mesh(
+    new three.BoxGeometry(4.1, 0.32, 3.26),
+    new three.MeshBasicMaterial({ color: "#FDE68A" }),
+  );
+  sbMonitorGlass.position.set(0, 4.24, -0.15);
+  sbHigh.add(sbMonitorGlass);
+  const sbMonitorCap = new three.Mesh(softBox(three, 4.72, 0.12, 3.52, 0.03), kit.cedarSlatMat);
+  sbMonitorCap.position.set(0, 4.64, -0.15);
+  starsbak.add(sbMonitorCap);
+  // East Reserve Drive-Thru Pickup Window Canopy projecting off East facade
+  const sbDtCanopy = new three.Mesh(softBox(three, 1.55, 0.16, 2.5, 0.03), sbCharcoalMat);
+  sbDtCanopy.position.set(3.72, 2.48, -0.25);
+  sbDtCanopy.castShadow = true;
+  const sbDtSoffit = new three.Mesh(new three.BoxGeometry(1.45, 0.06, 2.38), kit.cedarSlatMat);
+  sbDtSoffit.position.set(3.72, 2.38, -0.25);
+  starsbak.add(sbDtCanopy, sbDtSoffit);
 
   // Sleek Low-Profile Emerald Entry Awning with Dark Steel Brackets
   const sbAwning = new three.Mesh(new three.BoxGeometry(5.28, 0.13, 1.06), sbDarkGreenMat);
@@ -292,4 +332,48 @@ export function buildStarsbakExterior(ctx: ShopBuildContext): void {
   );
   parent.add(sbProxy);
   interactables.push(sbProxy);
+
+  // Full-Block Starsbak Reserve Compound (North Parking, East Reserve Drive-Thru, West Cedar Pergola & Garden Courtyard)
+  addCompoundParkingBays(three, parent, STARSBAK_PARKING_BAYS);
+  addCompoundParkedSedans(three, parent, STARSBAK_PARKED_SEDANS);
+  addCompoundPlanters(three, parent, kit, STARSBAK_PLANTERS);
+  addCompoundPylonTotem(ctx, STARSBAK_PYLON);
+  addDriveThruCompoundKit(ctx, {
+    archWx: STARSBAK_DT_ARCH_POS.wx,
+    archWy: STARSBAK_DT_ARCH_POS.wy,
+    menuWx: STARSBAK_DT_MENU_POS.wx,
+    menuWy: STARSBAK_DT_MENU_POS.wy,
+    primaryHex: "#1B2421",
+    accentHex: "#00704A",
+    menuTitle: "RESERVE DRIVE-THRU",
+    menuSubtitle: "SPANISH LATTE · MATCHA · COLD BREW",
+    faceEast: true,
+  });
+  addCompoundPergolaDeck(ctx, {
+    wx: STARSBAK_PERGOLA_POS.wx,
+    wy: STARSBAK_PERGOLA_POS.wy,
+    w: 2.8,
+    d: 4.6,
+    postHex: "#1E2422",
+    slatMat: kit.cedarSlatMat,
+    deckMat: sbDeckMat,
+    accentMat: sbDarkGreenMat,
+  });
+  addWorldPatioTables(ctx, [[2935, 2145], [3095, 2145]], sbGreenMat, kit.whiteMat, {
+    cupAccentMat: sbGreenMat,
+    tableTopMat: sbDeckMat,
+    chairMat: sbEspressoMat,
+    valanceMat: sbDarkGreenMat,
+  });
+  addCompoundBollards(
+    ctx,
+    [
+      [2745, 2120],
+      [2845, 2295],
+      [3045, 2295],
+      [3190, 2140],
+      [3190, 1960],
+    ],
+    "#FDE68A",
+  );
 }

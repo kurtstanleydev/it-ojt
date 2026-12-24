@@ -10,6 +10,7 @@ import type { WorldDeskSlot, WorldRect } from "@/lib/world/types";
 import { buildFilipinoAcnhHitboxes } from "@/lib/world/outdoors/filipino-acnh-anchors";
 import { buildKartingTrackHitboxes } from "@/lib/world/outdoors/karting-track";
 import { buildFpsCompoundHitboxes } from "@/lib/world/outdoors/fps-compound";
+import { buildShopCompoundHitboxes } from "@/lib/world/exteriors/shop-compound-anchors";
 import { buildSportsCourtHitboxes } from "@/lib/world/outdoors/sports-courts";
 import {
   buildPlayroomHitboxes,
@@ -237,6 +238,7 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     ...buildSportsCourtHitboxes(),
     ...buildKartingTrackHitboxes(),
     ...buildFpsCompoundHitboxes(),
+    ...buildShopCompoundHitboxes(),
   ];
 
   for (const desk of desks) {

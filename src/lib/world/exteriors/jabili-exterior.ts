@@ -1,8 +1,29 @@
-import type * as THREE from "three";
 import {
   createDriveThruBannerTexture,
   createJabiliPylonTexture,
 } from "@/lib/world/exteriors/exterior-textures";
+import { buildJabiliBeeStatue } from "@/lib/world/exteriors/jabili-mascot-statue";
+import {
+  JABILI_DELIVERY_SCOOTERS,
+  JABILI_DT_ARCH_POS,
+  JABILI_DT_MENU_POS,
+  JABILI_PARKED_SEDANS,
+  JABILI_PARKING_BAYS,
+  JABILI_PERGOLA_POS,
+  JABILI_PLANTERS,
+  JABILI_PYLON,
+} from "@/lib/world/exteriors/shop-compound-anchors";
+import {
+  addCompoundBollards,
+  addCompoundParkedSedans,
+  addCompoundParkingBays,
+  addCompoundPergolaDeck,
+  addCompoundPlanters,
+  addCompoundPylonTotem,
+  addCompoundScooters,
+  addDriveThruCompoundKit,
+  addWorldPatioTables,
+} from "@/lib/world/exteriors/shop-compound-props";
 import {
   addBush,
   addCommercialDoubleDoor,
@@ -11,6 +32,7 @@ import {
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
 import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
+import { softBox } from "@/lib/world/model-geometry";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createCircularEmblemTexture,
@@ -111,14 +133,31 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
   jabParapet.castShadow = true;
   jabili.add(jabParapet);
 
-  // Raised Modern Jollibee Center Architectural Tower Crown
-  const jabTower = new three.Mesh(new three.BoxGeometry(3.48, 0.88, 5.02), jabRedMat);
-  jabTower.position.y = 4.26;
+  // Raised Modern Jollibee Center Architectural Tower Crown + Glowing 2nd-Level Mezzanine Clerestory
+  const jabTower = new three.Mesh(softBox(three, 3.64, 1.06, 5.06, 0.06), jabRedMat);
+  jabTower.position.y = 4.35;
   jabTower.castShadow = true;
   jabili.add(jabTower);
-  const jabTowerCap = new three.Mesh(new three.BoxGeometry(3.66, 0.14, 5.14), jabYellowMat);
-  jabTowerCap.position.y = 4.74;
+  const jabTowerCap = new three.Mesh(softBox(three, 3.82, 0.16, 5.2, 0.03), jabYellowMat);
+  jabTowerCap.position.y = 4.92;
   jabili.add(jabTowerCap);
+  const jabMezzGlass = new three.Mesh(
+    new three.BoxGeometry(5.6, 0.34, 4.96),
+    new three.MeshBasicMaterial({ color: "#FEF08A" }),
+  );
+  jabMezzGlass.position.y = 3.68;
+  jabHigh.add(jabMezzGlass);
+  // Rooftop HVAC unit + solar panel rack flanking kitchen exhaust
+  const jabHvac = new three.Mesh(softBox(three, 1.05, 0.48, 0.88, 0.03), kit.warmStoneMat);
+  jabHvac.position.set(-1.85, 4.22, -1.15);
+  jabBal.add(jabHvac);
+  const jabSolar = new three.Mesh(
+    new three.BoxGeometry(1.5, 0.06, 0.92),
+    new three.MeshStandardMaterial({ color: "#1E3A5F", roughness: 0.25, metalness: 0.45 }),
+  );
+  jabSolar.position.set(0.1, 4.98, -0.8);
+  jabSolar.rotation.x = 0.22;
+  jabBal.add(jabSolar);
 
   // Crisp Wrapping White & Sunny Yellow Horizontal Fascia Speed-Bands
   const jabTopCap = new three.Mesh(new three.BoxGeometry(6.62, 0.15, 5.06), jabDeepRedMat);
@@ -384,102 +423,63 @@ export function buildJabiliExterior(ctx: ShopBuildContext): void {
   );
   parent.add(jabProxy);
   interactables.push(jabProxy);
-}
 
-function buildJabiliBeeStatue(
-  three: typeof THREE,
-  kit: ShopBuildContext["kit"],
-  jabRedMat: THREE.Material,
-  jabYellowMat: THREE.Material,
-): THREE.Group {
-  const bee = new three.Group();
-  const beeBase = new three.Mesh(new three.CylinderGeometry(0.48, 0.54, 0.14, 16), jabYellowMat);
-  beeBase.position.y = 0.07;
-  bee.add(beeBase);
-  const beeBaseRim = new three.Mesh(new three.CylinderGeometry(0.52, 0.56, 0.05, 16), jabRedMat);
-  beeBaseRim.position.y = 0.025;
-  bee.add(beeBaseRim);
-  const beeTorso = new three.Mesh(new three.CylinderGeometry(0.24, 0.36, 0.58, 14), jabRedMat);
-  beeTorso.position.y = 0.46;
-  beeTorso.castShadow = true;
-  bee.add(beeTorso);
-  const beeBelly = new three.Mesh(new three.SphereGeometry(0.22, 10, 8), jabYellowMat);
-  beeBelly.position.set(0, 0.44, 0.18);
-  bee.add(beeBelly);
-
-  // Striped bee tail & translucent wings behind torso
-  const beeTail = new three.Mesh(new three.SphereGeometry(0.18, 10, 8), jabYellowMat);
-  beeTail.scale.set(0.95, 0.85, 1.3);
-  beeTail.position.set(0, 0.36, -0.26);
-  bee.add(beeTail);
-  const eyeMat = new three.MeshLambertMaterial({ color: "#1E1B18" });
-  const tailStripe = new three.Mesh(new three.TorusGeometry(0.15, 0.032, 6, 12), eyeMat);
-  tailStripe.position.set(0, 0.36, -0.28);
-  bee.add(tailStripe);
-  const wingMat = new three.MeshBasicMaterial({
-    color: "#FFFFFF",
-    transparent: true,
-    opacity: 0.78,
+  // Full-Block Jabili Compound (Parking Bays, Drive-Thru Loop, Delivery Rider Bay, Pergola & Pylon)
+  addCompoundParkingBays(three, parent, JABILI_PARKING_BAYS);
+  addCompoundParkedSedans(three, parent, JABILI_PARKED_SEDANS);
+  addCompoundScooters(three, parent, kit, JABILI_DELIVERY_SCOOTERS);
+  addCompoundPlanters(three, parent, kit, JABILI_PLANTERS);
+  addCompoundPylonTotem(ctx, JABILI_PYLON);
+  addDriveThruCompoundKit(ctx, {
+    archWx: JABILI_DT_ARCH_POS.wx,
+    archWy: JABILI_DT_ARCH_POS.wy,
+    menuWx: JABILI_DT_MENU_POS.wx,
+    menuWy: JABILI_DT_MENU_POS.wy,
+    primaryHex: "#E31837",
+    accentHex: "#FFC72C",
+    menuTitle: "JABILI DRIVE-THRU",
+    menuSubtitle: "CHICKENJOY · SPAG · BURGER",
+    faceEast: false,
   });
-  for (const wx of [-0.22, 0.22]) {
-    const wing = new three.Mesh(new three.SphereGeometry(0.16, 8, 7), wingMat);
-    wing.scale.set(1.25, 0.72, 0.25);
-    wing.position.set(wx, 0.62, -0.25);
-    wing.rotation.y = wx < 0 ? 0.35 : -0.35;
-    bee.add(wing);
+  // Shaded East Delivery Rider Bay Canopy over the 2 parked red/yellow scooters
+  const riderCanopy = new three.Group();
+  riderCanopy.position.set(to3dX(556), 0, to3dZ(1680));
+  const rcRoof = new three.Mesh(softBox(three, 2.5, 0.14, 3.8, 0.03), jabRedMat);
+  rcRoof.position.y = 2.28;
+  rcRoof.castShadow = true;
+  const rcTrim = new three.Mesh(new three.BoxGeometry(2.56, 0.08, 3.86), jabYellowMat);
+  rcTrim.position.y = 2.18;
+  riderCanopy.add(rcRoof, rcTrim);
+  for (const pz of [-1.6, 1.6]) {
+    const post = new three.Mesh(new three.CylinderGeometry(0.06, 0.07, 2.25, 8), kit.darkTrimMat);
+    post.position.set(1.05, 1.12, pz);
+    riderCanopy.add(post);
   }
-  const beeHead = new three.Mesh(new three.SphereGeometry(0.32, 14, 12), jabYellowMat);
-  beeHead.position.y = 0.98;
-  beeHead.castShadow = true;
-  bee.add(beeHead);
-  const cheekMat = new three.MeshLambertMaterial({ color: "#FB7185" });
-  const beeSmile = new three.Mesh(new three.TorusGeometry(0.088, 0.018, 6, 12, Math.PI), eyeMat);
-  beeSmile.rotation.z = Math.PI;
-  beeSmile.position.set(0, 0.89, 0.295);
-  bee.add(beeSmile);
-  for (const ex of [-0.11, 0.11]) {
-    const eye = new three.Mesh(new three.SphereGeometry(0.046, 8, 7), eyeMat);
-    eye.position.set(ex, 1.02, 0.285);
-    bee.add(eye);
-    const cheek = new three.Mesh(new three.SphereGeometry(0.056, 7, 7), cheekMat);
-    cheek.scale.set(1.1, 0.7, 0.5);
-    cheek.position.set(ex * 1.6, 0.93, 0.265);
-    bee.add(cheek);
-    const ant = new three.Mesh(new three.CylinderGeometry(0.018, 0.018, 0.28, 6), eyeMat);
-    ant.position.set(ex * 1.4, 1.34, 0.08);
-    ant.rotation.z = ex < 0 ? 0.35 : -0.35;
-    bee.add(ant);
-    const bobble = new three.Mesh(new three.SphereGeometry(0.038, 7, 6), jabYellowMat);
-    bobble.position.set(ex * 1.95, 1.46, 0.08);
-    bee.add(bobble);
-  }
-  const beeChef = new three.Mesh(new three.CylinderGeometry(0.24, 0.27, 0.2, 14), kit.whiteMat);
-  beeChef.position.y = 1.36;
-  bee.add(beeChef);
-  for (const [px, py, pz, pr] of [
-    [0, 1.52, 0, 0.22],
-    [-0.16, 1.46, 0, 0.16],
-    [0.16, 1.46, 0, 0.16],
-  ] as const) {
-    const puff = new three.Mesh(new three.SphereGeometry(pr, 9, 8), kit.whiteMat);
-    puff.position.set(px, py, pz);
-    bee.add(puff);
-  }
-  const beeBow = new three.Mesh(new three.BoxGeometry(0.26, 0.11, 0.1), jabRedMat);
-  beeBow.position.set(0, 0.7, 0.27);
-  bee.add(beeBow);
-  const beeArm = new three.Mesh(new three.CapsuleGeometry(0.075, 0.26, 5, 8), jabRedMat);
-  beeArm.position.set(0.32, 0.7, 0.08);
-  beeArm.rotation.z = -0.85;
-  bee.add(beeArm);
-  const beeGlove = new three.Mesh(new three.SphereGeometry(0.092, 8, 7), kit.whiteMat);
-  beeGlove.position.set(0.47, 0.82, 0.1);
-  bee.add(beeGlove);
-  for (const sx of [-0.14, 0.14]) {
-    const shoe = new three.Mesh(new three.SphereGeometry(0.115, 9, 7), jabRedMat);
-    shoe.scale.set(1, 0.65, 1.38);
-    shoe.position.set(sx, 0.18, 0.06);
-    bee.add(shoe);
-  }
-  return bee;
+  parent.add(riderCanopy);
+
+  addCompoundPergolaDeck(ctx, {
+    wx: JABILI_PERGOLA_POS.wx,
+    wy: JABILI_PERGOLA_POS.wy,
+    w: 3.1,
+    d: 2.35,
+    postHex: "#B91C1C",
+    slatMat: kit.warmStoneMat,
+    deckMat: jabStoneBaseMat,
+    accentMat: jabYellowMat,
+  });
+  addWorldPatioTables(ctx, [[262, 2145], [384, 2145]], jabRedMat, kit.whiteMat, {
+    cupAccentMat: jabRedMat,
+    valanceMat: jabYellowMat,
+  });
+  addCompoundBollards(
+    ctx,
+    [
+      [15, 1980],
+      [15, 2240],
+      [460, 2120],
+      [140, 2295],
+      [340, 2295],
+    ],
+    "#FEF08A",
+  );
 }

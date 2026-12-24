@@ -105,6 +105,17 @@ export function buildTownPlaza(
     // West & East Inner 2-Lane Connectors (220px = 5.5m wide) flanking Bayan Terminal, Plaza & Court
     { x1: ROAD_LANES.westInnerLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.westInnerRight, z2: ROAD_LANES.southRingTop },
     { x1: ROAD_LANES.eastInnerLeft, z1: ROAD_LANES.northRingBottom, x2: ROAD_LANES.eastInnerRight, z2: ROAD_LANES.southRingTop },
+    // Full-Tile Shop Compound Asphalt Parking Lots & Drive-Thru Lanes (zero overlap with cobble plazas!)
+    // Jabili North Parking + West Drive-Thru + East Delivery/Parking
+    { x1: -198, z1: 1234, x2: 678, z2: 1480 },
+    { x1: -198, z1: 1480, x2: -10, z2: 2326 },
+    { x1: 490, z1: 1480, x2: 678, z2: 2326 },
+    // Starsbak North Parking + East Reserve Drive-Thru
+    { x1: 2522, z1: 1234, x2: 3398, z2: 1480 },
+    { x1: 3210, z1: 1480, x2: 3398, z2: 2326 },
+    // Moby Gym West Member Parking + Seven Evelyn West Quick-Stop Parking & Moto Bay
+    { x1: -380, z1: 190, x2: -175, z2: 866 },
+    { x1: 2880, z1: 190, x2: 3075, z2: 866 },
   ];
   const asphaltTex = createAsphaltRoadTexture(three, anisotropy);
   const asphaltBumpTex = createAsphaltBumpTexture(three, anisotropy);
@@ -136,9 +147,11 @@ export function buildTownPlaza(
 
   // 1b. Warm Cobblestone Pedestrian Grand Plaza, Shop Drives & Urban Boulevard Sidewalks (1 draw call!)
   const cobbleRects = [
-    // North Shop Full Commercial Plazas (Moby Gym & Seven Evelyn — zero dead grass around buildings!)
-    { x1: -230, z1: 270, x2: 270, z2: ROAD_LANES.northRingTop },
-    { x1: 3010, z1: 270, x2: 3510, z2: ROAD_LANES.northRingTop },
+    // North Shop Full Commercial Plazas (Moby Gym + Outdoor Turf & Seven Evelyn + 24/7 Tambayan)
+    { x1: -175, z1: 190, x2: 340, z2: 866 },
+    { x1: -230, z1: 866, x2: 270, z2: ROAD_LANES.northRingTop },
+    { x1: 3075, z1: 190, x2: 3600, z2: 866 },
+    { x1: 3010, z1: 866, x2: 3510, z2: ROAD_LANES.northRingTop },
     // Studio Front Entry Walk connecting porch to North City Blvd crosswalk
     { x1: 1490, z1: 718, x2: 1710, z2: ROAD_LANES.northRingTop },
     // Piso WiFi, Staff Parking, Ilocos Empanada Cart & Aling Nena's Sari-Sari Store cobblestone sidewalk aprons
@@ -162,7 +175,8 @@ export function buildTownPlaza(
     { x1: 1954, z1: 3468, x2: 2086, z2: EXPRESS_LANES.southTop },
     // South Shop Full Commercial Plazas (Jabili & Starsbak tied cleanly into South City Blvd!)
     { x1: -10, z1: 1480, x2: 490, z2: ROAD_LANES.southRingTop },
-    { x1: 2710, z1: 1480, x2: 3210, z2: ROAD_LANES.southRingTop },
+    { x1: 2522, z1: 1480, x2: 3210, z2: 2326 },
+    { x1: 2710, z1: 2326, x2: 3210, z2: ROAD_LANES.southRingTop },
     // North City Blvd Continuous Urban Pedestrian Sidewalks (north & south verges)
     { x1: -460, z1: 866, x2: -230, z2: ROAD_LANES.northRingTop },
     { x1: 270, z1: 866, x2: 1490, z2: ROAD_LANES.northRingTop },

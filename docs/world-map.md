@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (313 files)
+## `src/lib/world` (316 files)
 
 ### (root)
 - `avatar-accessories.ts` (365L) — buildAvatarAccessory
@@ -137,10 +137,13 @@
 - `exteriors/exterior-surface-textures.ts` (417L) — createCorrugatedMetalTexture, createStoneCladdingTexture, createPlazaMedallionTexture
 - `exteriors/exterior-textures.ts` (14L)
 - `exteriors/jabili-exterior.ts` ([!485L]) — buildJabiliExterior
-- `exteriors/moby-gym-exterior.ts` (294L) — buildMobyGymExterior
-- `exteriors/seven-evelyn-exterior.ts` (274L) — buildSevenEvelynExterior
+- `exteriors/jabili-mascot-statue.ts` (103L) — buildJabiliBeeStatue
+- `exteriors/moby-gym-exterior.ts` (361L) — buildMobyGymExterior
+- `exteriors/seven-evelyn-exterior.ts` (325L) — buildSevenEvelynExterior
+- `exteriors/shop-compound-anchors.ts` (259L) — JABILI_PARKING_BAYS, JABILI_PARKED_SEDANS, JABILI_DELIVERY_SCOOTERS
+- `exteriors/shop-compound-props.ts` ([!487L]) — addCompoundParkingBays, addCompoundParkedSedans, addCompoundScooters
 - `exteriors/shop-exterior-kit.ts` (401L) — createShopExteriorKit, createStorefrontGlowMaterial, addBush
-- `exteriors/starsbak-exterior.ts` (295L) — buildStarsbakExterior
+- `exteriors/starsbak-exterior.ts` (379L) — buildStarsbakExterior
 
 ### fps
 - `fps/fps-bot-ai.ts` (265L) — computeFpsBotInputInto
@@ -201,7 +204,7 @@
 
 ### layout
 - `layout/layout-anchors.ts` (418L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
-- `layout/layout-colliders.ts` (292L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
+- `layout/layout-colliders.ts` (294L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
 - `layout/layout-stations.ts` (455L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
 - `layout/layout-street-anchors.ts` (182L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
 
@@ -211,7 +214,7 @@
 
 ### outdoors
 - `outdoors/badminton-arena-props.ts` (350L) — BWF_PAD_W, BWF_PAD_L, createBwfCourtTexture
-- `outdoors/badminton-arena.ts` (331L) — buildFullScaleBadmintonArena
+- `outdoors/badminton-arena.ts` (330L) — buildFullScaleBadmintonArena
 - `outdoors/basketball-arena-props.ts` ([!496L]) — ARENA_PAD_W, ARENA_PAD_L, createProArenaCourtTexture
 - `outdoors/basketball-arena.ts` (433L) — buildFullScaleBasketballArena
 - `outdoors/basketball-hooper-anim.ts` (289L) — animateArticulatedHooper, syncKurokoPairInto
@@ -287,7 +290,7 @@
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
 - `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
 - `outdoors/town-districts.ts` (293L) — buildTownDistricts, buildTownDistrictsAsync
-- `outdoors/town-plaza.ts` ([!476L]) — buildTownPlaza
+- `outdoors/town-plaza.ts` ([!490L]) — buildTownPlaza
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
 - `outdoors/traffic-fleet.ts` (419L) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
 - `outdoors/vehicle-traffic.ts` ([!485L]) — buildTownTraffic

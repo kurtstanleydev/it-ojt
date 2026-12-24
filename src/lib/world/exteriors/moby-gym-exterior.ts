@@ -1,10 +1,25 @@
 import {
+  GYM_OUTDOOR_TURF_POS,
+  GYM_PARKED_SEDANS,
+  GYM_PARKING_BAYS,
+  GYM_PLANTERS,
+  GYM_PYLON,
+} from "@/lib/world/exteriors/shop-compound-anchors";
+import {
+  addCompoundBollards,
+  addCompoundParkedSedans,
+  addCompoundParkingBays,
+  addCompoundPlanters,
+  addCompoundPylonTotem,
+} from "@/lib/world/exteriors/shop-compound-props";
+import {
   addBush,
   addCommercialDoubleDoor,
   addStorefrontBay,
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
 import { SHOP_CENTERS, SHOP_EXTERIOR_SCALES } from "@/lib/world/layout";
+import { softBox } from "@/lib/world/model-geometry";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
 import {
   createCircularEmblemTexture,
@@ -291,4 +306,56 @@ export function buildMobyGymExterior(ctx: ShopBuildContext): void {
   );
   parent.add(gymProxy);
   interactables.push(gymProxy);
+
+  // Full-Tile Moby Gym Compound (West Member Parking, Pylon & East Outdoor Functional Turf Park)
+  addCompoundParkingBays(three, parent, GYM_PARKING_BAYS);
+  addCompoundParkedSedans(three, parent, GYM_PARKED_SEDANS);
+  addCompoundPlanters(three, parent, kit, GYM_PLANTERS);
+  addCompoundPylonTotem(ctx, GYM_PYLON);
+
+  // East Outdoor Functional Turf Sled Lane + Plyo Box Stack + Heavy Tractor Tire-Flip + Hydration Station
+  const turfGroup = new three.Group();
+  turfGroup.position.set(to3dX(GYM_OUTDOOR_TURF_POS.wx), 0, to3dZ(GYM_OUTDOOR_TURF_POS.wy));
+  const turfMat = new three.MeshLambertMaterial({ color: "#15803D" });
+  const turfLane = new three.Mesh(new three.BoxGeometry(2.6, 0.04, 6.8), turfMat);
+  turfLane.position.y = 0.036;
+  turfLane.receiveShadow = true;
+  turfGroup.add(turfLane);
+  for (let i = -2; i <= 2; i += 1) {
+    const yardLine = new three.Mesh(new three.BoxGeometry(2.4, 0.012, 0.07), kit.whiteMat);
+    yardLine.position.set(0, 0.06, i * 1.25);
+    turfGroup.add(yardLine);
+  }
+  // Stepped Plyo Jump Boxes (north end of turf -> matches hitbox at wy - 95)
+  const plyo1 = new three.Mesh(softBox(three, 0.72, 0.56, 0.62, 0.03), gymRoofMat);
+  plyo1.position.set(-0.22, 0.3, -2.38);
+  plyo1.castShadow = true;
+  const plyo2 = new three.Mesh(softBox(three, 0.58, 0.42, 0.54, 0.03), gymOrangeMat);
+  plyo2.position.set(0.36, 0.23, -2.38);
+  plyo2.castShadow = true;
+  // Heavy Tractor Tire-Flip Prop (south end of turf -> matches hitbox at wx + 24, wy + 95)
+  const tireFlip = new three.Mesh(new three.TorusGeometry(0.42, 0.18, 8, 16), plateMat);
+  tireFlip.rotation.x = Math.PI / 2;
+  tireFlip.position.set(0.6, 0.2, 2.38);
+  tireFlip.castShadow = true;
+  // Push Sled resting at mid-lane edge
+  const sledBase = new three.Mesh(new three.BoxGeometry(0.68, 0.06, 0.84), gymSlateMat);
+  sledBase.position.set(-0.72, 0.08, 0.4);
+  for (const px of [-0.94, -0.5]) {
+    const pole = new three.Mesh(new three.CylinderGeometry(0.03, 0.03, 0.82, 8), gymOrangeMat);
+    pole.position.set(px, 0.48, 0.12);
+    turfGroup.add(pole);
+  }
+  turfGroup.add(plyo1, plyo2, tireFlip, sledBase);
+  parent.add(turfGroup);
+
+  addCompoundBollards(
+    ctx,
+    [
+      [-145, 795],
+      [185, 795],
+      [310, 620],
+    ],
+    "#FB923C",
+  );
 }

@@ -34,6 +34,9 @@ import {
 } from "@/lib/world/studio/desk-showcase-camera";
 import { buildThreeDesks } from "@/lib/world/three-desks";
 import { buildThreeOfficeRoom, to3dX, to3dZ } from "@/lib/world/three-room";
+import { buildThreeTownShops } from "@/lib/world/three-town-shops";
+import { buildWorldHitboxes, MOTO_BAY_STALLS, WORLD_ZONES } from "@/lib/world/layout";
+import { TOWN_NPC_SPECS } from "@/lib/world/npc/town-npc-dialogs";
 import { batchDeskFurniture } from "@/lib/world/studio/desk-batches";
 import { createAvatarSharedKit, createThreeAvatarRig } from "@/lib/world/three-avatar";
 import { buildJabiliInterior } from "@/lib/world/interiors/jabili";
@@ -937,5 +940,44 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
     expect(box.min.y).toBeGreaterThanOrEqual(-0.02);
     expect(box.max.y).toBeGreaterThan(1.1);
     disposeObject3DTree(three, sedan);
+  });
+
+  it("builds all 4 full-tile shop compounds cleanly within draw budget and keeps doors, NPCs & bikes unblocked", () => {
+    stubMinimalCanvasDocument();
+    const shopsParent = new three.Group();
+    const handles = buildThreeTownShops(three, shopsParent, 4);
+    expect(handles.interactables.length).toBe(4);
+    expect(handles.mascotBees.length).toBe(1);
+    expect(handles.gymFanBlades.length).toBe(1);
+
+    let draws = 0;
+    shopsParent.traverse((obj) => {
+      if (!obj.visible || !(obj instanceof three.Mesh)) return;
+      const pos = obj.geometry.getAttribute("position");
+      if (pos) expect(findNonFiniteIndex(pos.array)).toBe(-1);
+      if (Array.isArray(obj.material)) draws += obj.material.length;
+      else if (obj.material.visible) draws += 1;
+    });
+    expect(draws).toBeLessThanOrEqual(130);
+
+    const hitboxes = buildWorldHitboxes([]);
+    const checkClear = (wx: number, wy: number, label: string) => {
+      const moved = resolveCircleHitboxes(wx, wy, 0, 0, 12, hitboxes, OUTDOOR_WORLD_BOUNDS);
+      const disp = Math.hypot(moved.x - wx, moved.y - wy);
+      expect(disp, `${label} at (${wx},${wy}) collided (disp=${disp.toFixed(1)})`).toBeLessThan(2);
+    };
+
+    for (const id of ["jabili", "starsbak", "seven-evelyn", "gym"] as const) {
+      const zone = WORLD_ZONES.find((z) => z.id === id)!;
+      checkClear(zone.interactPoint.x, zone.interactPoint.y, `shop door ${id}`);
+    }
+    for (const npcId of ["tricia-jabili", "kenji-coffee", "jessa-gym"] as const) {
+      const npc = TOWN_NPC_SPECS.find((n) => n.id === npcId)!;
+      checkClear(npc.homeWx, npc.homeWy, `npc ${npcId}`);
+    }
+    const sevBike = MOTO_BAY_STALLS.find((b) => b.id === "bike-sev-aerox")!;
+    checkClear(sevBike.wx, sevBike.wy, "bike-sev-aerox");
+
+    disposeObject3DTree(three, shopsParent);
   });
 });
