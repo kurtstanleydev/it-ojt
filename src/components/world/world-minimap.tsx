@@ -92,10 +92,7 @@ export const WorldMiniMap = memo(function WorldMiniMap({
           onClick={() => setExpanded(false)}
           aria-label="Hide mini-map"
           title="Hide mini-map"
-          className={cn(
-            "inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/75 bg-surface/88 text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            uiFx.backdropBlur && "backdrop-blur-xs",
-          )}
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/80 bg-surface/94 text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Minus className="h-3 w-3" aria-hidden="true" />
         </button>

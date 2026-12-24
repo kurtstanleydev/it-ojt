@@ -218,9 +218,8 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
                 onClick={() => toggleDesktopCollapse(false)}
                 aria-label="Open team chat"
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/75 bg-surface/82 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] hover:bg-surface/96 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/80 bg-surface/94 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
-                  uiFx.backdropBlur && "backdrop-blur-sm",
                 )}
               >
                 <MessageCircle className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -237,9 +236,8 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
           ) : (
             <div
               className={cn(
-                "w-full overflow-hidden rounded-xl border border-border/75 bg-surface/84",
+                "w-full overflow-hidden rounded-xl border border-border/80 bg-surface/94",
                 uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
-                uiFx.backdropBlur && "backdrop-blur-sm",
               )}
             >
               {renderMessageRows(desktopListRef, false, true)}
@@ -332,7 +330,6 @@ export const WorldLiveChatbox = memo(function WorldLiveChatbox({
             className={cn(
               "w-full max-w-[20.5rem] overflow-hidden rounded-xl border border-border/85 bg-surface/96",
               uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
-              uiFx.backdropBlur && "backdrop-blur-sm",
             )}
           >
             <div className="flex items-center justify-between border-b border-border/70 px-3 py-1.5">

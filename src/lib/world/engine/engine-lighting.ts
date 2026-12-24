@@ -82,10 +82,10 @@ export function applyRenderQuality(
     renderer.shadowMap.needsUpdate = true;
   }
 
-  // Start aerial perspective cleanly past the expanded wide city blocks across all 4 tiers.
-  sceneFog.near = potato ? 52 : quality === "eco" ? 58 : quality === "high" ? 74 : 66;
-  sceneFog.far = potato ? 205 : quality === "eco" ? 245 : quality === "high" ? 330 : 285;
-  ctx.camera.far = potato ? 245 : quality === "eco" ? 295 : quality === "high" ? 395 : 345;
+  // Match camera far plane tightly to fog horizon so far-side island geometry frustum-culls cleanly.
+  sceneFog.near = potato ? 46 : quality === "eco" ? 54 : quality === "high" ? 70 : 62;
+  sceneFog.far = potato ? 112 : quality === "eco" ? 136 : quality === "high" ? 192 : 162;
+  ctx.camera.far = potato ? 124 : quality === "eco" ? 150 : quality === "high" ? 210 : 178;
   ctx.camera.updateProjectionMatrix();
   outdoors.skyDome.scale.setScalar(ctx.camera.far * 0.98);
   const showBalancedDetails = !low;

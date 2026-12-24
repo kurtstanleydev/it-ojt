@@ -416,7 +416,7 @@
 - `world-kart-item-roulette.tsx` (344L) — WorldKartItemRoulette
 - `world-kart-setup.tsx` (450L) — WorldKartSetup
 - `world-kart-winner-montage.tsx` (254L) — WorldKartWinnerMontage
-- `world-live-chatbox.tsx` (403L) — countUnreadChatEntries, WorldLiveChatbox
+- `world-live-chatbox.tsx` (400L) — countUnreadChatEntries, WorldLiveChatbox
 - `world-mailbox-panel.tsx` (190L) — WorldMailboxPanel
 - `world-menu-controls-section.tsx` (264L) — WorldMenuControlsSection
 - `world-menu-graphics-section.tsx` (257L) — SettingSwitch, WorldMenuGraphicsSection
@@ -430,14 +430,14 @@
 - `world-minigame-setup.tsx` (5L)
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
 - `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins
-- `world-minimap.tsx` (105L) — WorldMiniMap
+- `world-minimap.tsx` (102L) — WorldMiniMap
 - `world-mobile-controls.tsx` (243L) — WorldMobileControls
 - `world-moto-compact-cluster.tsx` (450L) — CompactMotoGaugeCard, MobileMotoTopPill, MobileBottomCockpitCluster
 - `world-moto-controls.tsx` (286L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
 - `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
 - `world-moto-pedal-icons.tsx` (145L) — BrakeRotorIcon, ThrottleChevronIcon, DriftSlideIcon
 - `world-moto-thumb-pads.tsx` ([!498L]) — MobileMotoThumbPads
-- `world-npc-card.tsx` (230L) — WorldNpcCard
+- `world-npc-card.tsx` (137L) — WorldNpcCard
 - `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
 - `world-overlays.tsx` (446L) — resolveInteractPanel, WorldViewportControls
