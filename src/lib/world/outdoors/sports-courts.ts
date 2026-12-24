@@ -75,10 +75,8 @@ export function buildSportsCourtHitboxes(): WorldHitbox[] {
 function addCourtPlane(
   three: typeof THREE, group: THREE.Group, w: number, d: number, y: number, color: string, offset: number, anisotropy: number,
 ): void {
-  const mat = new three.MeshStandardMaterial({
+  const mat = new three.MeshLambertMaterial({
     map: createCourtAcrylicTexture(three, color, anisotropy),
-    roughness: 0.86,
-    metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: offset,
     polygonOffsetUnits: offset,

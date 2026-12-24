@@ -248,7 +248,7 @@ export function buildAvatarRigParts(
   headGroup.position.y = 1.135;
   const head = new three.Mesh(kit.headGeos[resolvedStyle.chinStyle], skinMat);
   head.scale.set(1.04, 0.98, 0.98);
-  head.castShadow = true;
+  head.castShadow = !opts?.staticStyle;
   headGroup.add(head);
 
   for (const ex of [-0.315, 0.315]) {

@@ -234,7 +234,7 @@
 - `outdoors/district-basketball.ts` ([!478L]) — buildBasketballDistrict
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
-- `outdoors/district-shared.ts` (108L) — createDistrictMaterials, createMiniSignTexture
+- `outdoors/district-shared.ts` (86L) — createDistrictMaterials, createMiniSignTexture
 - `outdoors/filipino-acnh-anchors.ts` (115L) — PH_STREET_SIGN_SPECS, SARI_SARI_POS, BAYSIDE_SHED_POS
 - `outdoors/filipino-acnh-flora.ts` (230L) — buildFilipinoAcnhFlora
 - `outdoors/filipino-acnh-village.ts` (120L) — buildFilipinoAcnhVillage
@@ -285,7 +285,7 @@
 - `outdoors/road-loops.ts` (234L) — OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP, INNER_DISTRICT_CW_LOOP
 - `outdoors/sports-complex-slots.ts` (303L) — addBadmintonComplexExpansion, addPickleballComplexExpansion, buildSportsComplexExpansionHitboxes
 - `outdoors/sports-court-props.ts` (350L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
-- `outdoors/sports-courts.ts` (240L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
+- `outdoors/sports-courts.ts` (238L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
 - `outdoors/street-details.ts` (330L) — buildStreetDetails
 - `outdoors/street-motorcycles.ts` (336L) — buildMotorcycleMesh
 - `outdoors/street-poste.ts` (458L) — buildStreetPostes
@@ -373,7 +373,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (123 files)
+## `src/components/world` (121 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -403,7 +403,7 @@
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
 - `world-desk-panel.tsx` (464L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
-- `world-game-launcher.tsx` (238L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
+- `world-game-launcher.tsx` (122L) — GameSettingRow, GameSegmentedControl, GameOpenInviteBanner
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
 - `world-hud.tsx` ([!486L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
@@ -498,8 +498,6 @@
 - `fps/world-fps-layer.tsx` (314L) — WorldFpsLayer
 
 ### moto-clusters
-- `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon
-- `moto-clusters/pcx-click-clusters.tsx` (303L) — HondaPcxCluster, HondaClickCluster
+- `moto-clusters/cluster-icons.tsx` (40L) — TurnArrowIcon, HighBeamIcon, FuelPumpIcon
 - `moto-clusters/realistic-moto-dash.tsx` (256L) — RealisticMotoDash
-- `moto-clusters/yamaha-clusters.tsx` (289L) — YamahaAeroxCluster, YamahaNmaxCluster
-- `moto-clusters/yamaha-r15-cluster.tsx` (241L) — SteppedTachBar, YamahaR15Cluster
+- `moto-clusters/yamaha-r15-cluster.tsx` (48L) — SteppedTachBar

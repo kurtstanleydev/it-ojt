@@ -201,7 +201,7 @@ function buildRibbonAndCurbs(three: typeof THREE, anisotropy: number) {
   trackGeo.setAttribute("normal", new three.Float32BufferAttribute(norm, 3));
   trackGeo.setAttribute("uv", new three.Float32BufferAttribute(uvs, 2));
   trackGeo.setIndex(idx);
-  const trackMesh = new three.Mesh(trackGeo, new three.MeshStandardMaterial({ map: makeTrackTex(three, anisotropy), roughness: 0.85, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const trackMesh = new three.Mesh(trackGeo, new three.MeshLambertMaterial({ map: makeTrackTex(three, anisotropy), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   trackMesh.receiveShadow = true; trackMesh.userData.isFloor = true;
 
   const curbGeo = new three.BufferGeometry();
