@@ -300,7 +300,7 @@ describe("world waves 1-3 (shaders, weather, AO, AgX/ToD, DRS, audio & game feel
 
     // High tier never supersamples a 1.0 DPR desktop monitor above native resolution
     expect(computeBasePixelRatio("high", 1)).toBe(1);
-    expect(computeBasePixelRatio("high", 2)).toBe(1.5);
+    expect(computeBasePixelRatio("high", 2)).toBe(1.25);
 
     // Severe FPS drop (<24 FPS) accelerates DRS step-down to 2 samples instead of 3
     const severeDrs = createDrsState();

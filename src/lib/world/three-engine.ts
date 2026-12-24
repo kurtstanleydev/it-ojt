@@ -62,9 +62,9 @@ function initEngineShell(options: StartThreeOfficeEngineOptions) {
   const initDpr = window.devicePixelRatio || 1;
   const initPixelRatio = computeEffectivePixelRatio(initQuality, initDpr, 1.0);
 
-  // Skip hardware MSAA on Potato and on high-DPI Eco/compact devices (major GPU fillrate win!)
+  // Skip hardware MSAA on Potato, Eco, compact touch, and HiDPI Balanced (major GPU fillrate win!)
   const renderer = new three.WebGLRenderer({
-    antialias: !initPotato && !(initQuality === "eco" && initDpr >= 1.5) && (!isCompactDevice || initDpr <= 1.5),
+    antialias: initQuality === "high" && !isCompactDevice,
     stencil: false,
     powerPreference: initPotato ? "low-power" : "high-performance",
   });
@@ -91,7 +91,7 @@ function initEngineShell(options: StartThreeOfficeEngineOptions) {
   const hemiLight = new three.HemisphereLight("#DFF4FF", "#8DB87C", 1.15);
   const sunLight = new three.DirectionalLight("#FFF9E6", 1.75);
   sunLight.castShadow = !initLow;
-  const shadowRes = initQuality === "high" ? 2048 : 1024;
+  const shadowRes = initQuality === "high" ? 1536 : 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.radius = 2.4;
   sunLight.shadow.camera.near = 2;

@@ -49,15 +49,14 @@ export function applyRenderQuality(
     renderer.setPixelRatio(targetRatio);
     renderer.setSize(ctx.viewW, ctx.viewH, false);
   }
-  // Keep light count stable on live switches from non-potato so Three.js reuses cached shaders
-  // without compiling new NUM_DIR_LIGHTS / NUM_POINT_LIGHTS programs! On potato boot, disable them outright.
+  // Fold subtle rim fill into hemisphere light & keep rimLight off outdoors (eliminates 2nd DirectionalLight pass on every pixel!)
   const keepLightsHidden = potato && ctx.bootedPotato;
-  rimLight.visible = !keepLightsHidden;
+  rimLight.visible = false;
+  rimLight.intensity = 0;
   room.studioLight.visible = !keepLightsHidden;
   room.playroomLight.visible = !keepLightsHidden;
   outdoors.campfireLight.visible = !keepLightsHidden;
   if (potato) {
-    rimLight.intensity = 0;
     room.studioLight.intensity = 0;
     room.playroomLight.intensity = 0;
     outdoors.campfireLight.intensity = 0;
@@ -72,7 +71,7 @@ export function applyRenderQuality(
     sunLight.shadow.map = null;
   }
   if (castShadows) {
-    const targetShadowSize = quality === "high" ? 2048 : 1024;
+    const targetShadowSize = quality === "high" ? 1536 : 1024;
     if (sunLight.shadow.mapSize.width !== targetShadowSize) {
       sunLight.shadow.mapSize.set(targetShadowSize, targetShadowSize);
       if (sunLight.shadow.map) {
@@ -224,20 +223,20 @@ function applyResolvedSkyPalette(
   hemiLight.color.set(sky.hemiSkyColor);
   hemiLight.groundColor.set(sky.hemiGroundColor);
   hemiLight.intensity =
-    sky.hemiIntensity + (potato ? 0.16 : low ? 0.1 : 0);
+    sky.hemiIntensity + (potato ? 0.2 : low ? 0.14 : 0.12);
   sunLight.color.set(sky.sunColor);
   sunLight.intensity = sky.sunIntensity;
   alignOutdoorSun(ctx);
   const rim = getRimLightParams(sky.phase);
   rimLight.color.set(rim.color);
-  rimLight.intensity = potato ? 0 : low ? rim.intensity * 0.55 : rim.intensity;
+  rimLight.intensity = 0;
   rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
   if (rebuildEnvAndShadows) {
     envCache.applyOutdoorSky(sky, !low, deferEnv);
     sunLight.shadow.radius = ctx.activeQuality === "high" ? 1.5 : 1.0;
     sunLight.shadow.bias = -0.00032;
     sunLight.shadow.normalBias = 0.032;
-    const shadowSpan = ctx.activeQuality === "high" ? 52 : 38;
+    const shadowSpan = ctx.activeQuality === "high" ? 42 : 34;
     sunLight.shadow.camera.left = -shadowSpan;
     sunLight.shadow.camera.right = shadowSpan;
     sunLight.shadow.camera.top = shadowSpan;

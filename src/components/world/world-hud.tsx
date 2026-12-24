@@ -131,8 +131,8 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             : "top-2.5",
         )}
       >
-      {/* Top-Left Unified Quiet Status Capsule */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
+      {/* Top-Left Unified Quiet Status Capsule (no backdrop-blur over live WebGL2 canvas -> zero Skia readback stall!) */}
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
         <button
           type="button"
           onClick={onOpenTeam}
@@ -186,7 +186,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
       </div>
 
       {/* Top-Right Clean 3-Control Capsule (View Popover · Sound · Menu) */}
-      <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
+      <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
         <button
           type="button"
           onClick={() => setOpenMenu((m) => (m === "view" ? null : "view"))}
@@ -413,7 +413,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
       ) : null}
 
       {/* Minimal Bottom-Center Action Dock (Zero Duplicate Desktop Chat Input) */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/75 bg-surface/86 p-0.5 shadow-[var(--shadow-popover)] backdrop-blur-md">
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
         {/* Unified Mobile Chat Button (Compact Icon + Unread Dot) */}
         {onToggleMobileChat ? (
           <button

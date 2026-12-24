@@ -43,7 +43,7 @@ export function computeBasePixelRatio(
   const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
   if (quality === "potato") return Math.min(safeDpr, 0.6);
   if (quality === "eco") return 0.75;
-  if (quality === "high") return Math.min(safeDpr, 1.5);
+  if (quality === "high") return Math.min(safeDpr, 1.25);
   return Math.min(safeDpr, 1.0);
 }
 

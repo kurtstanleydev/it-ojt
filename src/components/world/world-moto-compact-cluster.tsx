@@ -66,7 +66,7 @@ export function CompactMotoGaugeCard({
         : "bg-cyan-300";
 
   return (
-    <div className="w-[268px] overflow-hidden rounded-2xl border border-zinc-600/75 bg-zinc-950/92 px-3 py-2 text-white shadow-xl backdrop-blur-sm">
+    <div className="w-[268px] overflow-hidden rounded-2xl border border-zinc-600/75 bg-zinc-950/94 px-3 py-2 text-white shadow-xl">
       {/* Top Status & Indicator Row */}
       <div className="mb-1 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
@@ -275,7 +275,7 @@ export function MobileMotoTopPill({
       onClick={onToggleCluster}
       aria-expanded={clusterOpen}
       aria-label="Toggle motorcycle gauge cluster"
-      className="pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border border-zinc-600/80 bg-zinc-950/92 px-3 text-white shadow-lg backdrop-blur-sm active:scale-[0.97]"
+      className="pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border border-zinc-600/80 bg-zinc-950/94 px-3 text-white shadow-lg active:scale-[0.97]"
     >
       {leftOn ? <TurnArrowIcon dir="left" active /> : null}
 

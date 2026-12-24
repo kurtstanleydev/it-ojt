@@ -281,7 +281,7 @@ export function WorldViewportControls({
           <button
             type="button"
             onClick={onTriggerNearby}
-            className="pointer-events-auto inline-flex max-w-[min(17rem,calc(100vw-8.5rem))] items-center gap-1.5 rounded-full border border-primary/40 bg-surface/94 px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] backdrop-blur-md transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle md:py-1"
+            className="pointer-events-auto inline-flex max-w-[min(17rem,calc(100vw-8.5rem))] items-center gap-1.5 rounded-full border border-primary/45 bg-surface/96 px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle md:py-1"
           >
             <span className="hidden rounded-full bg-primary px-1.5 py-0.5 text-[9.5px] text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
               E

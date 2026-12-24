@@ -40,9 +40,8 @@ export const WorldMiniMap = memo(function WorldMiniMap({
         onClick={() => setExpanded(true)}
         aria-label="Show radar mini-map"
         className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-full border border-border/80 bg-surface/90 px-2.5 text-[11px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex h-7 items-center gap-1.5 rounded-full border border-border/85 bg-surface/95 px-2.5 text-[11px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
-          uiFx.backdropBlur && "backdrop-blur-sm",
         )}
       >
         <MapIcon className="h-3 w-3 text-primary" aria-hidden="true" />
@@ -68,10 +67,7 @@ export const WorldMiniMap = memo(function WorldMiniMap({
       {/* Quiet Overlaid District Tag (Bottom-Left) */}
       <div className="pointer-events-none absolute right-9 bottom-1.5 left-1.5 flex items-center">
         <span
-          className={cn(
-            "inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-surface/88 px-1.5 py-0.5 text-[10px] font-medium text-foreground",
-            uiFx.backdropBlur && "backdrop-blur-xs",
-          )}
+          className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/75 bg-surface/94 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
         >
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
           <span className="truncate">{district}</span>
@@ -86,10 +82,7 @@ export const WorldMiniMap = memo(function WorldMiniMap({
             onClick={onOpenFullMap}
             aria-label="Open full city map"
             title="Full city map"
-            className={cn(
-              "inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/75 bg-surface/88 text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              uiFx.backdropBlur && "backdrop-blur-xs",
-            )}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/80 bg-surface/94 text-muted-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Expand className="h-3 w-3" aria-hidden="true" />
           </button>
