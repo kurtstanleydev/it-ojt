@@ -66,7 +66,7 @@ export function CompactMotoGaugeCard({
         : "bg-cyan-300";
 
   return (
-    <div className="w-[268px] overflow-hidden rounded-2xl border border-zinc-600/75 bg-zinc-950/94 px-3 py-2 text-white shadow-xl">
+    <div className="w-[264px] overflow-hidden rounded-lg border border-zinc-700/80 bg-zinc-950/95 px-3 py-2 text-white shadow-[var(--shadow-popover)]">
       {/* Top Status & Indicator Row */}
       <div className="mb-1 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
@@ -150,7 +150,7 @@ export function CompactMotoGaugeCard({
                 onClick={() => onShiftGear(1)}
                 title={isManual ? "Upshift (E)" : "Relax Y-Shift (E)"}
                 aria-label={isManual ? "Upshift" : "Relax Y-Shift"}
-                className="flex h-4 w-5 items-center justify-center rounded border border-zinc-700 bg-zinc-900 text-sky-300 hover:bg-zinc-800"
+                className="flex h-4 w-5 items-center justify-center rounded border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
               >
                 <ChevronUp className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -159,7 +159,7 @@ export function CompactMotoGaugeCard({
                 onClick={() => onShiftGear(-1)}
                 title={isManual ? "Downshift (Q)" : "Y-Shift Boost (Q)"}
                 aria-label={isManual ? "Downshift" : "Y-Shift Boost"}
-                className="flex h-4 w-5 items-center justify-center rounded border border-zinc-700 bg-zinc-900 text-amber-300 hover:bg-zinc-800"
+                className="flex h-4 w-5 items-center justify-center rounded border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
               >
                 <ChevronDown className="h-3 w-3" aria-hidden="true" />
               </button>

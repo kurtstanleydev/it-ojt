@@ -6,7 +6,6 @@ import {
   ChevronUp,
   Eye,
   Film,
-  Flame,
   LogOut,
   MapPin,
   Palette,
@@ -115,8 +114,7 @@ export function WorldVehicleHud({
             <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex items-end justify-center gap-2">
               <div className="pointer-events-auto flex w-full max-w-[390px] flex-col items-center gap-1.5">
                 {vehicle.isDrifting ? (
-                  <div className="inline-flex items-center gap-1 rounded-full border border-orange-400/70 bg-orange-500/92 px-2.5 py-0.5 font-mono text-[10px] font-black tracking-widest text-white shadow-md">
-                    <Flame className="h-3 w-3" aria-hidden="true" />
+                  <div className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-zinc-950/94 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-amber-300">
                     <span>DRIFT</span>
                   </div>
                 ) : null}
@@ -129,8 +127,7 @@ export function WorldVehicleHud({
 
           <div className="pointer-events-none absolute right-3 bottom-3 z-30 flex flex-col items-end gap-1.5">
             {!isPov && vehicle.isDrifting ? (
-              <div className="inline-flex items-center gap-1 rounded-full border border-orange-400/70 bg-orange-500/92 px-2.5 py-0.5 font-mono text-[10px] font-black tracking-widest text-white shadow-md">
-                <Flame className="h-3 w-3" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-zinc-950/94 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-amber-300">
                 <span>DRIFT</span>
               </div>
             ) : null}
@@ -140,7 +137,7 @@ export function WorldVehicleHud({
                 <MotoSwitchgearPopover
                   vehicle={vehicle}
                   showKeybinds
-                  backdropBlur={uiFx.backdropBlur}
+                  backdropBlur={false}
                   expandedCluster={expandedDesktopCluster}
                   onToggleExpandedCluster={
                     isPov
@@ -188,7 +185,7 @@ export function WorldVehicleHud({
                 vehicle={vehicle}
                 cameraMode={cameraMode}
                 controlsOpen={controlsOpen}
-                backdropBlur={uiFx.backdropBlur}
+                backdropBlur={false}
                 onToggleControls={() => setControlsOpen((prev) => !prev)}
                 onTogglePov={onTogglePov}
                 onToggleMontage={onToggleMontage}
@@ -219,13 +216,13 @@ export function WorldVehicleHud({
                 />
               ) : null}
 
-              <div className={cn("pointer-events-auto flex items-center gap-1 rounded-full border border-zinc-700/85 bg-zinc-950/92 p-0.5 text-white", uiFx.cardShadows && "shadow-lg", uiFx.backdropBlur && "backdrop-blur-sm")}>
+              <div className={cn("pointer-events-auto flex items-center gap-1 rounded-lg border border-zinc-700/85 bg-zinc-950/94 p-0.5 text-white", uiFx.cardShadows && "shadow-lg")}>
                 <button
                   type="button"
                   onClick={onTogglePov}
                   aria-label="Toggle First-Person POV"
-                  className={`inline-flex h-8 items-center gap-1 rounded-full px-2 font-mono text-[10px] font-bold ${
-                    isPov ? "bg-sky-500/25 text-sky-200" : "text-zinc-200"
+                  className={`inline-flex h-8 items-center gap-1 rounded-md px-2 font-mono text-[10px] font-semibold ${
+                    isPov ? "bg-zinc-800 text-white" : "text-zinc-300"
                   }`}
                 >
                   <Eye className="h-3.5 w-3.5" aria-hidden="true" />

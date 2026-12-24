@@ -295,37 +295,40 @@ export function stepCamera(
     orbit.lookAt.lerp(desiredTargetScratch, Math.min(1, dt * 10));
     camera.lookAt(orbit.lookAt);
   } else if (isFirstPerson && v?.kind === "motorcycle") {
-    // True First-Person Helmet Cockpit POV looking right over the articulated 3D handlebars & windscreen!
+    // True First-Person Helmet Cockpit POV with Pointer-Lock free-look & natural apex turn-in anticipation
     const bikeYaw = selfAvatar.yaw + v.drivetrain.driftAngle * 0.45;
-    if (!ctx.dragState) {
-      let yDiff = bikeYaw - fpCam.targetYaw;
+    const isPointerLocked = document.pointerLockElement === ctx.renderer.domElement;
+    if (!ctx.dragState && !isPointerLocked) {
+      const apexAnticipation = reducedMotion ? 0 : -v.drivetrain.smoothedSteer * Math.min(1, Math.abs(v.drivetrain.speedKph) / 55) * 0.14;
+      let yDiff = bikeYaw + apexAnticipation - fpCam.targetYaw;
       while (yDiff > Math.PI) yDiff -= Math.PI * 2;
       while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-      const alignRate = Math.min(1, dt * (v.drivetrain.speedKph > 3 ? 9.5 : 5.5));
+      const alignRate = Math.min(1, dt * (Math.abs(v.drivetrain.speedKph) > 16 ? 3.2 : 1.4));
       fpCam.targetYaw += yDiff * alignRate;
-      const desiredPitch = -0.075 - v.drivetrain.pitchAngle * 0.45 + v.humpState.pitchRad * 0.65;
-      fpCam.targetPitch += (desiredPitch - fpCam.targetPitch) * Math.min(1, dt * 8);
+      const desiredPitch = -0.055 - v.drivetrain.pitchAngle * 0.42 + v.humpState.pitchRad * 0.6;
+      fpCam.targetPitch += (desiredPitch - fpCam.targetPitch) * Math.min(1, dt * 4.5);
     }
-    fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * Math.min(1, dt * 16);
-    fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * Math.min(1, dt * 16);
+    const fpAlpha = 1 - Math.exp(-18 * dt);
+    fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * fpAlpha;
+    fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * fpAlpha;
 
     const isSport = v.model === "sportsbike";
-    const seatFwd = isSport ? -0.08 : -0.14;
+    const seatFwd = isSport ? 0.04 : -0.02;
     const bumpY =
       !reducedMotion && ctx.vehicleBumpShake > 0
-        ? Math.sin(nowMs * 0.082) * ctx.vehicleBumpShake * 0.22
+        ? Math.sin(nowMs * 0.082) * ctx.vehicleBumpShake * 0.18
         : 0;
     const eyeY =
       effectiveGroundY +
-      (isSport ? 1.24 : 1.35) +
+      (isSport ? 1.28 : 1.38) +
       bumpY +
-      (reducedMotion ? 0 : Math.sin(nowMs * 0.025) * 0.006 * Math.min(1, Math.abs(v.drivetrain.speedKph) / 80));
+      (reducedMotion ? 0 : Math.sin(nowMs * 0.025) * 0.005 * Math.min(1, Math.abs(v.drivetrain.speedKph) / 85));
     const camX = playerWorldX + Math.sin(bikeYaw) * seatFwd;
     const camZ = playerWorldZ + Math.cos(bikeYaw) * seatFwd;
     const cosP = Math.cos(fpCam.pitch);
 
     // Subtle natural helmet banking roll into corners!
-    const bankRoll = reducedMotion ? 0 : v.drivetrain.leanAngle * 0.42;
+    const bankRoll = reducedMotion ? 0 : v.drivetrain.leanAngle * 0.36;
     camera.up.set(Math.sin(bankRoll) * Math.cos(fpCam.yaw), Math.cos(bankRoll), -Math.sin(bankRoll) * Math.sin(fpCam.yaw));
     camera.position.set(camX, eyeY, camZ);
     desiredTargetScratch.set(

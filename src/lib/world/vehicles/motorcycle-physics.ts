@@ -145,7 +145,7 @@ export function stepMotoDrivetrain(
 
   let accelKph = 0;
   const speedRatio = Math.min(1, Math.max(0, state.speedKph) / spec.maxKph);
-  const aeroDrag = 3.0 + speedRatio * speedRatio * 17.5;
+  const aeroDrag = 2.4 + speedRatio * speedRatio * 13.5;
   const driftExitMult = state.driftExitBoostSec > 0 ? 1.18 : 1.0;
 
   if (isNeutral) {
@@ -170,18 +170,18 @@ export function stepMotoDrivetrain(
       const prevTop = state.gear > 1 ? (spec.gearMaxKph[state.gear - 1] ?? 0) * 0.68 : 0;
       const gearSpan = Math.max(18, gearTop - prevTop);
       const gearNorm = Math.max(0, Math.min(1.06, (state.speedKph - prevTop) / gearSpan));
-      const powerBand = 0.74 + Math.sin(Math.min(1, gearNorm) * Math.PI) * 0.42;
-      const vvaBoost = state.vvaActive ? 1.15 : 1.0;
-      const gearLeverage = 1.48 - state.gear * 0.11;
+      const powerBand = 0.8 + Math.sin(Math.min(1, gearNorm) * Math.PI) * 0.42;
+      const vvaBoost = state.vvaActive ? 1.16 : 1.0;
+      const gearLeverage = 1.52 - state.gear * 0.095;
       accelKph =
         state.speedKph >= gearTop - 0.5
-          ? -2
+          ? -1.2
           : throttle * spec.accelKphPerSec * gearLeverage * powerBand * vvaBoost * driftExitMult - aeroDrag;
     } else {
-      const modeMult = state.rideMode === "S-MODE" ? 1.12 : state.rideMode === "T-MODE" ? 0.94 : 1.0;
-      const yShiftBoost = spec.transmission === "yecvt" ? 1 + state.yShiftLevel * 0.08 : 1.0;
-      const vvaBoost = state.vvaActive ? 1.1 : 1.0;
-      const lowEndTorque = 1.2 - speedRatio * 0.56;
+      const modeMult = state.rideMode === "S-MODE" ? 1.14 : state.rideMode === "T-MODE" ? 0.95 : 1.0;
+      const yShiftBoost = spec.transmission === "yecvt" ? 1 + state.yShiftLevel * 0.09 : 1.0;
+      const vvaBoost = state.vvaActive ? 1.12 : 1.0;
+      const lowEndTorque = 1.24 - speedRatio * 0.44;
       accelKph =
         throttle * spec.accelKphPerSec * lowEndTorque * modeMult * yShiftBoost * vvaBoost * driftExitMult -
         aeroDrag;
@@ -261,16 +261,19 @@ export function stepMotoDrivetrain(
     state.yecvtActuatorSpeed = 0;
     if (state.gear > 0) {
       const cap = spec.gearMaxKph[state.gear] ?? spec.maxKph;
+      const isTopGear = state.gear >= spec.gearMaxKph.length - 1;
       const gRatio = Math.max(0, Math.min(1.02, state.speedKph / cap));
-      const baseRpm = spec.idleRpm + gRatio * (spec.redlineRpm - spec.idleRpm);
-      const loadRpm = throttle * (1 - gRatio) * 950 + (canDrift && throttle > 0.2 ? 950 : 0);
-      const atLimiter = gRatio >= 0.985 && throttle > 0.2;
+      // Top gear cruises smoothly at ~95% redline (aero-limited) instead of machine-gunning the rev limiter
+      const maxGearRpm = isTopGear ? spec.redlineRpm * 0.955 : spec.redlineRpm;
+      const baseRpm = spec.idleRpm + gRatio * (maxGearRpm - spec.idleRpm);
+      const loadRpm = throttle * (1 - gRatio) * 880 + (canDrift && throttle > 0.2 ? 950 : 0);
+      const atLimiter = !isTopGear && gRatio >= 0.985 && throttle > 0.2;
       if (atLimiter) {
-        // Authentic 15 Hz hard ECU fuel/ignition-cut bounce on Yamaha R15M
+        // Authentic 15 Hz hard ECU fuel/ignition-cut bounce on gears 1-5 before upshifting
         state.revLimiterCut = Math.floor(input.nowMs / 33) % 2 === 0;
       }
       const limiterDrop = state.revLimiterCut ? -260 : 0;
-      const targetRpm = Math.min(spec.redlineRpm, baseRpm + loadRpm + flareRpm + limiterDrop);
+      const targetRpm = Math.min(maxGearRpm, baseRpm + loadRpm + flareRpm + limiterDrop);
       state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 14);
 
       if (throttle > 0.08) {

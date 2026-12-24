@@ -148,29 +148,33 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
     synth.fallback.driveGain.gain.setTargetAtTime(drive, now, 0.02);
   }
 
-  // Exhaust lowpass opens dramatically with RPM, positive load & VVA cam engagement
-  const cutoff =
+  // High-RPM acoustic polish: smoothly tame upper-band harshness & piercing whine on sustained max-gear cruise
+  const highRpmTame = Math.max(0, (rpmNorm - 0.8) / 0.2);
+
+  // Exhaust lowpass opens dramatically with RPM, positive load & VVA cam engagement, with warm top-end ceiling
+  const rawCutoff =
     prof.lowpassBase +
     rpmNorm * prof.lowpassSpan +
-    posLoad * (prof.lowpassSpan * 0.42) +
+    posLoad * (prof.lowpassSpan * 0.4) +
     vva * prof.vvaCutoffBoost -
     overrun * 140;
-  synth.lowpass.frequency.setTargetAtTime(Math.max(190, cutoff), now, 0.035);
+  const cutoff = rawCutoff * (1 - highRpmTame * 0.16);
+  synth.lowpass.frequency.setTargetAtTime(Math.max(190, cutoff), now, 0.04);
 
-  // POV balance: 1st-person cockpit hears more intake & mechanical whine; 3rd-person hears fuller rear exhaust
-  const mechPovMult = isFp ? 1.32 : 0.95;
-  const intakePovMult = isFp ? 1.45 : 0.92;
-  const exhaustPovMult = isFp ? 0.88 : 1.04;
+  // POV balance: 1st-person cockpit hears balanced intake & mechanical layer without piercing whine
+  const mechPovMult = isFp ? 1.14 : 0.95;
+  const intakePovMult = isFp ? 1.24 : 0.92;
+  const exhaustPovMult = isFp ? 0.92 : 1.04;
 
-  // Transmission gear whine layer
+  // Transmission gear whine layer (tamed at sustained top speed so highway cruising stays smooth)
   const isManual = prof.transmissionKind === "manual-6";
   const gearHz = isManual
-    ? prof.gearWhineBaseHz + rpmNorm * prof.gearWhineSpanHz
+    ? prof.gearWhineBaseHz + Math.min(0.88, rpmNorm) * prof.gearWhineSpanHz
     : prof.gearWhineBaseHz + speedNorm * prof.gearWhineSpanHz + yShift * 190;
-  const gearActive = isManual ? 0.25 + rpmNorm * 0.75 : speedNorm > 0.025 ? 0.22 + speedNorm * 0.78 : 0;
+  const gearActive = isManual ? 0.25 + rpmNorm * 0.7 : speedNorm > 0.025 ? 0.22 + speedNorm * 0.72 : 0;
   const gearVol =
     gearActive > 0
-      ? prof.gearWhineGain * gearActive * (1 + overrun * 0.45 + yShift * 0.18) * mechPovMult
+      ? prof.gearWhineGain * gearActive * (1 - highRpmTame * 0.36) * (1 + overrun * 0.4 + yShift * 0.16) * mechPovMult
       : 0.0001;
   synth.gearWhineOsc.frequency.setTargetAtTime(gearHz, now, 0.035);
   synth.gearWhineFilter.frequency.setTargetAtTime(gearHz * 1.15, now, 0.035);
@@ -212,16 +216,17 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
   );
   const intakeVol =
     prof.intakeGain *
-    (0.12 + params.throttle * 0.88) *
-    (vva ? prof.vvaIntakeBoost : 0.42 + rpmNorm * 0.52) *
+    (0.12 + params.throttle * 0.82) *
+    (vva ? prof.vvaIntakeBoost : 0.42 + rpmNorm * 0.48) *
+    (1 - highRpmTame * 0.18) *
     intakePovMult;
   synth.intakeGain.gain.setTargetAtTime(Math.max(0.0001, intakeVol), now, 0.04);
 
   const vol =
     prof.baseVol *
-    (0.58 + posLoad * 0.56 + overrun * 0.26 + rpmNorm * 0.44 + vva * 0.12) *
+    (0.56 + posLoad * 0.48 + overrun * 0.24 + Math.min(0.32, rpmNorm * 0.36) + vva * 0.08) *
     exhaustPovMult;
-  synth.masterGain.gain.setTargetAtTime(vol, now, 0.035);
+  synth.masterGain.gain.setTargetAtTime(vol, now, 0.04);
 }
 
 function safeStop(node: AudioScheduledSourceNode | null | undefined): void {
