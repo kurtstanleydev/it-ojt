@@ -10,9 +10,10 @@ export function createAsphaltRoadTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    512,
-    512,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = "#2E333C";
       ctx.fillRect(0, 0, 512, 512);
       // Subtle weathered tonal asphalt patches (kills uniform flat slate look)
@@ -30,7 +31,7 @@ export function createAsphaltRoadTexture(
       }
       // Fine true-hashed multi-tone crushed basalt aggregate grain (zero diagonal moiré!)
       const stones = ["#454D5B", "#22262E", "#566070", "#383F4B", "#292E37"];
-      for (let i = 0; i < 6200; i += 1) {
+      for (let i = 0; i < 2400; i += 1) {
         const x = hash2d(i, 4, 83) * 512;
         const y = hash2d(i, 5, 83) * 512;
         ctx.fillStyle = stones[i % stones.length]!;

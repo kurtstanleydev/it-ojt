@@ -14,31 +14,37 @@ function createTodaSidecarDecalTexture(
   bodyHex: string,
   accentHex: string,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): THREE.CanvasTexture {
-  return makeCanvasTexture(
+  const key = `${todaCode}:${bodyHex}:${accentHex}`;
+  const cached = texCache?.todaDecalByKey.get(key);
+  if (cached) return cached;
+  const tex = makeCanvasTexture(
     three,
-    256,
-    112,
+    192,
+    80,
     (ctx) => {
       ctx.fillStyle = bodyHex;
-      ctx.fillRect(0, 0, 256, 112);
+      ctx.fillRect(0, 0, 192, 80);
       ctx.fillStyle = accentHex;
-      ctx.fillRect(0, 0, 256, 16);
-      ctx.fillRect(0, 96, 256, 16);
+      ctx.fillRect(0, 0, 192, 11);
+      ctx.fillRect(0, 69, 192, 11);
       ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, 16, 256, 4);
-      ctx.fillRect(0, 92, 256, 4);
+      ctx.fillRect(0, 11, 192, 3);
+      ctx.fillRect(0, 66, 192, 3);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "900 32px ui-sans-serif, system-ui, sans-serif";
+      ctx.font = "900 24px ui-sans-serif, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(todaCode, 128, 46, 232);
+      ctx.fillText(todaCode, 96, 33, 176);
       ctx.fillStyle = "#FEF08A";
-      ctx.font = "800 14px ui-monospace, monospace";
-      ctx.fillText("GOD BLESS OUR TRIP", 128, 76, 236);
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.fillText("GOD BLESS OUR TRIP", 96, 55, 178);
     },
     { anisotropy },
   );
+  texCache?.todaDecalByKey.set(key, tex);
+  return tex;
 }
 
 /**
@@ -58,29 +64,33 @@ export function buildTricycleMesh(
   const bodyPivot = new three.Group();
   group.add(bodyPivot);
 
-  // Quantized PBR buckets + Lambert matte dark metal/rubber/tarp/seat (cuts 2-3 draws!)
-  const bodyMat = new three.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.2, metalness: 0.25 });
-  const stainlessMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.75 });
+  // Unified quantized PBR bucket (`r=0.2,m=0.5`) + Lambert matte dark metal/rubber/tarp/seat + emissive Lambert lenses
+  const bodyMat = new three.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.2, metalness: 0.5 });
+  const stainlessMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.5 });
   const darkMetalMat = new three.MeshLambertMaterial({ color: "#1E293B" });
   const tireMat = new three.MeshLambertMaterial({ color: "#14161B" });
   const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
   const vinylSeatMat = new three.MeshLambertMaterial({ color: "#7F1D1D" });
   const tarpMat = new three.MeshLambertMaterial({ color: spec.accentColor });
-  const glassMat = new three.MeshStandardMaterial({
-    color: "#BAE6FD", roughness: 0.14, metalness: 0.25, transparent: true, opacity: 0.72,
+  const glassMat = new three.MeshLambertMaterial({
+    color: "#BAE6FD", transparent: true, opacity: 0.72,
   });
 
-  const headlightMat = new three.MeshStandardMaterial({
-    color: "#FFFBEB", emissive: "#FEF08A", emissiveIntensity: 0.45, roughness: 0.18,
+  const headlightMat = new three.MeshLambertMaterial({
+    color: "#FFFBEB", emissive: "#FEF08A", emissiveIntensity: 0.45,
   });
-  const taillightMat = new three.MeshStandardMaterial({
-    color: "#EF4444", emissive: "#DC2626", emissiveIntensity: 0.45, roughness: 0.22,
+  const taillightMat = new three.MeshLambertMaterial({
+    color: "#EF4444", emissive: "#DC2626", emissiveIntensity: 0.45,
   });
-  const leftSignalMat = new three.MeshStandardMaterial({
-    color: "#F59E0B", emissive: "#F59E0B", emissiveIntensity: 0.12, roughness: 0.24,
+  const leftSignalMat = new three.MeshLambertMaterial({
+    color: "#F59E0B",
+    emissive: includeRider ? "#000000" : "#F59E0B",
+    emissiveIntensity: includeRider ? 0 : 0.12,
   });
-  const rightSignalMat = new three.MeshStandardMaterial({
-    color: "#F59E0B", emissive: "#F59E0B", emissiveIntensity: 0.12, roughness: 0.24,
+  const rightSignalMat = new three.MeshLambertMaterial({
+    color: "#F59E0B",
+    emissive: includeRider ? "#000000" : "#F59E0B",
+    emissiveIntensity: includeRider ? 0 : 0.12,
   });
 
   // Ground contact shadow & headlight cone (sharing cached textures when available)
@@ -409,18 +419,18 @@ export function buildTricycleMesh(
   rolledCurtain.rotation.x = Math.PI / 2;
   rolledCurtain.position.set(-1.26, 1.63, -0.2);
 
-  // Single-draw OJT-TODA Sidecar Decal + Rear License Plate
-  const decalTex = createTodaSidecarDecalTexture(three, spec.plateCode, spec.bodyColor, spec.accentColor, anisotropy);
+  // Single-draw OJT-TODA Sidecar Decal + Rear License Plate (cached in VehicleSharedTextureCache!)
+  const decalTex = createTodaSidecarDecalTexture(three, spec.plateCode, spec.bodyColor, spec.accentColor, anisotropy, texCache);
   const sideDecal = new three.Mesh(
     new three.PlaneGeometry(1.12, 0.38),
-    new three.MeshStandardMaterial({ map: decalTex, roughness: 0.38, metalness: 0.15 }),
+    new three.MeshLambertMaterial({ map: decalTex }),
   );
   sideDecal.rotation.y = -Math.PI / 2;
   sideDecal.position.set(-1.236, 0.58, -0.02);
 
   const rearPlate = new three.Mesh(
     new three.PlaneGeometry(0.28, 0.16),
-    new three.MeshBasicMaterial({ map: createPhPlateTexture(three, spec.plateCode, anisotropy) }),
+    new three.MeshBasicMaterial({ map: createPhPlateTexture(three, spec.plateCode, anisotropy, texCache) }),
   );
   rearPlate.rotation.y = Math.PI;
   rearPlate.position.set(scX, 0.5, -0.918);

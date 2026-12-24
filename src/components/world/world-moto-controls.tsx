@@ -74,7 +74,7 @@ export function MotoSwitchgearPopover({
   const modeLabel = getMotoModeLabel(vehicle);
 
   return (
-    <div className={cn("w-[244px] space-y-2 rounded-2xl border border-zinc-700/90 bg-zinc-950/96 p-2.5 text-zinc-100 shadow-2xl", backdropBlur && "backdrop-blur-md")}>
+    <div className="w-[244px] space-y-2 rounded-2xl border border-zinc-700/90 bg-zinc-950/96 p-2.5 text-zinc-100 shadow-2xl">
       {/* Turn Signals & Lights */}
       <div className="grid grid-cols-4 gap-1">
         <button
@@ -212,7 +212,7 @@ export function DesktopMotoActionRow({
 }) {
   const isPov = cameraMode === "first-person";
   return (
-    <div className={cn("flex items-center justify-between gap-1 rounded-lg border border-zinc-700/85 bg-zinc-950/94 p-1 text-zinc-100 shadow-lg", backdropBlur && "backdrop-blur-sm")}>
+    <div className="flex items-center justify-between gap-1 rounded-lg border border-zinc-700/85 bg-zinc-950/94 p-1 text-zinc-100 shadow-lg">
       <button
         type="button"
         onClick={onTogglePov}

@@ -66,10 +66,9 @@ export function createJabiliPylonTexture(
 ): THREE.CanvasTexture {
   const tex = makeCanvasTexture(
     three,
-    512,
-    640,
+    256,
+    320,
     (ctx) => {
-      ctx.scale(2, 2);
       ctx.fillStyle = "#E31837";
       ctx.fillRect(0, 0, 256, 320);
       ctx.strokeStyle = "#FFC72C";

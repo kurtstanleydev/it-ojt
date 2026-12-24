@@ -145,7 +145,7 @@ export function buildAvatarFaceDetails(
   if (style.eyeStyle === "sleepy") {
     const lidGeo = new three.SphereGeometry(0.056, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.48);
     const lashLineGeo = new three.TorusGeometry(0.052, 0.0065, 5, 14, Math.PI);
-    const lashMat = new three.MeshStandardMaterial({ color: "#1E1B18", roughness: 0.45 });
+    const lashMat = new three.MeshLambertMaterial({ color: "#1E1B18" });
     for (const ex of [-0.112, 0.112]) {
       const lid = new three.Mesh(lidGeo, skinMat);
       lid.scale.set(0.92, 1.18, 0.72);
@@ -183,7 +183,7 @@ export function buildAvatarFaceDetails(
         : 0;
 
   if (style.genderStyle === "feminine") {
-    const lashMat = new three.MeshStandardMaterial({ color: "#1E1B18", roughness: 0.42 });
+    const lashMat = new three.MeshLambertMaterial({ color: "#1E1B18" });
     const archGeo = new three.TorusGeometry(0.052, 0.007, 5, 12, Math.PI * 0.72);
     const flickGeo = new three.CapsuleGeometry(0.0065, 0.034, 4, 6);
     for (const dir of [-1, 1]) {
@@ -197,7 +197,7 @@ export function buildAvatarFaceDetails(
       g.add(wing);
     }
     if (style.faceExtra !== "mask") {
-      const lipMat = new three.MeshStandardMaterial({ color: "#E15B78", roughness: 0.38 });
+      const lipMat = new three.MeshLambertMaterial({ color: "#E15B78" });
       const lips = new three.Mesh(
         new three.TorusGeometry(0.044, 0.0095, 6, 14, Math.PI * 0.76),
         lipMat,
@@ -212,10 +212,7 @@ export function buildAvatarFaceDetails(
 
   // 5. Natural Contoured Facial Hair (zero flat horizontal bowl cut!)
   if (style.facialHair !== "none" && style.faceExtra !== "mask") {
-    const beardMat = new three.MeshStandardMaterial({
-      color: style.hairColor,
-      roughness: 0.84,
-    });
+    const beardMat = new three.MeshLambertMaterial({ color: style.hairColor });
     if (style.facialHair === "mustache" || style.facialHair === "full-beard") {
       const stacheGeo = new three.CapsuleGeometry(0.019, 0.062, 6, 10);
       for (const dir of [-1, 1]) {
@@ -226,11 +223,10 @@ export function buildAvatarFaceDetails(
       }
     }
     if (style.facialHair === "stubble") {
-      const stubbleMat = new three.MeshStandardMaterial({
+      const stubbleMat = new three.MeshLambertMaterial({
         color: style.hairColor,
         transparent: true,
         opacity: 0.36,
-        roughness: 0.92,
       });
       const patch = new three.Mesh(
         new three.SphereGeometry(0.327, 18, 12, -Math.PI * 0.3, Math.PI * 0.6, Math.PI * 0.6, Math.PI * 0.26),
@@ -285,9 +281,9 @@ export function buildAvatarFaceDetails(
 
   // 6. Contoured Face Extras (3D Pleated KN95 Mask, Curved Band-Aid, Soft Rosy Cheeks)
   if (style.faceExtra === "mask") {
-    const maskMat = new three.MeshStandardMaterial({ color: "#1E293B", roughness: 0.76 });
-    const trimMat = new three.MeshStandardMaterial({ color: "#334155", roughness: 0.68 });
-    const strapMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.55 });
+    const maskMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+    const trimMat = new three.MeshLambertMaterial({ color: "#334155" });
+    const strapMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
     // Contoured spherical-patch mask hugging nose bridge, cheeks & chin smoothly
     const shell = new three.Mesh(
       new three.SphereGeometry(0.34, 22, 14, -Math.PI * 0.26, Math.PI * 0.52, Math.PI * 0.52, Math.PI * 0.3),
@@ -321,8 +317,8 @@ export function buildAvatarFaceDetails(
       g.add(loop);
     }
   } else if (style.faceExtra === "bandaid") {
-    const stripMat = new three.MeshStandardMaterial({ color: "#FDE68A", roughness: 0.78 });
-    const padMat = new three.MeshStandardMaterial({ color: "#FFFBEB", roughness: 0.85 });
+    const stripMat = new three.MeshLambertMaterial({ color: "#FDE68A" });
+    const padMat = new three.MeshLambertMaterial({ color: "#FFFBEB" });
     // Soft curved nose-bridge plaster with rounded capsule profile hugging nose cleanly!
     const strip = new three.Mesh(
       new three.CapsuleGeometry(0.018, 0.11, 5, 10).rotateZ(Math.PI * 0.5 - 0.08),
@@ -339,13 +335,7 @@ export function buildAvatarFaceDetails(
     pad.position.set(0, -0.036, 0.349);
     g.add(pad);
   } else if (style.faceExtra === "blush-heavy") {
-    const rosyMat = new three.MeshStandardMaterial({
-      color: "#FB7185",
-      transparent: true,
-      opacity: 0.64,
-      roughness: 0.9,
-      depthWrite: false,
-    });
+    const rosyMat = new three.MeshLambertMaterial({ color: "#F4728A" });
     const dotGeo = new three.SphereGeometry(0.068, 12, 8);
     for (const cx of [-0.185, 0.185]) {
       const dot = new three.Mesh(dotGeo, rosyMat);

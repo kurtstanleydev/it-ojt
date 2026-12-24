@@ -17,9 +17,10 @@ export function createShopSignTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    512,
-    192,
+    256,
+    96,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = options.bg;
       ctx.fillRect(0, 0, 512, 192);
       // Subtle top gloss sheen so signage reads like an illuminated acrylic fascia
@@ -80,9 +81,10 @@ export function createWhiteboardTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    512,
     256,
+    128,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = "#FCFDFB";
       ctx.fillRect(0, 0, 512, 256);
       ctx.fillStyle = "#1E293B";
@@ -125,9 +127,10 @@ export function createExpeditionMapTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    512,
-    192,
+    256,
+    96,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       const grad = ctx.createLinearGradient(0, 0, 512, 192);
       grad.addColorStop(0, "#172554");
       grad.addColorStop(1, "#1E3A8A");

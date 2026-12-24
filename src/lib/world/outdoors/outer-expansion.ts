@@ -66,7 +66,8 @@ function buildMergedAsphaltGeo(
  */
 export function buildOuterExpansionDistrict(
   three: typeof THREE, parent: THREE.Object3D, dummy: THREE.Object3D,
-  mats: DistrictMaterials, anisotropy: number, shaderUniforms?: WorldShaderUniforms, sharedAsphaltTex?: THREE.CanvasTexture,
+  mats: DistrictMaterials, anisotropy: number, shaderUniforms?: WorldShaderUniforms,
+  sharedAsphaltTex?: THREE.CanvasTexture, sharedAsphaltBumpTex?: THREE.CanvasTexture,
 ): OuterExpansionHandles {
   const chunks: SpatialLodChunk[] = [];
   const ex = EXPRESS_LANES;
@@ -94,7 +95,7 @@ export function buildOuterExpansionDistrict(
 
   const outerRoadMat = new three.MeshStandardMaterial({
     map: sharedAsphaltTex ?? createAsphaltRoadTexture(three, anisotropy),
-    bumpMap: createAsphaltBumpTexture(three, anisotropy),
+    bumpMap: sharedAsphaltBumpTex ?? createAsphaltBumpTexture(three, anisotropy),
     bumpScale: 0.022,
     roughness: 0.86, metalness: 0.04,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,

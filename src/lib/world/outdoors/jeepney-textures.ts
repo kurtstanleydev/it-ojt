@@ -95,13 +95,17 @@ export function getJeepneyLiverySpec(id: JeepneyLiveryId): JeepneyLiverySpec {
   return JEEPNEY_LIVERIES.find((l) => l.id === id) ?? JEEPNEY_LIVERIES[0]!;
 }
 
-/** Shared per-scene vehicle texture cache to eliminate redundant shadow/beam/grille uploads. */
+/** Shared per-scene vehicle texture cache to eliminate redundant shadow/beam/grille/plate/badge uploads. */
 export interface VehicleSharedTextureCache {
   readonly shadowTex: THREE.CanvasTexture;
   readonly beamTex: THREE.CanvasTexture;
   readonly jeepGrilleTex: THREE.CanvasTexture;
   readonly placardByLivery: Map<JeepneyLiveryId, THREE.CanvasTexture>;
   readonly sideArtByLivery: Map<JeepneyLiveryId, THREE.CanvasTexture>;
+  readonly bikeBadgeByKey: Map<string, THREE.CanvasTexture>;
+  readonly plateByCode: Map<string, THREE.CanvasTexture>;
+  readonly riderVestByBrand: Map<string, THREE.CanvasTexture>;
+  readonly todaDecalByKey: Map<string, THREE.CanvasTexture>;
 }
 
 export function createVehicleSharedTextureCache(
@@ -114,6 +118,10 @@ export function createVehicleSharedTextureCache(
     jeepGrilleTex: createJeepneyGrilleTexture(three, anisotropy),
     placardByLivery: new Map(),
     sideArtByLivery: new Map(),
+    bikeBadgeByKey: new Map(),
+    plateByCode: new Map(),
+    riderVestByBrand: new Map(),
+    todaDecalByKey: new Map(),
   };
 }
 

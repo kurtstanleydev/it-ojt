@@ -19,7 +19,7 @@
 ## `src/lib/world` (321 files)
 
 ### (root)
-- `avatar-accessories.ts` (365L) — buildAvatarAccessory
+- `avatar-accessories.ts` (357L) — buildAvatarAccessory
 - `control-settings.ts` (144L) — WORLD_CONTROLS_STORAGE_KEY, DEFAULT_WORLD_CONTROL_SETTINGS, DEFAULT_CONTROL_SLOT_POSITIONS
 - `game-feel.ts` (93L) — triggerWorldHaptic, createInputBuffer
 - `graphics-profile.ts` ([!496L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
@@ -79,15 +79,15 @@
 - `avatar/avatar-animation.ts` (451L) — updateAvatarPose
 - `avatar/avatar-body-meshes.ts` (218L) — createCurvedTorsoGeometry, buildAvatarBodyFeatures
 - `avatar/avatar-custom-meshes.ts` (65L) — buildAvatarHeadFeatures
-- `avatar/avatar-face-meshes.ts` (360L) — buildAvatarFaceDetails
-- `avatar/avatar-hair-meshes.ts` (253L) — buildAvatarHairGroup
+- `avatar/avatar-face-meshes.ts` (350L) — buildAvatarFaceDetails
+- `avatar/avatar-hair-meshes.ts` (250L) — buildAvatarHairGroup
 - `avatar/avatar-head-sculpt.ts` (104L) — createSculptedHeadGeometry, createAllSculptedHeadGeos
 - `avatar/avatar-kit.ts` (147L) — createAvatarSharedKit
 - `avatar/avatar-pickleball-glam.ts` (176L) — PICKLEBALL_GLAM_CALLOUTS, isMaleAvatarStyle, buildPickleballGlamOverlay
 - `avatar/avatar-pose-basketball.ts` (199L) — applyBasketballPose
 - `avatar/avatar-pose-racquet.ts` (395L) — evaluateRacquetSwingCurve, applyRacquetAvatarPose
 - `avatar/avatar-pose-special.ts` ([!476L]) — setAvatarFaceExpression, applyWorkoutPose, applyStoreActionPose
-- `avatar/avatar-rig-builder.ts` ([!485L]) — buildAvatarRigParts
+- `avatar/avatar-rig-builder.ts` ([!493L]) — buildAvatarRigParts
 - `avatar/avatar-style-catalog.ts` (463L) — resolveAvatarStyle, avatarStyleMeshKey, AVATAR_SKIN_SWATCHES
 - `avatar/avatar-types.ts` (236L) — t:AvatarSharedKit, t:RacquetAvatarPose
 - `avatar/avatar-wheelchair.ts` (111L) — buildWheelchairRig
@@ -133,8 +133,8 @@
 - `engine/world-shaders.ts` (333L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
 
 ### exteriors
-- `exteriors/exterior-sign-textures.ts` (229L) — createSevenLogoBoxTexture, createJabiliPylonTexture, createDriveThruBannerTexture
-- `exteriors/exterior-surface-textures.ts` (417L) — createCorrugatedMetalTexture, createStoneCladdingTexture, createPlazaMedallionTexture
+- `exteriors/exterior-sign-textures.ts` (228L) — createSevenLogoBoxTexture, createJabiliPylonTexture, createDriveThruBannerTexture
+- `exteriors/exterior-surface-textures.ts` (418L) — createCorrugatedMetalTexture, createStoneCladdingTexture, createPlazaMedallionTexture
 - `exteriors/exterior-textures.ts` (14L)
 - `exteriors/jabili-exterior.ts` ([!485L]) — buildJabiliExterior
 - `exteriors/jabili-mascot-statue.ts` (103L) — buildJabiliBeeStatue
@@ -229,7 +229,7 @@
 - `outdoors/coastal-park-features.ts` ([!475L]) — buildCoastalParkFeatures
 - `outdoors/contact-ao-decals.ts` (154L) — buildOutdoorContactAoSpecs, buildOutdoorContactAo
 - `outdoors/district-basketball-bot.ts` (266L) — buildBasketballBotRig
-- `outdoors/district-basketball-fx.ts` ([!468L]) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
+- `outdoors/district-basketball-fx.ts` ([!469L]) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
 - `outdoors/district-basketball-team.ts` (426L) — buildBasketballTeamPool
 - `outdoors/district-basketball.ts` ([!478L]) — buildBasketballDistrict
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
@@ -250,7 +250,7 @@
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
 - `outdoors/jeepney-builder.ts` (366L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
-- `outdoors/jeepney-textures.ts` (339L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
+- `outdoors/jeepney-textures.ts` (347L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
 - `outdoors/karting-chassis-kits-extra.ts` (178L) — buildExtraKartChassisHull
 - `outdoors/karting-chassis-kits.ts` (241L) — getChassisWheelTuning, buildKartChassisHull
 - `outdoors/karting-gp-adventure.ts` (330L) — addGpAdventureSetpieces
@@ -265,10 +265,10 @@
 - `outdoors/karting-gp-textures.ts` (378L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
 - `outdoors/karting-models.ts` (424L) — makeBoostPadTexture, buildSculptedGoKartMesh, poseSculptedGoKartRig
 - `outdoors/karting-track.ts` ([!472L]) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
-- `outdoors/motorcycle-parts.ts` (411L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
+- `outdoors/motorcycle-parts.ts` (409L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
 - `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
-- `outdoors/motorcycle-specs.ts` (377L) — MOTORCYCLE_MODEL_SPECS, createShowcaseMotorcycleSpec, generateRandomMotorcycleFleet
-- `outdoors/outer-expansion.ts` (300L) — buildOuterExpansionDistrict
+- `outdoors/motorcycle-specs.ts` (394L) — MOTORCYCLE_MODEL_SPECS, createShowcaseMotorcycleSpec, generateRandomMotorcycleFleet
+- `outdoors/outer-expansion.ts` (301L) — buildOuterExpansionDistrict
 - `outdoors/outer-landmarks.ts` (204L) — buildPetroStationChunk
 - `outdoors/pandesal-vendor.ts` (408L) — buildPandesalVendor
 - `outdoors/ph-street-carts-extra.ts` (376L) — buildExtraPhStreetCartsAndSheds
@@ -287,15 +287,15 @@
 - `outdoors/sports-court-props.ts` (350L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
 - `outdoors/sports-courts.ts` (240L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
 - `outdoors/street-details.ts` (330L) — buildStreetDetails
-- `outdoors/street-motorcycles.ts` (342L) — buildMotorcycleMesh
+- `outdoors/street-motorcycles.ts` (336L) — buildMotorcycleMesh
 - `outdoors/street-poste.ts` (458L) — buildStreetPostes
 - `outdoors/street-traffic-signs.ts` (417L) — getIntersectionSignalPhase, buildStreetTrafficSigns
-- `outdoors/street-tricycles.ts` ([!469L]) — buildTricycleMesh
+- `outdoors/street-tricycles.ts` ([!479L]) — buildTricycleMesh
 - `outdoors/terrain-atmosphere.ts` (380L) — buildTerrainAtmosphere
 - `outdoors/terrain-campfire.ts` (343L) — buildCampfireHangout
 - `outdoors/terrain-hangouts.ts` (358L) — buildTerrainHangouts
-- `outdoors/town-districts.ts` (293L) — buildTownDistricts, buildTownDistrictsAsync
-- `outdoors/town-plaza.ts` ([!490L]) — buildTownPlaza
+- `outdoors/town-districts.ts` (295L) — buildTownDistricts, buildTownDistrictsAsync
+- `outdoors/town-plaza.ts` ([!491L]) — buildTownPlaza
 - `outdoors/traffic-ai.ts` (295L) — getTrafficDimensions, evaluateSmartTrafficGuidance, fillTrafficAgentsSnapshot
 - `outdoors/traffic-conflicts.ts` (248L) — KAMOTE_RED_LIGHT_TAUNTS, ENFORCER_BUST_SCRIPTS, JEEP_CLASH_SCRIPTS
 - `outdoors/traffic-fleet.ts` ([!466L]) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
@@ -326,23 +326,23 @@
 - `studio/studio-zones.ts` (143L) — buildStudioZones
 - `studio/zone-pantry.ts` (223L) — buildPantryZone
 - `studio/zone-playroom-props.ts` (199L) — buildPlayroomTttAndArcade
-- `studio/zone-playroom-textures.ts` (171L) — createUnoTableFeltTexture, createArcadeScreenTexture, createArcadeMarqueeTexture
+- `studio/zone-playroom-textures.ts` (172L) — createUnoTableFeltTexture, createArcadeScreenTexture, createArcadeMarqueeTexture
 - `studio/zone-playroom.ts` (378L) — buildPlayroomWing
 - `studio/zone-server-lounge.ts` (348L) — buildServerRoomZone, buildCredenzaAndLoungeZone
 
 ### textures
-- `textures/architectural-textures.ts` (306L) — createPlasterWallTexture, createRoofShingleTexture, createCedarSlatTexture
+- `textures/architectural-textures.ts` (307L) — createPlasterWallTexture, createRoofShingleTexture, createCedarSlatTexture
 - `textures/atmosphere-textures.ts` (400L) — createSkyDomeTexture, createMoonSurfaceTexture, createMountainRidgeTexture
 - `textures/emblem-textures.ts` (229L) — createCircularEmblemTexture
 - `textures/fps-canyon-textures.ts` (129L) — createFpsCanyonGrassTexture, createFpsStoneBrickTexture, createFpsSlateDividerTexture
 - `textures/fps-textures.ts` (256L) — createFpsSandstoneTexture, createFpsMasonryBumpTexture, createFpsCrateTexture
 - `textures/fps-weapon-textures.ts` (100L) — createFpsWeaponTexturePack
-- `textures/ground-textures.ts` (323L) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
+- `textures/ground-textures.ts` (328L) — createHoneyOakTexture, createCloverMeadowTexture, createCobblestoneTexture
 - `textures/interior-menu-textures.ts` (397L) — createJabiliQueueTexture, createJabiliKioskTexture, createJabiliMuralTexture
 - `textures/interior-shop-textures.ts` (235L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
 - `textures/procedural-surface-textures.ts` ([!466L]) — createAsphaltBumpTexture, createCobbleBumpTexture, createWoodPlankBumpTexture
-- `textures/road-sign-textures.ts` (285L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
-- `textures/sign-textures.ts` (352L) — createShopSignTexture, createWhiteboardTexture, createExpeditionMapTexture
+- `textures/road-sign-textures.ts` (286L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
+- `textures/sign-textures.ts` (355L) — createShopSignTexture, createWhiteboardTexture, createExpeditionMapTexture
 - `textures/stylized-court-textures.ts` (175L) — createCourtAcrylicTexture, createSlatePaverDeckTexture, createWindscreenMeshTexture
 - `textures/texture-helpers.ts` (93L) — hash2d, makeCanvasTexture, drawWrapped
 
@@ -391,7 +391,7 @@
 - `world-basketball-fullcourt-hud.tsx` (402L) — formatCourtClock, FullCourtScorebug, FullCourtControlsOverlay
 - `world-basketball-hud.tsx` ([!485L]) — WorldBasketballHud
 - `world-basketball-multiplayer.tsx` (349L) — WorldBasketballMultiplayer
-- `world-basketball-scorebug.tsx` (302L) — BasketballScorebug, BasketballDesktopActionBar
+- `world-basketball-scorebug.tsx` (300L) — BasketballScorebug, BasketballDesktopActionBar
 - `world-basketball-setup.tsx` (367L) — BasketballPreMatchSetup
 - `world-basketball-style-bar.tsx` (457L) — BasketballStyleIcon, BasketballStyleDock, BasketballShotMeter
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
@@ -414,7 +414,7 @@
 - `world-jabili-secondary-stations.tsx` (158L) — JabiliSecondaryStations
 - `world-kart-hud.tsx` (462L) — WorldKartHud
 - `world-kart-item-art.tsx` (337L) — ITEM_FRAME_TONE, KartPowerItemArt
-- `world-kart-item-roulette.tsx` (344L) — WorldKartItemRoulette
+- `world-kart-item-roulette.tsx` (342L) — WorldKartItemRoulette
 - `world-kart-setup.tsx` (450L) — WorldKartSetup
 - `world-kart-winner-montage.tsx` (254L) — WorldKartWinnerMontage
 - `world-live-chatbox.tsx` (400L) — countUnreadChatEntries, WorldLiveChatbox

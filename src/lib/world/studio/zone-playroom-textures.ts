@@ -7,9 +7,10 @@ export function createUnoTableFeltTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    512,
-    512,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       const c = 256;
       const grad = ctx.createRadialGradient(c, c, 28, c, c, 256);
       grad.addColorStop(0, "#17864D");

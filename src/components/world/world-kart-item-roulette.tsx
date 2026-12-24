@@ -201,7 +201,6 @@ export function WorldKartItemRoulette({
           className={cn(
             "relative flex items-center justify-center overflow-hidden rounded-2xl border-2 transition-transform duration-100",
             isCompactLandscape ? "h-[54px] w-[54px]" : "h-[66px] w-[66px]",
-            uiFx.backdropBlur && "backdrop-blur-xs",
             isRolling
               ? "border-cyan-300/95 bg-zinc-950/92 shadow-[0_0_26px_rgba(34,211,238,0.48),inset_0_0_18px_rgba(236,72,153,0.28)]"
               : tone
@@ -280,7 +279,6 @@ export function WorldKartItemRoulette({
               className={cn(
                 "relative flex items-center justify-center overflow-hidden rounded-xl border-2",
                 isCompactLandscape ? "h-[38px] w-[38px]" : "h-[44px] w-[44px]",
-                uiFx.backdropBlur && "backdrop-blur-xs",
                 nextRolling
                   ? "border-cyan-300/90 bg-zinc-950/90 shadow-[0_0_16px_rgba(34,211,238,0.4)]"
                   : nextTone

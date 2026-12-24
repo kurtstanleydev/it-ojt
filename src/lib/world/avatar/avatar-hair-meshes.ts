@@ -20,10 +20,7 @@ export function buildAvatarHairGroup(
     return g;
   }
 
-  const hairMat = new three.MeshStandardMaterial({
-    color: style.hairColor,
-    roughness: 0.49,
-  });
+  const hairMat = new three.MeshLambertMaterial({ color: style.hairColor });
 
   if (style.hairStyle === "buzz") {
     const cap = new three.Mesh(
@@ -160,7 +157,7 @@ export function buildAvatarHairGroup(
       g.add(bl);
     }
   } else if (style.hairStyle === "braids") {
-    const tieMat = new three.MeshStandardMaterial({ color: "#F43F5E", roughness: 0.5 });
+    const tieMat = new three.MeshLambertMaterial({ color: "#F43F5E" });
     const beadGeo = new three.SphereGeometry(0.078, 9, 8);
     const tipGeo = new three.ConeGeometry(0.058, 0.12, 7);
     const tieGeo = new three.TorusGeometry(0.048, 0.016, 6, 10);
@@ -203,7 +200,7 @@ export function buildAvatarHairGroup(
   } else if (style.hairStyle === "ponytail") {
     const tie = new three.Mesh(
       new three.TorusGeometry(0.065, 0.022, 6, 12),
-      new three.MeshStandardMaterial({ color: "#F43F5E", roughness: 0.5 }),
+      new three.MeshLambertMaterial({ color: "#F43F5E" }),
     );
     tie.position.set(0, 0.14, -0.34);
     g.add(tie);
@@ -214,7 +211,7 @@ export function buildAvatarHairGroup(
   } else if (style.hairStyle === "twin-buns") {
     const lowBuns = hatCoversCrown || style.accessory === "headphones";
     const bunGeo = new three.SphereGeometry(lowBuns ? 0.125 : 0.145, 12, 10);
-    const ringMat = new three.MeshStandardMaterial({ color: "#FB7185", roughness: 0.5 });
+    const ringMat = new three.MeshLambertMaterial({ color: "#FB7185" });
     const ringGeo = new three.TorusGeometry(lowBuns ? 0.095 : 0.11, 0.02, 6, 12);
     for (const dir of [-1, 1]) {
       const bun = new three.Mesh(bunGeo, hairMat);

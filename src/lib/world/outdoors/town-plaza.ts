@@ -32,6 +32,7 @@ export interface TownPlazaHandles {
   skylineBeaconMat: THREE.MeshBasicMaterial;
   asphaltMat: THREE.MeshStandardMaterial;
   asphaltTex: THREE.CanvasTexture;
+  asphaltBumpTex: THREE.CanvasTexture;
   cobbleMat: THREE.MeshStandardMaterial;
   applyPlazaSky: (sky: SkyPalette) => void;
 }
@@ -486,5 +487,5 @@ export function buildTownPlaza(
     cityGlowPlane.visible = cityGlowMat.opacity > 0.01;
   }
 
-  return { skylineWinMat, skylineBeaconMat, asphaltMat, asphaltTex, cobbleMat, applyPlazaSky };
+  return { skylineWinMat, skylineBeaconMat, asphaltMat, asphaltTex, asphaltBumpTex, cobbleMat, applyPlazaSky };
 }

@@ -261,7 +261,7 @@ export function buildThreeIslandOutdoors(
 
   const coastal = buildCoastalLandmarks(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, sharedBarkTex);
   const plaza = buildTownPlaza(three, parent, balancedGroup, anisotropy, shaderUniforms);
-  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex);
+  const districts = buildTownDistricts(three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex, plaza.asphaltBumpTex);
   const street = buildStreetDetails(three, parent, dummy, proxyKit);
   const foliage = buildInstancedFoliage(three, parent, dummy, anisotropy, shaderUniforms, sharedBarkTex);
   const village = buildFilipinoAcnhVillage(three, parent, balancedGroup, dummy, proxyKit, anisotropy, shaderUniforms, sharedBarkTex);
@@ -298,7 +298,7 @@ export async function buildThreeIslandOutdoorsAsync(
   if (isCancelled?.()) return null;
 
   const districts = await buildTownDistrictsAsync(
-    three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex, isCancelled,
+    three, parent, balancedGroup, highGroup, anisotropy, shaderUniforms, plaza.asphaltTex, plaza.asphaltBumpTex, isCancelled,
   );
   if (!districts || isCancelled?.()) return null;
   await yieldBootSlice();

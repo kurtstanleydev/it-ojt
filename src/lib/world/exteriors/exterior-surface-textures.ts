@@ -102,9 +102,10 @@ export function createPlazaMedallionTexture(
   const size = 512;
   return makeCanvasTexture(
     three,
-    size,
-    size,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       const cx = 256;
       const cy = 256;
       ctx.clearRect(0, 0, size, size);

@@ -222,6 +222,7 @@ export function buildTownDistricts(
   anisotropy: number,
   shaderUniforms?: WorldShaderUniforms,
   sharedAsphaltTex?: THREE.CanvasTexture,
+  sharedAsphaltBumpTex?: THREE.CanvasTexture,
 ): TownDistrictsHandles {
   const proxyKit = createHitProxyKit(three);
   const dummy = new three.Object3D();
@@ -235,7 +236,7 @@ export function buildTownDistricts(
   const traffic = buildTownTraffic(three, parent, balancedGroup, jeepney.jeepRig, mats, proxyKit, anisotropy, vehicleTexCache);
   const basketball = buildBasketballDistrict(three, parent, proxyKit, mats, anisotropy);
   const campusWaterfront = buildCampusAndWaterfrontDistrict(three, parent, balancedGroup, highGroup, dummy, mats, anisotropy);
-  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex);
+  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex, sharedAsphaltBumpTex);
   const pandesal = buildPandesalVendor(three, parent, proxyKit, anisotropy);
   const sportsCourts = buildOutdoorSportsCourts(three, parent, mats, proxyKit, anisotropy);
   const karting = buildKartingCircuit(three, parent, mats, proxyKit, anisotropy);
@@ -255,6 +256,7 @@ export async function buildTownDistrictsAsync(
   anisotropy: number,
   shaderUniforms: WorldShaderUniforms | undefined,
   sharedAsphaltTex: THREE.CanvasTexture | undefined,
+  sharedAsphaltBumpTex?: THREE.CanvasTexture,
   isCancelled?: () => boolean,
 ): Promise<TownDistrictsHandles | null> {
   const proxyKit = createHitProxyKit(three);
@@ -275,7 +277,7 @@ export async function buildTownDistrictsAsync(
   if (isCancelled?.()) return null;
 
   const campusWaterfront = buildCampusAndWaterfrontDistrict(three, parent, balancedGroup, highGroup, dummy, mats, anisotropy);
-  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex);
+  const outerExpansion = buildOuterExpansionDistrict(three, parent, dummy, mats, anisotropy, shaderUniforms, sharedAsphaltTex, sharedAsphaltBumpTex);
   const pandesal = buildPandesalVendor(three, parent, proxyKit, anisotropy);
   await yieldBootSlice();
   if (isCancelled?.()) return null;

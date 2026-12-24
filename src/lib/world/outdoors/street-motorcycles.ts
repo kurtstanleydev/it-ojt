@@ -39,10 +39,10 @@ export interface BuiltMotorcycle {
   readonly frontForkPivot: THREE.Group;
   readonly frontWheel: THREE.Group;
   readonly rearWheel: THREE.Group;
-  readonly headlightMat: THREE.MeshStandardMaterial;
-  readonly taillightMat: THREE.MeshStandardMaterial;
-  readonly leftSignalMat: THREE.MeshStandardMaterial;
-  readonly rightSignalMat: THREE.MeshStandardMaterial;
+  readonly headlightMat: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
+  readonly taillightMat: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
+  readonly leftSignalMat: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
+  readonly rightSignalMat: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
   readonly headlightBeamMat: THREE.MeshBasicMaterial;
   readonly headlightBeamMesh: THREE.Mesh;
   readonly spec: MotorcycleSpawnSpec;
@@ -69,48 +69,42 @@ export function buildMotorcycleMesh(
   const bodyPivot = new three.Group();
   group.add(bodyPivot);
 
-  // Quantized PBR buckets (`r=0.2,m=0.5` body/satin alloy, `r=0.2,m=0.75` wheel rims) + matte Lambert
+  // Unified quantized PBR bucket (`r=0.2,m=0.5`) + matte Lambert + emissive Lambert lenses (cuts 4+ PBR draws/bike!)
   const bodyMat = new three.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.2, metalness: 0.5 });
   const accentMat = new three.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.2, metalness: 0.5 });
-  const rimMat = new three.MeshStandardMaterial({ color: spec.rimColor, roughness: 0.2, metalness: 0.75 });
-  const wheelAlloyMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.75 });
-  const darkAlloyMat = new three.MeshStandardMaterial({ color: "#27272A", roughness: 0.2, metalness: 0.75 });
+  const rimMat = new three.MeshStandardMaterial({ color: spec.rimColor, roughness: 0.2, metalness: 0.5 });
+  const wheelAlloyMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.5 });
+  const darkAlloyMat = new three.MeshStandardMaterial({ color: "#27272A", roughness: 0.2, metalness: 0.5 });
   const alloyMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.2, metalness: 0.5 });
   const goldForkMat = new three.MeshStandardMaterial({ color: "#EAB308", roughness: 0.2, metalness: 0.5 });
   const caliperMat = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.2, metalness: 0.5 });
   const darkMat = new three.MeshLambertMaterial({ color: "#1C1E24" });
   const tireMat = new three.MeshLambertMaterial({ color: "#14161B" });
   const seatMat = new three.MeshLambertMaterial({ color: "#27272A" });
-  const glassMat = new three.MeshStandardMaterial({
+  const glassMat = new three.MeshLambertMaterial({
     color: "#0F172A",
-    roughness: 0.08,
-    metalness: 0.45,
     transparent: true,
     opacity: 0.68,
   });
-  const headlightMat = new three.MeshStandardMaterial({
+  const headlightMat = new three.MeshLambertMaterial({
     color: "#FFFBEB",
     emissive: "#FEF08A",
     emissiveIntensity: 0.45,
-    roughness: 0.12,
   });
-  const taillightMat = new three.MeshStandardMaterial({
+  const taillightMat = new three.MeshLambertMaterial({
     color: "#EF4444",
     emissive: "#DC2626",
     emissiveIntensity: 0.45,
-    roughness: 0.18,
   });
-  const leftSignalMat = new three.MeshStandardMaterial({
+  const leftSignalMat = new three.MeshLambertMaterial({
     color: "#F59E0B",
-    emissive: "#F59E0B",
-    emissiveIntensity: 0.12,
-    roughness: 0.25,
+    emissive: includeRider ? "#000000" : "#F59E0B",
+    emissiveIntensity: includeRider ? 0 : 0.12,
   });
-  const rightSignalMat = new three.MeshStandardMaterial({
+  const rightSignalMat = new three.MeshLambertMaterial({
     color: "#F59E0B",
-    emissive: "#F59E0B",
-    emissiveIntensity: 0.12,
-    roughness: 0.25,
+    emissive: includeRider ? "#000000" : "#F59E0B",
+    emissiveIntensity: includeRider ? 0 : 0.12,
   });
 
   // Grounded soft contact shadow & dynamic headlight road beam (reusing shared textures!)
@@ -192,8 +186,8 @@ export function buildMotorcycleMesh(
     ),
   );
 
-  // Side Model Emblems (both planes share 1 badgeMat -> 1 merged draw call!)
-  const badgeTex = createBikeBadgeTexture(three, spec.model, spec.accentColor, anisotropy);
+  // Side Model Emblems (both planes share 1 cached badgeTex -> 1 merged draw call!)
+  const badgeTex = createBikeBadgeTexture(three, spec.model, spec.accentColor, anisotropy, texCache);
   const badgeMat = new three.MeshBasicMaterial({ map: badgeTex });
   const badgeGeo = new three.PlaneGeometry(0.42, 0.12);
   const badgeOffsetX = info.bodyWidth * 0.5 + 0.015;
@@ -263,7 +257,7 @@ export function buildMotorcycleMesh(
   bodyPivot.add(plateHolder);
   const plateMesh = new three.Mesh(
     new three.PlaneGeometry(0.22, 0.13),
-    new three.MeshBasicMaterial({ map: createPhPlateTexture(three, spec.plateCode, anisotropy) }),
+    new three.MeshBasicMaterial({ map: createPhPlateTexture(three, spec.plateCode, anisotropy, texCache) }),
   );
   plateMesh.position.set(0, isSport ? 0.66 : 0.5, -wb - 0.24);
   plateMesh.rotation.y = Math.PI;
@@ -295,7 +289,7 @@ export function buildMotorcycleMesh(
     bodyPivot.add(buildMotoTopBox(three, spec, wb, darkMat, taillightMat));
   }
   if (includeRider) {
-    bodyPivot.add(buildSeatedMotoRider(three, spec, info, isSport, darkMat, anisotropy));
+    bodyPivot.add(buildSeatedMotoRider(three, spec, info, isSport, darkMat, anisotropy, texCache));
   }
 
   const liveMats = includeRider

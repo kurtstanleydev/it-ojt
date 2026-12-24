@@ -21,9 +21,10 @@ export function createHoneyOakTexture(
   const size = 512;
   return makeCanvasTexture(
     three,
-    size,
-    size,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = isDarkUi ? "#BE9368" : "#EAD1AE";
       ctx.fillRect(0, 0, size, size);
       const tints = isDarkUi
@@ -76,9 +77,10 @@ export function createCloverMeadowTexture(
   const size = 512;
   return makeCanvasTexture(
     three,
-    size,
-    size,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = "#58C446";
       ctx.fillRect(0, 0, size, size);
       for (let i = 0; i < 44; i += 1) {
@@ -149,9 +151,10 @@ export function createCobblestoneTexture(
   const size = 512;
   return makeCanvasTexture(
     three,
-    size,
-    size,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = "#9C8D78";
       ctx.fillRect(0, 0, size, size);
       const stones = ["#EFE6D8", "#E5D8C3", "#F3ECE0", "#D9CCB6", "#E9DFCE", "#E1D3BC"];
@@ -214,9 +217,10 @@ export function createWaterRippleTexture(
   const size = 512;
   return makeCanvasTexture(
     three,
-    size,
-    size,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = "#D6EEF4";
       ctx.fillRect(0, 0, size, size);
       // Soft broad lagoon depth swells
@@ -257,9 +261,10 @@ export function createBeachSandTexture(
   const size = 512;
   return makeCanvasTexture(
     three,
-    size,
-    size,
+    256,
+    256,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       ctx.fillStyle = "#F4D590";
       ctx.fillRect(0, 0, size, size);
       // Wind-swept sand dune ripples (highlight crest + shaded trough)

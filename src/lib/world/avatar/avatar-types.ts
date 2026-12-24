@@ -73,7 +73,7 @@ export interface AvatarSharedKit {
   lanyardAccentMat: THREE.MeshLambertMaterial;
   packMat: THREE.MeshLambertMaterial;
   packTrimMat: THREE.MeshLambertMaterial;
-  zipMat: THREE.MeshStandardMaterial;
+  zipMat: THREE.MeshLambertMaterial;
   pinMat: THREE.MeshLambertMaterial;
   eyeMat: THREE.MeshLambertMaterial;
   browMat: THREE.MeshLambertMaterial;

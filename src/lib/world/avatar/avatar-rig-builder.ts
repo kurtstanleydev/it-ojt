@@ -109,7 +109,7 @@ export function buildAvatarRigParts(
   let pocketMesh: THREE.Mesh | null = null;
   let lanyardStrapMesh: THREE.Mesh | null = null;
   if (opts?.apronColor) {
-    const apronMat = new three.MeshStandardMaterial({ color: opts.apronColor, roughness: 0.75 });
+    const apronMat = new three.MeshLambertMaterial({ color: opts.apronColor });
     const apronGeo = new three.CylinderGeometry(
       0.218,
       0.308,
@@ -431,8 +431,8 @@ export function buildAvatarRigParts(
       liveRoots: new Set<THREE.Object3D>([rightHandMount, emoteCoffeeCup]),
     });
   }
-  if (packGroupRef) optimizeStaticSubtree(three, packGroupRef, rigOpt);
-  if (lanyardCardGroup) optimizeStaticSubtree(three, lanyardCardGroup, rigOpt);
+  if (packGroupRef && !opts?.staticStyle) optimizeStaticSubtree(three, packGroupRef, rigOpt);
+  if (lanyardCardGroup && !opts?.staticStyle) optimizeStaticSubtree(three, lanyardCardGroup, rigOpt);
   const headLiveRoots = new Set<THREE.Object3D>([
     eyesGroup, eyeCatchlights, leftBrow, rightBrow, smile, openMouth, focusMouth, focusHalo, zoneEyeGroup,
   ]);
@@ -460,12 +460,20 @@ export function buildAvatarRigParts(
       pocketMesh.visible = resolvedStyle.outfitStyle === "sweater" || resolvedStyle.outfitStyle === "hoodie";
       pocketMesh.position.z = 0.276 * bd;
     }
+    if (lanyardCardGroup) {
+      lanyardCardGroup.position.z = 0.274 * bd + (isKuba ? 0.015 : 0);
+    }
+    if (packGroupRef) {
+      packGroupRef.visible = resolvedStyle.backItem === "backpack" && resolvedStyle.mobility !== "wheelchair";
+      packGroupRef.position.set(0, isKuba ? 0.625 : 0.59, -0.26 * bd - (isKuba ? 0.075 : isSlouch ? 0.025 : 0));
+      packGroupRef.rotation.set(isKuba ? 0.22 : isSlouch ? 0.09 : 0, 0, 0);
+    }
     const bodyLive = new Set<THREE.Object3D>([
       showcaseMount, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, headGroup,
-      ...(packGroupRef ? [packGroupRef] : []),
-      ...(lanyardCardGroup ? [lanyardCardGroup] : []),
     ]);
     optimizeStaticSubtree(three, bodyGroup, { ...rigOpt, liveRoots: bodyLive });
+    packGroupRef = null;
+    lanyardCardGroup = null;
     staticTorsoBatched = true;
   }
 

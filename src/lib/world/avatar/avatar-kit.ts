@@ -23,11 +23,11 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
   ]);
   const slouchTorsoGeo = createCurvedTorsoGeometry(torsoGeo, 0.44);
   const kubaTorsoGeo = createCurvedTorsoGeometry(torsoGeo, 1.0);
-  const headGeo = new three.SphereGeometry(0.325, 30, 22);
+  const headGeo = new three.SphereGeometry(0.325, 20, 14);
   const headGeos = createAllSculptedHeadGeos(headGeo);
 
   // Sculpted sneaker outsole/midsole profile & contoured sneaker upper (preserves exact CylinderGeometry/SphereGeometry types!)
-  const soleGeo = new three.CylinderGeometry(0.094, 0.1, 0.038, 12, 2);
+  const soleGeo = new three.CylinderGeometry(0.094, 0.1, 0.038, 10, 1);
   const solePos = soleGeo.attributes.position;
   if (solePos) {
     for (let i = 0; i < solePos.count; i += 1) {
@@ -42,7 +42,7 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
     solePos.needsUpdate = true;
     soleGeo.computeVertexNormals();
   }
-  const shoeGeo = new three.SphereGeometry(0.098, 12, 9);
+  const shoeGeo = new three.SphereGeometry(0.098, 10, 7);
   const shoePos = shoeGeo.attributes.position;
   if (shoePos) {
     for (let i = 0; i < shoePos.count; i += 1) {
@@ -59,51 +59,51 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
   }
 
   const kit: AvatarSharedKit = {
-    legGeo: new three.CapsuleGeometry(0.086, 0.15, 6, 12),
-    cuffGeo: new three.CylinderGeometry(0.096, 0.092, 0.048, 12),
+    legGeo: new three.CapsuleGeometry(0.086, 0.15, 4, 10),
+    cuffGeo: new three.CylinderGeometry(0.096, 0.092, 0.048, 10),
     shoeGeo,
     soleGeo,
-    toeCapGeo: new three.SphereGeometry(0.068, 9, 7),
+    toeCapGeo: new three.SphereGeometry(0.068, 8, 6),
     laceGeo: softBox(three, 0.072, 0.018, 0.036, 0.006),
     torsoGeo,
     slouchTorsoGeo,
     kubaTorsoGeo,
-    neckGeo: new three.CylinderGeometry(0.092, 0.115, 0.14, 12),
-    hemGeo: new three.TorusGeometry(0.278, 0.036, 8, 18),
-    collarGeo: new three.TorusGeometry(0.184, 0.044, 10, 20),
+    neckGeo: new three.CylinderGeometry(0.092, 0.115, 0.14, 10),
+    hemGeo: new three.TorusGeometry(0.278, 0.036, 6, 14),
+    collarGeo: new three.TorusGeometry(0.184, 0.044, 7, 14),
     pocketGeo: softBox(three, 0.22, 0.108, 0.042, 0.02),
-    lanyardStrapGeo: new three.TorusGeometry(0.16, 0.016, 6, 14, Math.PI),
-    lanyardClipGeo: new three.TorusGeometry(0.022, 0.007, 6, 10),
+    lanyardStrapGeo: new three.TorusGeometry(0.16, 0.016, 5, 12, Math.PI),
+    lanyardClipGeo: new three.TorusGeometry(0.022, 0.007, 5, 8),
     lanyardCardGeo: new three.BoxGeometry(0.1, 0.145, 0.022),
     lanyardPhotoGeo: new three.BoxGeometry(0.072, 0.045, 0.026),
     packGeo: softBox(three, 0.334, 0.398, 0.174, 0.067),
     packTopGeo: new three.TorusGeometry(0.05, 0.014, 5, 10, Math.PI),
     packPocketGeo: softBox(three, 0.267, 0.145, 0.082, 0.032),
     packZipGeo: softBox(three, 0.224, 0.018, 0.024, 0.006),
-    packPinGeo: new three.SphereGeometry(0.028, 7, 6),
-    packStrapGeo: new three.TorusGeometry(0.142, 0.028, 7, 14, Math.PI),
-    armGeo: new three.CapsuleGeometry(0.076, 0.17, 6, 12),
-    armCuffGeo: new three.CylinderGeometry(0.086, 0.074, 0.052, 12),
-    handGeo: new three.SphereGeometry(0.078, 10, 9),
+    packPinGeo: new three.SphereGeometry(0.028, 6, 5),
+    packStrapGeo: new three.TorusGeometry(0.142, 0.028, 5, 12, Math.PI),
+    armGeo: new three.CapsuleGeometry(0.076, 0.17, 4, 10),
+    armCuffGeo: new three.CylinderGeometry(0.086, 0.074, 0.052, 10),
+    handGeo: new three.SphereGeometry(0.078, 8, 6),
     headGeo,
     headGeos,
-    earGeo: new three.SphereGeometry(0.07, 12, 9),
-    eyeGeo: new three.SphereGeometry(0.046, 14, 10),
-    catchlightGeo: new three.SphereGeometry(0.016, 7, 6),
-    subCatchGeo: new three.SphereGeometry(0.009, 6, 5),
-    browGeo: new three.CapsuleGeometry(0.0095, 0.061, 3, 7).rotateZ(Math.PI / 2),
-    smileGeo: new three.TorusGeometry(0.05, 0.012, 7, 14, Math.PI),
-    openMouthGeo: new three.SphereGeometry(0.042, 12, 9),
-    focusMouthGeo: new three.CapsuleGeometry(0.0095, 0.056, 3, 8).rotateZ(Math.PI / 2),
-    cheekGeo: new three.SphereGeometry(0.056, 10, 7),
-    noseGeo: new three.SphereGeometry(0.032, 10, 8),
-    coffeeCupGeo: new three.CylinderGeometry(0.075, 0.054, 0.17, 12),
-    coffeeLidGeo: new three.SphereGeometry(0.074, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    earGeo: new three.SphereGeometry(0.07, 8, 6),
+    eyeGeo: new three.SphereGeometry(0.046, 9, 7),
+    catchlightGeo: new three.SphereGeometry(0.016, 6, 5),
+    subCatchGeo: new three.SphereGeometry(0.009, 5, 4),
+    browGeo: new three.CapsuleGeometry(0.0095, 0.061, 3, 6).rotateZ(Math.PI / 2),
+    smileGeo: new three.TorusGeometry(0.05, 0.012, 5, 10, Math.PI),
+    openMouthGeo: new three.SphereGeometry(0.042, 8, 6),
+    focusMouthGeo: new three.CapsuleGeometry(0.0095, 0.056, 3, 6).rotateZ(Math.PI / 2),
+    cheekGeo: new three.SphereGeometry(0.056, 7, 5),
+    noseGeo: new three.SphereGeometry(0.032, 7, 6),
+    coffeeCupGeo: new three.CylinderGeometry(0.075, 0.054, 0.17, 10),
+    coffeeLidGeo: new three.SphereGeometry(0.074, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.5),
     coffeeStrawGeo: new three.CylinderGeometry(0.011, 0.011, 0.14, 6),
-    focusHaloGeo: new three.TorusGeometry(0.36, 0.018, 6, 24),
+    focusHaloGeo: new three.TorusGeometry(0.36, 0.018, 6, 18),
     zoneStreakGeo: new three.ConeGeometry(0.024, 0.34, 4),
-    zoneAuraRingGeo: new three.TorusGeometry(0.56, 0.024, 6, 24),
-    zoneAuraWallGeo: new three.CylinderGeometry(0.5, 0.56, 0.72, 16, 1, true),
+    zoneAuraRingGeo: new three.TorusGeometry(0.56, 0.024, 6, 20),
+    zoneAuraWallGeo: new three.CylinderGeometry(0.5, 0.56, 0.72, 14, 1, true),
     shadowGeo: new three.PlaneGeometry(0.84, 0.84),
     shadowTex,
     clothTex,
@@ -117,12 +117,12 @@ export function createAvatarSharedKit(three: typeof THREE): AvatarSharedKit {
     lanyardAccentMat: new three.MeshLambertMaterial({ color: "#38BDF8" }),
     packMat: new three.MeshLambertMaterial({ color: "#B96B3E" }),
     packTrimMat: new three.MeshLambertMaterial({ color: "#703F32" }),
-    zipMat: new three.MeshStandardMaterial({ color: "#FDE047", metalness: 0.75, roughness: 0.2 }),
+    zipMat: new three.MeshLambertMaterial({ color: "#FACC15" }),
     pinMat: new three.MeshLambertMaterial({ color: "#FB7185" }),
     eyeMat: new three.MeshLambertMaterial({ color: "#231929" }),
     browMat: new three.MeshLambertMaterial({ color: "#3B2F2F" }),
     catchlightMat: new three.MeshBasicMaterial({ color: "#FFFFFF" }),
-    blushMat: new three.MeshLambertMaterial({ color: "#EF897C", transparent: true, opacity: 0.43, depthWrite: false }),
+    blushMat: new three.MeshLambertMaterial({ color: "#EDA495" }),
     openMouthMat: new three.MeshLambertMaterial({ color: "#C84B61" }),
     coffeeLiquidMat: new three.MeshLambertMaterial({ color: "#B47B49" }),
     coffeeStrawMat: new three.MeshLambertMaterial({ color: "#00704A" }),

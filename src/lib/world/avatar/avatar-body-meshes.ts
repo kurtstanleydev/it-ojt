@@ -77,9 +77,9 @@ export function buildAvatarBodyFeatures(
     skirt.position.set(0, 0.29, 0);
     g.add(skirt);
   } else if (style.outfitStyle === "polo") {
-    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.8 });
-    const ribMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.8 });
-    const btnMat = new three.MeshStandardMaterial({ color: "#94A3B8", roughness: 0.4 });
+    const trimMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+    const ribMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
+    const btnMat = new three.MeshLambertMaterial({ color: "#94A3B8" });
     // Sculpted ribbed knit polo collar band + double-layered spread lapels
     const collarRib = new three.Mesh(new three.TorusGeometry(0.186, 0.028, 8, 20), ribMat);
     collarRib.rotation.x = Math.PI * 0.5 + 0.08;
@@ -102,8 +102,8 @@ export function buildAvatarBodyFeatures(
       g.add(b);
     }
   } else if (style.outfitStyle === "barong") {
-    const embroMat = new three.MeshStandardMaterial({ color: "#FEF3C7", roughness: 0.56 });
-    const goldMat = new three.MeshStandardMaterial({ color: "#F59E0B", roughness: 0.36, metalness: 0.3 });
+    const embroMat = new three.MeshLambertMaterial({ color: "#FEF3C7" });
+    const goldMat = new three.MeshLambertMaterial({ color: "#F59E0B" });
     const collarBand = new three.Mesh(new three.CylinderGeometry(0.162, 0.184, 0.072, 20), embroMat);
     collarBand.position.set(0, 0.822 + postureY, postureZ);
     g.add(collarBand);
@@ -120,8 +120,8 @@ export function buildAvatarBodyFeatures(
       g.add(btn);
     }
   } else if (style.outfitStyle === "jacket") {
-    const zipMat = new three.MeshStandardMaterial({ color: "#E2E8F0", roughness: 0.3, metalness: 0.58 });
-    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.68 });
+    const zipMat = new three.MeshLambertMaterial({ color: "#E2E8F0" });
+    const trimMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
     const zipper = new three.Mesh(new three.CapsuleGeometry(0.012, 0.38, 4, 8), zipMat);
     zipper.position.set(0, 0.58 + postureY * 0.5, 0.264 + postureZ * 0.42);
     zipper.rotation.x = -0.13;
@@ -147,8 +147,8 @@ export function buildAvatarBodyFeatures(
     collarRib.rotation.x = Math.PI * 0.5 + 0.14;
     collarRib.position.set(0, 0.812 + postureY, 0.028 + postureZ * 0.82);
     g.add(collarRib);
-    const stringMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.8 });
-    const agletMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.2, metalness: 0.75 });
+    const stringMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+    const agletMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
     for (const sx of [-0.06, 0.06]) {
       const s = new three.Mesh(new three.CylinderGeometry(0.009, 0.009, 0.16, 6), stringMat);
       s.position.set(sx, 0.71 + postureY, 0.24 + postureZ * 0.6);
@@ -157,12 +157,12 @@ export function buildAvatarBodyFeatures(
       g.add(s, aglet);
     }
   } else if (style.outfitStyle === "jersey") {
-    const stripeMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.5 });
-    const band = new three.Mesh(new three.CylinderGeometry(0.248, 0.272, 0.09, 16), stripeMat);
+    const stripeMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+    const band = new three.Mesh(new three.CylinderGeometry(0.248, 0.272, 0.09, 14), stripeMat);
     band.position.set(0, 0.59, postureZ * 0.25);
     g.add(band);
   } else if (style.outfitStyle === "sando") {
-    const trimMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.72 });
+    const trimMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
     const neckTrim = new three.Mesh(new three.TorusGeometry(0.175, 0.022, 6, 16), trimMat);
     neckTrim.rotation.x = Math.PI * 0.5 + 0.18;
     neckTrim.position.set(0, 0.805 + postureY, 0.03 + postureZ * 0.85);
@@ -171,9 +171,9 @@ export function buildAvatarBodyFeatures(
 
   // Back Gear Options (Contoured Sling Bag / Dev Wings; OJT Backpack uses rig's animated packGroupRef)
   if (style.backItem === "sling" && style.mobility !== "wheelchair") {
-    const bagMat = new three.MeshStandardMaterial({ color: "#0F172A", roughness: 0.64 });
-    const strapMat = new three.MeshStandardMaterial({ color: "#38BDF8", roughness: 0.5 });
-    const buckleMat = new three.MeshStandardMaterial({ color: "#CBD5E1", roughness: 0.3, metalness: 0.65 });
+    const bagMat = new three.MeshLambertMaterial({ color: "#0F172A" });
+    const strapMat = new three.MeshLambertMaterial({ color: "#38BDF8" });
+    const buckleMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
     const sling = new three.Mesh(softBox(three, 0.23, 0.31, 0.115, 0.04), bagMat);
     sling.position.set(0.05, 0.58, -0.26 - (style.posture === "hunchback" ? 0.08 : 0));
     sling.rotation.z = -0.34;

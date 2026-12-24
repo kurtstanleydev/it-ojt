@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { VehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-textures";
 import { makeCanvasTexture } from "@/lib/world/three-textures";
 
 export type MotorcycleModelId =
@@ -280,53 +281,64 @@ export function createBikeBadgeTexture(
   model: MotorcycleModelId,
   accentColor: string,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): THREE.CanvasTexture {
+  const key = `${model}:${accentColor}`;
+  const cached = texCache?.bikeBadgeByKey.get(key);
+  if (cached) return cached;
   const info = MOTORCYCLE_MODEL_SPECS[model];
-  return makeCanvasTexture(
+  const tex = makeCanvasTexture(
     three,
-    256,
-    72,
+    128,
+    40,
     (ctx) => {
       ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-      ctx.fillRect(0, 0, 256, 72);
+      ctx.fillRect(0, 0, 128, 40);
       ctx.fillStyle = accentColor;
-      ctx.fillRect(0, 0, 18, 72);
-      ctx.fillRect(0, 62, 256, 10);
+      ctx.fillRect(0, 0, 9, 40);
+      ctx.fillRect(0, 34, 128, 6);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "900 34px ui-sans-serif, system-ui, sans-serif";
+      ctx.font = "900 18px ui-sans-serif, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(info.badgeText, 136, 34);
+      ctx.fillText(info.badgeText, 68, 19, 110);
     },
     { anisotropy },
   );
+  texCache?.bikeBadgeByKey.set(key, tex);
+  return tex;
 }
 
 export function createPhPlateTexture(
   three: typeof THREE,
   plateText: string,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): THREE.CanvasTexture {
-  return makeCanvasTexture(
+  const cached = texCache?.plateByCode.get(plateText);
+  if (cached) return cached;
+  const tex = makeCanvasTexture(
     three,
-    128,
-    72,
+    96,
+    48,
     (ctx) => {
       ctx.fillStyle = "#F8FAFC";
-      ctx.fillRect(0, 0, 128, 72);
+      ctx.fillRect(0, 0, 96, 48);
       ctx.fillStyle = "#1D4ED8";
-      ctx.fillRect(0, 0, 128, 14);
+      ctx.fillRect(0, 0, 96, 10);
       ctx.strokeStyle = "#0F172A";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(2, 2, 124, 68);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, 93, 45);
       ctx.fillStyle = "#0F172A";
-      ctx.font = "900 26px ui-monospace, monospace";
+      ctx.font = "900 18px ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(plateText, 64, 44);
+      ctx.fillText(plateText, 48, 30, 86);
     },
     { anisotropy },
   );
+  texCache?.plateByCode.set(plateText, tex);
+  return tex;
 }
 
 export function createKamoteMotorcycleSpec(idx: number): MotorcycleSpawnSpec {
@@ -346,7 +358,10 @@ export function createRiderVestTexture(
   three: typeof THREE,
   brand: Exclude<MotorcycleRiderBrand, "civilian">,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): THREE.CanvasTexture {
+  const cached = texCache?.riderVestByBrand.get(brand);
+  if (cached) return cached;
   const palette =
     brand === "move-it"
       ? { bg: "#DC2626", stripe: "#111827", text: "#FFFFFF", label: "MOVE IT" }
@@ -356,22 +371,24 @@ export function createRiderVestTexture(
           ? { bg: "#F59E0B", stripe: "#DC2626", text: "#111827", label: "KAMOTE" }
           : { bg: "#00A8E8", stripe: "#FACC15", text: "#FFFFFF", label: "ANGKAS" };
 
-  return makeCanvasTexture(
+  const tex = makeCanvasTexture(
     three,
-    128,
     96,
+    64,
     (ctx) => {
       ctx.fillStyle = palette.bg;
-      ctx.fillRect(0, 0, 128, 96);
+      ctx.fillRect(0, 0, 96, 64);
       ctx.fillStyle = palette.stripe;
-      ctx.fillRect(0, 10, 128, 12);
-      ctx.fillRect(0, 74, 128, 12);
+      ctx.fillRect(0, 7, 96, 8);
+      ctx.fillRect(0, 49, 96, 8);
       ctx.fillStyle = palette.text;
-      ctx.font = "900 22px ui-sans-serif, system-ui, sans-serif";
+      ctx.font = "900 16px ui-sans-serif, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(palette.label, 64, 48);
+      ctx.fillText(palette.label, 48, 32, 86);
     },
     { anisotropy },
   );
+  texCache?.riderVestByBrand.set(brand, tex);
+  return tex;
 }

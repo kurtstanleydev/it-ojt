@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { softBox } from "@/lib/world/model-geometry";
+import type { VehicleSharedTextureCache } from "@/lib/world/outdoors/jeepney-textures";
 import {
   createRiderVestTexture,
   type MotorcycleModelSpec,
@@ -274,7 +275,6 @@ export function buildMotoTopBox(
 
   const mainBox = new three.Mesh(softBox(three, 0.43, 0.34, 0.41, 0.045), boxMat);
   mainBox.position.set(0, 1.0, -wb - 0.11);
-  mainBox.castShadow = true;
   boxGroup.add(mainBox);
 
   const lidSeam = new three.Mesh(new three.BoxGeometry(0.44, 0.025, 0.42), darkMat);
@@ -296,6 +296,7 @@ export function buildSeatedMotoRider(
   isSport: boolean,
   darkMat: THREE.Material,
   anisotropy: number,
+  texCache?: VehicleSharedTextureCache,
 ): THREE.Group {
   const riderGroup = new three.Group();
   const isKamote = spec.rider === "kamote";
@@ -323,11 +324,9 @@ export function buildSeatedMotoRider(
   const vestMat = new three.MeshLambertMaterial({ color: vestColor });
   const jeansMat = new three.MeshLambertMaterial({ color: isKamote ? "#475569" : "#1E293B" });
   const bootMat = new three.MeshLambertMaterial({ color: "#18181B" });
-  const helmetMat = new three.MeshStandardMaterial({
-    color: helmetColor,
-    roughness: isKamote ? 0.6 : 0.2,
-    metalness: isKamote ? 0.0 : 0.5,
-  });
+  const helmetMat = isKamote
+    ? new three.MeshLambertMaterial({ color: helmetColor })
+    : new three.MeshStandardMaterial({ color: helmetColor, roughness: 0.2, metalness: 0.5 });
 
   // Legs + riding shoes resting on footboard/rearsets
   for (const lx of [-0.19, 0.19]) {
@@ -348,7 +347,7 @@ export function buildSeatedMotoRider(
   riderGroup.add(torso);
 
   if (spec.rider !== "civilian") {
-    const vestTex = createRiderVestTexture(three, spec.rider, anisotropy);
+    const vestTex = createRiderVestTexture(three, spec.rider, anisotropy, texCache);
     const patch = new three.Mesh(
       new three.PlaneGeometry(0.32, 0.28),
       new three.MeshLambertMaterial({ map: vestTex }),
@@ -371,9 +370,8 @@ export function buildSeatedMotoRider(
 
   const headY = info.seatY + (isSport ? 0.62 : 0.72);
   const headZ = info.seatZ + (isSport ? 0.24 : 0.06);
-  const helmet = new three.Mesh(new three.SphereGeometry(isKamote ? 0.16 : 0.185, 12, 10), helmetMat);
+  const helmet = new three.Mesh(new three.SphereGeometry(isKamote ? 0.16 : 0.185, 10, 8), helmetMat);
   helmet.position.set(0, headY, headZ);
-  helmet.castShadow = true;
   riderGroup.add(helmet);
 
   if (isKamote) {

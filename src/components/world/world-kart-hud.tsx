@@ -196,7 +196,7 @@ export function WorldKartHud({
       {/* Top Bar: POS / LAP / Timer + Auto-Gas / Pause (hidden cleanly during Winner Montage) */}
       {!isFinished ? (
       <div className="pointer-events-auto absolute top-2.5 right-3 left-3 flex items-center justify-between gap-2">
-        <div className={cn("flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/90 px-2.5 py-1.5 text-zinc-100 shadow-lg", uiFx.backdropBlur && "backdrop-blur-xs")}>
+        <div className="flex items-center gap-2 rounded-xl border border-zinc-700/85 bg-zinc-950/94 px-2.5 py-1.5 text-zinc-100 shadow-lg">
           <span className={cn("rounded-lg border px-2 py-0.5 font-mono text-xs font-black tabular-nums", isTimeTrial ? "border-sky-400/60 bg-sky-500/20 text-sky-200" : posTone)}>
             {isTimeTrial ? "TT" : `POS ${frame.position}/${frame.totalRacers}`}
           </span>

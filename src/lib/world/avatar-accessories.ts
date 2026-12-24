@@ -13,16 +13,8 @@ export function buildAvatarAccessory(
   const g = new three.Group();
 
   if (!skipBaseHair && accessory !== "beanie" && accessory !== "sunhat") {
-    const hairMat = new three.MeshStandardMaterial({
-      color: "#362928",
-      roughness: 0.62,
-      metalness: 0.05,
-    });
-    const hairSheenMat = new three.MeshStandardMaterial({
-      color: "#57433E",
-      roughness: 0.42,
-      metalness: 0.08,
-    });
+    const hairMat = new three.MeshLambertMaterial({ color: "#362928" });
+    const hairSheenMat = new three.MeshLambertMaterial({ color: "#57433E" });
     const hair = new three.Mesh(
       new three.SphereGeometry(0.342, 18, 13, 0, Math.PI * 2, 0, Math.PI * 0.48),
       hairMat,
@@ -90,7 +82,7 @@ export function buildAvatarAccessory(
     );
     band.position.y = 0.05;
     g.add(band);
-    const padMat = new three.MeshStandardMaterial({ color: "#334155", roughness: 0.78 });
+    const padMat = new three.MeshLambertMaterial({ color: "#334155" });
     const cupMat = new three.MeshStandardMaterial({
       color: "#60A5FA",
       roughness: 0.28,
@@ -119,8 +111,8 @@ export function buildAvatarAccessory(
   }
 
   if (accessory === "cap") {
-    const capMat = new three.MeshStandardMaterial({ color: "#3B82F6", roughness: 0.74 });
-    const capTrimMat = new three.MeshStandardMaterial({ color: "#FFFDF7", roughness: 0.7 });
+    const capMat = new three.MeshLambertMaterial({ color: "#3B82F6" });
+    const capTrimMat = new three.MeshLambertMaterial({ color: "#FFFDF7" });
     const dome = new three.Mesh(
       new three.SphereGeometry(0.35, 16, 11, 0, Math.PI * 2, 0, Math.PI * 0.5),
       capMat,
@@ -135,8 +127,8 @@ export function buildAvatarAccessory(
     patch.rotation.x = -0.32;
     g.add(patch);
     const brim = new three.Mesh(
-      new three.CylinderGeometry(0.28, 0.31, 0.04, 16),
-      new three.MeshStandardMaterial({ color: "#1D4ED8", roughness: 0.7 }),
+      new three.CylinderGeometry(0.28, 0.31, 0.04, 14),
+      new three.MeshLambertMaterial({ color: "#1D4ED8" }),
     );
     brim.position.set(0, 0.11, 0.25);
     brim.scale.set(1.06, 1, 0.76);
@@ -179,19 +171,19 @@ export function buildAvatarAccessory(
   }
 
   if (accessory === "sunhat") {
-    const strawMat = new three.MeshStandardMaterial({ color: "#F3D28B", roughness: 0.85 });
-    const strawBandMat = new three.MeshStandardMaterial({ color: "#E5BA68", roughness: 0.82 });
-    const brim = new three.Mesh(new three.CylinderGeometry(0.58, 0.62, 0.045, 22), strawMat);
+    const strawMat = new three.MeshLambertMaterial({ color: "#F3D28B" });
+    const strawBandMat = new three.MeshLambertMaterial({ color: "#E5BA68" });
+    const brim = new three.Mesh(new three.CylinderGeometry(0.58, 0.62, 0.045, 18), strawMat);
     brim.position.y = 0.21;
     g.add(brim);
-    const brimEdge = new three.Mesh(new three.TorusGeometry(0.6, 0.025, 7, 22), strawBandMat);
+    const brimEdge = new three.Mesh(new three.TorusGeometry(0.6, 0.025, 6, 18), strawBandMat);
     brimEdge.rotation.x = Math.PI / 2;
     brimEdge.position.y = 0.2;
     g.add(brimEdge);
-    const crown = new three.Mesh(new three.CylinderGeometry(0.27, 0.34, 0.24, 16), strawMat);
+    const crown = new three.Mesh(new three.CylinderGeometry(0.27, 0.34, 0.24, 14), strawMat);
     crown.position.y = 0.33;
     g.add(crown);
-    const ribbonMat = new three.MeshStandardMaterial({ color: "#FB7185", roughness: 0.65 });
+    const ribbonMat = new three.MeshLambertMaterial({ color: "#FB7185" });
     const ribbon = new three.Mesh(new three.CylinderGeometry(0.32, 0.335, 0.065, 16), ribbonMat);
     ribbon.position.y = 0.255;
     g.add(ribbon);
@@ -206,21 +198,21 @@ export function buildAvatarAccessory(
 
   if (accessory === "beanie") {
     const dome = new three.Mesh(
-      new three.SphereGeometry(0.355, 16, 11, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      new three.MeshStandardMaterial({ color: "#E07A5F", roughness: 0.85 }),
+      new three.SphereGeometry(0.355, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new three.MeshLambertMaterial({ color: "#E07A5F" }),
     );
     dome.position.y = 0.065;
     g.add(dome);
     const cuff = new three.Mesh(
-      new three.TorusGeometry(0.325, 0.058, 8, 18),
-      new three.MeshStandardMaterial({ color: "#F2CC8F", roughness: 0.85 }),
+      new three.TorusGeometry(0.325, 0.058, 6, 14),
+      new three.MeshLambertMaterial({ color: "#F2CC8F" }),
     );
     cuff.rotation.x = Math.PI / 2;
     cuff.position.y = 0.1;
     g.add(cuff);
     const pom = new three.Mesh(
-      new three.SphereGeometry(0.095, 10, 8),
-      new three.MeshStandardMaterial({ color: "#FFFDF7", roughness: 0.88 }),
+      new three.SphereGeometry(0.095, 8, 6),
+      new three.MeshLambertMaterial({ color: "#FFFDF7" }),
     );
     pom.position.y = 0.44;
     g.add(pom);
@@ -229,12 +221,12 @@ export function buildAvatarAccessory(
 
   if (accessory === "sprout") {
     const stem = new three.Mesh(
-      new three.CylinderGeometry(0.022, 0.028, 0.22, 7),
-      new three.MeshStandardMaterial({ color: "#16A34A", roughness: 0.6 }),
+      new three.CylinderGeometry(0.022, 0.028, 0.22, 6),
+      new three.MeshLambertMaterial({ color: "#16A34A" }),
     );
     stem.position.y = 0.42;
     g.add(stem);
-    const leafMat = new three.MeshStandardMaterial({ color: "#4ADE80", roughness: 0.5 });
+    const leafMat = new three.MeshLambertMaterial({ color: "#4ADE80" });
     const leafGeo = new three.SphereGeometry(0.115, 9, 7);
     for (const dir of [-1, 1]) {
       const leaf = new three.Mesh(leafGeo, leafMat);
@@ -258,7 +250,7 @@ export function buildAvatarAccessory(
   }
 
   if (accessory === "ribbon") {
-    const ribMat = new three.MeshStandardMaterial({ color: "#F43F5E", roughness: 0.55 });
+    const ribMat = new three.MeshLambertMaterial({ color: "#F43F5E" });
     const knot = new three.Mesh(new three.SphereGeometry(0.055, 8, 6), ribMat);
     knot.position.set(0.18, 0.31, 0.08);
     g.add(knot);
@@ -274,7 +266,7 @@ export function buildAvatarAccessory(
   }
 
   if (accessory === "bandana") {
-    const bandMat = new three.MeshStandardMaterial({ color: "#DC2626", roughness: 0.72 });
+    const bandMat = new three.MeshLambertMaterial({ color: "#DC2626" });
     const wrap = new three.Mesh(new three.TorusGeometry(0.325, 0.045, 7, 18), bandMat);
     wrap.rotation.x = Math.PI * 0.5;
     wrap.position.set(0, 0.14, 0.01);
@@ -290,8 +282,8 @@ export function buildAvatarAccessory(
   }
 
   if (accessory === "bucket-hat") {
-    const hatMat = new three.MeshStandardMaterial({ color: "#334155", roughness: 0.82 });
-    const bandMat = new three.MeshStandardMaterial({ color: "#F8FAFC", roughness: 0.7 });
+    const hatMat = new three.MeshLambertMaterial({ color: "#334155" });
+    const bandMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
     const crown = new three.Mesh(new three.CylinderGeometry(0.28, 0.34, 0.22, 16), hatMat);
     crown.position.y = 0.28;
     g.add(crown);
@@ -305,8 +297,8 @@ export function buildAvatarAccessory(
   }
 
   if (accessory === "cat-ears") {
-    const bandMat = new three.MeshStandardMaterial({ color: "#1E293B", roughness: 0.5 });
-    const innerMat = new three.MeshStandardMaterial({ color: "#FDA4AF", roughness: 0.65 });
+    const bandMat = new three.MeshLambertMaterial({ color: "#1E293B" });
+    const innerMat = new three.MeshLambertMaterial({ color: "#FDA4AF" });
     const band = new three.Mesh(new three.TorusGeometry(0.335, 0.026, 7, 18, Math.PI), bandMat);
     band.position.y = 0.05;
     g.add(band);

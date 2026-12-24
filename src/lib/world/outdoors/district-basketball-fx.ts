@@ -12,9 +12,10 @@ export function createCourtTexture(
 ): THREE.CanvasTexture {
   return makeCanvasTexture(
     three,
-    1024,
-    1536,
+    512,
+    768,
     (ctx) => {
+      ctx.scale(0.5, 0.5);
       // Championship Gold baseline & sideline apron
       ctx.fillStyle = "#EAB32E";
       ctx.fillRect(0, 0, 1024, 1536);

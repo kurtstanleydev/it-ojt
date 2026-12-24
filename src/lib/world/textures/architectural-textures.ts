@@ -226,7 +226,8 @@ export function createConcretePaverPadTexture(
   anisotropy = 4,
 ): THREE.CanvasTexture {
   const size = 512;
-  return makeCanvasTexture(three, size, size, (ctx) => {
+  return makeCanvasTexture(three, 256, 256, (ctx) => {
+    ctx.scale(0.5, 0.5);
     ctx.fillStyle = "#C3CAD3";
     ctx.fillRect(0, 0, size, size);
     const slabs = ["#CCD3DC", "#BFC7D1", "#C7CFD9", "#B9C1CC"];
