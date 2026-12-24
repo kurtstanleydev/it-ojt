@@ -29,7 +29,7 @@ export function createAsphaltRoadTexture(
         ctx.arc(px, py, pr, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Fine true-hashed multi-tone crushed basalt aggregate grain (zero diagonal moiré!)
+      // Fine true-hashed multi-tone crushed basalt aggregate grain (seamless, zero repeating bands!)
       const stones = ["#454D5B", "#22262E", "#566070", "#383F4B", "#292E37"];
       for (let i = 0; i < 2400; i += 1) {
         const x = hash2d(i, 4, 83) * 512;
@@ -37,29 +37,12 @@ export function createAsphaltRoadTexture(
         ctx.fillStyle = stones[i % stones.length]!;
         ctx.fillRect(x, y, i % 6 === 0 ? 2.5 : 1.6, i % 5 === 0 ? 2.2 : 1.6);
       }
-      // Realistic polished dual tire wear tracks along lanes
-      for (const ty of [56, 326] as const) {
-        const g = ctx.createLinearGradient(0, ty, 0, ty + 112);
-        g.addColorStop(0, "rgba(255,255,255,0)");
-        g.addColorStop(0.32, "rgba(14,17,22,0.14)");
-        g.addColorStop(0.5, "rgba(255,255,255,0.055)");
-        g.addColorStop(0.68, "rgba(14,17,22,0.14)");
-        g.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, ty, 512, 112);
-      }
-      // Authentic sealed bitumen tar cracks & expansion seam
-      ctx.strokeStyle = "rgba(12,15,20,0.44)";
-      ctx.lineWidth = 2.2;
+      // Subtle organic hairline cracks (no periodic horizontal seam/stripe banding when tiled)
+      ctx.strokeStyle = "rgba(12,15,20,0.22)";
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(0, 256); ctx.lineTo(512, 256);
-      ctx.moveTo(84, 0); ctx.lineTo(106, 94); ctx.lineTo(96, 184); ctx.lineTo(132, 256);
-      ctx.moveTo(376, 256); ctx.lineTo(352, 372); ctx.lineTo(384, 512);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,0.045)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, 258); ctx.lineTo(512, 258);
+      ctx.moveTo(84, 24); ctx.lineTo(106, 94); ctx.lineTo(96, 184); ctx.lineTo(132, 232);
+      ctx.moveTo(376, 286); ctx.lineTo(352, 372); ctx.lineTo(384, 488);
       ctx.stroke();
     },
     { repeatX: 1, repeatY: 1, anisotropy },

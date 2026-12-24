@@ -341,7 +341,7 @@
 - `textures/interior-menu-textures.ts` (397L) — createJabiliQueueTexture, createJabiliKioskTexture, createJabiliMuralTexture
 - `textures/interior-shop-textures.ts` (235L) — createShopFloorTileTexture, createCharcoalBrickTexture, createGymTurfTexture
 - `textures/procedural-surface-textures.ts` ([!466L]) — createAsphaltBumpTexture, createCobbleBumpTexture, createWoodPlankBumpTexture
-- `textures/road-sign-textures.ts` (286L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
+- `textures/road-sign-textures.ts` (269L) — createAsphaltRoadTexture, createLaneArrowTexture, createRoadSignTexture
 - `textures/sign-textures.ts` (355L) — createShopSignTexture, createWhiteboardTexture, createExpeditionMapTexture
 - `textures/stylized-court-textures.ts` (175L) — createCourtAcrylicTexture, createSlatePaverDeckTexture, createWindscreenMeshTexture
 - `textures/texture-helpers.ts` (93L) — hash2d, makeCanvasTexture, drawWrapped

@@ -62,9 +62,9 @@ function initEngineShell(options: StartThreeOfficeEngineOptions) {
   const initDpr = window.devicePixelRatio || 1;
   const initPixelRatio = computeEffectivePixelRatio(initQuality, initDpr, 1.0);
 
-  // Skip hardware 4x MSAA on Potato/Eco/Balanced, compact touch, and HiDPI displays (avoids 6.25x fillrate stall!)
+  // Keep crisp hardware MSAA on desktop Balanced/High (even at 125%-150% Windows DPI scaling where pixelRatio is capped to 1.0-1.25x); skip only on Potato/Eco & compact touch.
   const renderer = new three.WebGLRenderer({
-    antialias: initQuality === "high" && !isCompactDevice && initDpr <= 1.15,
+    antialias: !initLow && !isCompactDevice,
     stencil: false,
     powerPreference: initPotato ? "low-power" : "high-performance",
   });
