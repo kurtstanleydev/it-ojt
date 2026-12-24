@@ -13,15 +13,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { useState } from "react";
-import {
-  HondaClickCluster,
-  HondaPcxCluster,
-} from "@/components/world/moto-clusters/pcx-click-clusters";
-import {
-  YamahaAeroxCluster,
-  YamahaNmaxCluster,
-  YamahaR15Cluster,
-} from "@/components/world/moto-clusters/yamaha-clusters";
+import { RealisticMotoDash } from "@/components/world/moto-clusters/realistic-moto-dash";
 import {
   CompactMotoGaugeCard,
   MobileBottomCockpitCluster,
@@ -61,19 +53,7 @@ function FullOemCluster({
   vehicle: WorldVehicleHudState;
   compact: boolean;
 }) {
-  if (vehicle.modelId === "pcx") {
-    return <HondaPcxCluster vehicle={vehicle} compact={compact} />;
-  }
-  if (vehicle.modelId === "click160" || vehicle.modelId === "tricycle") {
-    return <HondaClickCluster vehicle={vehicle} compact={compact} />;
-  }
-  if (vehicle.modelId === "aerox") {
-    return <YamahaAeroxCluster vehicle={vehicle} compact={compact} />;
-  }
-  if (vehicle.modelId === "nmax") {
-    return <YamahaNmaxCluster vehicle={vehicle} compact={compact} />;
-  }
-  return <YamahaR15Cluster vehicle={vehicle} compact={compact} />;
+  return <RealisticMotoDash vehicle={vehicle} compact={compact} />;
 }
 
 export function WorldVehicleHud({
@@ -190,6 +170,7 @@ export function WorldVehicleHud({
                 onTogglePov={onTogglePov}
                 onToggleMontage={onToggleMontage}
                 onToggleFeature={onToggleFeature}
+                onBombaChange={(active) => onMotoControl({ bomba: active ? 1 : 0 })}
                 onHonk={onHonk}
                 onDismount={onDismount}
               />
@@ -227,6 +208,17 @@ export function WorldVehicleHud({
                 >
                   <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{isPov ? "POV" : "3RD"}</span>
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => onMotoControl({ bomba: 1 })}
+                  onPointerUp={() => onMotoControl({ bomba: 0 })}
+                  onPointerLeave={() => onMotoControl({ bomba: 0 })}
+                  onPointerCancel={() => onMotoControl({ bomba: 0 })}
+                  aria-label="Hold to Bomba rev-bomb"
+                  className="inline-flex h-8 items-center gap-1 rounded-md px-2 font-mono text-[10px] font-bold text-orange-300 select-none active:bg-orange-500/30"
+                >
+                  <span>Bomba</span>
                 </button>
 
                 {onToggleMontage ? (

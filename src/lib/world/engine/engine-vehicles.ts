@@ -1,46 +1,20 @@
-import {
-  playMotoHornSfx, playMotoHumpThumpSfx, playMotoStarterSfx,
-  playSignalTickSfx, playTireSkidSfx, stopMotoAudio,
-} from "@/lib/world/audio/moto-audio-engine";
+import { playMotoHornSfx, playMotoHumpThumpSfx, playMotoStarterSfx, playSignalTickSfx, playTireSkidSfx, stopMotoAudio } from "@/lib/world/audio/moto-audio-engine";
 import { stopMotoMontage } from "@/lib/world/engine/engine-moto-montage";
 import { cancelWalkTargets, spawnDust } from "@/lib/world/engine/engine-path-trail";
 import { endShowcase } from "@/lib/world/engine/engine-props";
 import { broadcastCurrentMove } from "@/lib/world/engine/engine-remote-avatars";
 import { unseatOutdoorPlayer } from "@/lib/world/engine/engine-stations";
 import type { ActiveVehicleState, EngineContext } from "@/lib/world/engine/engine-types";
-import {
-  cycleActiveJeepneyLivery,
-  emitVehicleHudState,
-  setActiveMotorcycleDriveMode,
-  shiftActiveMotorcycleGear,
-  syncActiveMotorcycleAudio,
-  toggleActiveMotorcycleFeature,
-  toggleActiveMotorcycleHighBeam,
-  toggleActiveMotorcycleShiftAssist,
-  toggleActiveMotorcycleSignal,
-} from "@/lib/world/engine/engine-vehicle-hud";
-import {
-  AVATAR_RADIUS,
-  PETRO_STATION_POS,
-  resolveAvatarMovement,
-  type JeepneyRouteStop,
-  type NearbyInteractable,
-} from "@/lib/world/layout";
+import { cycleActiveJeepneyLivery, emitVehicleHudState, setActiveMotorcycleDriveMode, shiftActiveMotorcycleGear, syncActiveMotorcycleAudio, toggleActiveMotorcycleFeature, toggleActiveMotorcycleHighBeam, toggleActiveMotorcycleShiftAssist, toggleActiveMotorcycleSignal } from "@/lib/world/engine/engine-vehicle-hud";
+import { AVATAR_RADIUS, PETRO_STATION_POS, resolveAvatarMovement, type JeepneyRouteStop, type NearbyInteractable } from "@/lib/world/layout";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
 import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { playVehicleHornSfx, playWorldChime } from "@/lib/world/sfx";
 import { from3dX, from3dZ, SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
 import type { WorldZoneId } from "@/lib/world/types";
-import {
-  createInitialMotoDrivetrain,
-  MOTO_DRIVETRAIN_SPECS,
-  stepMotoDrivetrain,
-} from "@/lib/world/vehicles/motorcycle-physics";
+import { createInitialMotoDrivetrain, MOTO_DRIVETRAIN_SPECS, stepMotoDrivetrain } from "@/lib/world/vehicles/motorcycle-physics";
 import { resolveRidingMotorcycleCollisions } from "@/lib/world/vehicles/vehicle-hitboxes";
-import {
-  createHumpSuspensionState,
-  stepVehicleHumpSuspension,
-} from "@/lib/world/vehicles/speed-hump-physics";
+import { createHumpSuspensionState, stepVehicleHumpSuspension } from "@/lib/world/vehicles/speed-hump-physics";
 
 export {
   cycleActiveJeepneyLivery,
@@ -300,11 +274,12 @@ export function stepActiveVehicleSim(
   let throttle = Math.max(k.has("w") || k.has("arrowup") ? 1 : 0, ctx.virtualThrottle);
   let brake = Math.max(k.has("s") || k.has("arrowdown") ? 1 : 0, ctx.virtualBrake);
   const driftBrake = Math.max(k.has(" ") ? 1 : 0, ctx.virtualDrift);
+  const bomba = Math.max(k.has("b") ? 1 : 0, ctx.virtualBomba);
   const keySteer = (k.has("a") || k.has("arrowleft") ? 1 : 0) - (k.has("d") || k.has("arrowright") ? 1 : 0);
   let steer = Math.max(-1, Math.min(1, keySteer + ctx.virtualSteer));
 
   // Fallback for minimap click-to-drive only if no keyboard/pedal input is pressed
-  if (throttle === 0 && brake === 0 && driftBrake === 0 && Math.abs(steer) < 0.05 && ctx.walkTarget && mag > 0.08) {
+  if (throttle === 0 && brake === 0 && driftBrake === 0 && bomba === 0 && Math.abs(steer) < 0.05 && ctx.walkTarget && mag > 0.08) {
     const desiredYaw = Math.atan2(vx, vy);
     let diff = desiredYaw - selfAvatar.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -316,7 +291,18 @@ export function stepActiveVehicleSim(
 
   const d = v.drivetrain;
   const prevX = selfAvatar.x;
-  const stepRes = stepMotoDrivetrain(d, { throttle, brake, driftBrake, steer, dt, nowMs, yawDeltaRad: 0 });
+  const stepRes = stepMotoDrivetrain(d, { throttle, brake, driftBrake, bomba, steer, dt, nowMs, yawDeltaRad: 0 });
+  if (bomba > 0.1) {
+    ctx.sprintDustAcc += dt;
+    if (ctx.sprintDustAcc > 0.09) {
+      ctx.sprintDustAcc = 0;
+      spawnDust(ctx, selfAvatar.x - Math.sin(selfAvatar.yaw) * 28, selfAvatar.y - Math.cos(selfAvatar.yaw) * 28, 1);
+    }
+    if (nowMs - v.lastSkidMs > 1300) {
+      v.lastSkidMs = nowMs;
+      ctx.outdoors.reactToPlayerHorn(to3dX(selfAvatar.x), to3dZ(selfAvatar.y));
+    }
+  }
   if (stepRes.hardBraking && nowMs - v.lastSkidMs > 380) {
     v.lastSkidMs = nowMs;
     playTireSkidSfx();
@@ -325,6 +311,15 @@ export function stepActiveVehicleSim(
 
   const yawDelta = stepRes.steerRateRad * dt;
   selfAvatar.yaw += yawDelta;
+  // Lock First-Person helmet & 3rd-person chase camera 1:1 with motorcycle turns (zero turn lag!)
+  if (Math.abs(yawDelta) > 1e-6) {
+    ctx.fpCam.targetYaw += yawDelta;
+    ctx.fpCam.yaw += yawDelta;
+    if (!ctx.dragState && (ctx.state.cameraMode === "follow" || ctx.state.cameraMode === "close")) {
+      ctx.orbit.targetYaw += yawDelta * 0.92;
+      ctx.orbit.yaw += yawDelta * 0.72;
+    }
+  }
   if (d.turnSignal === "left" || d.turnSignal === "right") {
     d.signalTurnAccum += Math.abs(yawDelta);
     if (d.signalTurnAccum > 1.35 && Math.abs(steer) < 0.15) {
@@ -450,11 +445,13 @@ export function stepActiveVehicleSim(
   rig.bodyPivot.rotation.z = v.model === "tricycle" ? d.leanAngle * 0.14 : d.leanAngle;
   rig.bodyPivot.rotation.x = -d.pitchAngle - humpRes.pitchRad;
   rig.bodyPivot.position.y =
-    !ctx.reducedMotion && Math.abs(d.speedKph) > 3
-      ? Math.abs(Math.sin(nowMs * 0.025)) * (0.008 + (Math.abs(d.speedKph) / 145) * 0.01)
-      : !ctx.reducedMotion && !d.issStandby
-        ? Math.sin(nowMs * 0.04) * 0.003
-        : 0;
+    !ctx.reducedMotion && bomba > 0.1
+      ? Math.sin(nowMs * 0.11) * 0.014
+      : !ctx.reducedMotion && Math.abs(d.speedKph) > 3
+        ? Math.abs(Math.sin(nowMs * 0.025)) * (0.008 + (Math.abs(d.speedKph) / 145) * 0.01)
+        : !ctx.reducedMotion && !d.issStandby
+          ? Math.sin(nowMs * 0.04) * 0.003
+          : 0;
   rig.taillightMat.emissiveIntensity = d.braking ? 3.4 : 0.65;
   rig.headlightMat.emissiveIntensity = d.highBeam ? 3.6 : ctx.currentSky.isNight ? 2.2 : 1.1;
   const showBeam = d.highBeam || ctx.currentSky.isNight || ctx.currentSky.phase === "uwian";

@@ -62,7 +62,7 @@
 - `audio/audio-mixer.ts` (198L) — WORLD_AUDIO_STORAGE_KEY, DEFAULT_WORLD_AUDIO_SETTINGS, volumeToGain
 - `audio/audio-unlock.ts` (36L) — bindWorldSoundscapeWithUnlock
 - `audio/kart-soundtrack.ts` (253L) — startKartRaceMusic, startKartVictoryMusic, setKartMusicFinalLap
-- `audio/moto-audio-engine.ts` (284L) — updateMotoAudio, stopMotoAudio, releaseMotoAudioContext
+- `audio/moto-audio-engine.ts` (289L) — updateMotoAudio, stopMotoAudio, releaseMotoAudioContext
 - `audio/moto-audio-graph.ts` (363L) — resolveMotoAudioTier, setMotoWorkletParam, buildLiveMotoSynth
 - `audio/moto-audio-profiles.ts` (377L) — ACOUSTIC_PROFILES, createExhaustCanisterIrSamples, getExhaustCanisterIrBuffer
 - `audio/moto-audio-sfx.ts` (383L) — ensureMotoAudioCtx, closeMotoAudioCtx, getMotoNoiseBuffer
@@ -112,23 +112,23 @@
 - `engine/engine-activities.ts` ([!493L]) — startKartRace, restartKartRace, stopKartRace
 - `engine/engine-badminton.ts` (85L) — ensureBadmintonArena, teardownBadmintonArena, handleSetRacquetFrame
 - `engine/engine-basketball.ts` (196L) — ensureBasketballArena, teardownBasketballArena, handleSetBasketballPose
-- `engine/engine-context.ts` (360L) — createInitialEngineContext
+- `engine/engine-context.ts` (361L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
 - `engine/engine-fps.ts` ([!497L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!498L]) — stepAvatarsAndAmbient
-- `engine/engine-frame-camera.ts` ([!495L]) — stepCamera
+- `engine/engine-frame-camera.ts` ([!498L]) — stepCamera
 - `engine/engine-frame-sim.ts` ([!497L]) — stepSimulation
-- `engine/engine-handle.ts` ([!498L]) — createWorld3DHandle, updateEngineState, destroyEngine
-- `engine/engine-input.ts` ([!481L]) — isEditableElement, clearTransientInputs, attachEngineInputs
+- `engine/engine-handle.ts` ([!499L]) — createWorld3DHandle, updateEngineState, destroyEngine
+- `engine/engine-input.ts` ([!483L]) — isEditableElement, clearTransientInputs, attachEngineInputs
 - `engine/engine-lighting.ts` (396L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
 - `engine/engine-props.ts` ([!468L]) — getOrCreateRig, endShowcase, clearWorkoutHandProps
 - `engine/engine-remote-avatars.ts` (334L) — buildCurrentMovePayload, broadcastCurrentMove, stepRemoteAvatars
 - `engine/engine-stations.ts` ([!476L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
-- `engine/engine-types.ts` ([!498L]) — MAX_TRAIL_PIPS
+- `engine/engine-types.ts` ([!499L]) — MAX_TRAIL_PIPS
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
-- `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
+- `engine/engine-vehicles.ts` ([!487L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
 - `engine/scene-optimizer.ts` ([!482L]) — optimizeStaticSubtree
 - `engine/world-shaders.ts` (333L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
 
@@ -369,11 +369,11 @@
 - `vehicles/kart-winner-montage.ts` (278L) — KART_WINNER_MONTAGE_BPM, KART_WINNER_BEAT_SEC, KART_WINNER_SHOTS
 - `vehicles/moto-montage.ts` (359L) — MOTO_MONTAGE_BPM, MOTO_MONTAGE_BEAT_SEC, MOTO_MONTAGE_SHOTS
 - `vehicles/motorcycle-drivetrain-specs.ts` (419L) — MOTO_DRIVETRAIN_SPECS, createInitialMotoDrivetrain, kphToWorldPxPerSec
-- `vehicles/motorcycle-physics.ts` (455L) — stepMotoDrivetrain
+- `vehicles/motorcycle-physics.ts` ([!483L]) — stepMotoDrivetrain
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (122 files)
+## `src/components/world` (123 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -434,7 +434,7 @@
 - `world-minimap.tsx` (99L) — WorldMiniMap
 - `world-mobile-controls.tsx` (243L) — WorldMobileControls
 - `world-moto-compact-cluster.tsx` (450L) — CompactMotoGaugeCard, MobileMotoTopPill, MobileBottomCockpitCluster
-- `world-moto-controls.tsx` (286L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
+- `world-moto-controls.tsx` (304L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
 - `world-moto-montage-overlay.tsx` (287L) — WorldMotoMontageOverlay
 - `world-moto-pedal-icons.tsx` (145L) — BrakeRotorIcon, ThrottleChevronIcon, DriftSlideIcon
 - `world-moto-thumb-pads.tsx` ([!498L]) — MobileMotoThumbPads
@@ -474,7 +474,7 @@
 - `world-uno-hand.tsx` (331L) — UnoBottomHandTray, UnoDiscardStage
 - `world-uno-modal.tsx` ([!480L]) — WorldUnoModal
 - `world-uno-setup.tsx` (401L) — UnoPreMatchSetup, UnoFinishedOverlay
-- `world-vehicle-hud.tsx` (436L) — WorldVehicleHud
+- `world-vehicle-hud.tsx` (425L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
 - `world-workspace.tsx` ([!495L]) — WorldWorkspace
@@ -500,5 +500,6 @@
 ### moto-clusters
 - `moto-clusters/cluster-icons.tsx` (166L) — formatLapTime, getShortClockText, TurnArrowIcon
 - `moto-clusters/pcx-click-clusters.tsx` (303L) — HondaPcxCluster, HondaClickCluster
+- `moto-clusters/realistic-moto-dash.tsx` (256L) — RealisticMotoDash
 - `moto-clusters/yamaha-clusters.tsx` (289L) — YamahaAeroxCluster, YamahaNmaxCluster
 - `moto-clusters/yamaha-r15-cluster.tsx` (241L) — SteppedTachBar, YamahaR15Cluster

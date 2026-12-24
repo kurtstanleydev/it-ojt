@@ -55,6 +55,7 @@ export function stepMotoDrivetrain(
     throttle: number;
     brake: number;
     driftBrake?: number;
+    bomba?: number;
     steer: number;
     dt: number;
     nowMs: number;
@@ -63,25 +64,27 @@ export function stepMotoDrivetrain(
 ): MotoStepResult {
   const spec = MOTO_DRIVETRAIN_SPECS[state.model];
   const dt = Math.min(0.05, Math.max(0.001, input.dt));
-  const throttle = Math.max(0, Math.min(1, input.throttle));
+  const bomba = Math.max(0, Math.min(1, input.bomba ?? 0));
+  const isBomba = bomba > 0.1;
+  const throttle = isBomba ? 0 : Math.max(0, Math.min(1, input.throttle));
   const brake = Math.max(0, Math.min(1, input.brake));
   const driftBrake = Math.max(0, Math.min(1, input.driftBrake ?? 0));
   const rawSteer = Math.max(-1, Math.min(1, input.steer));
 
-  const steerLerp = Math.abs(rawSteer) > Math.abs(state.smoothedSteer) ? 9.5 : 13.5;
+  const steerLerp = Math.abs(rawSteer) > Math.abs(state.smoothedSteer) ? 7.5 : 11.5;
   state.smoothedSteer += (rawSteer - state.smoothedSteer) * Math.min(1, dt * steerLerp);
   if (Math.abs(state.smoothedSteer) < 0.01 && rawSteer === 0) state.smoothedSteer = 0;
 
   const prevThrottle = state.throttle;
   state.prevThrottle = prevThrottle;
-  state.throttle = throttle;
+  state.throttle = isBomba ? 1 : throttle;
 
   let issWokeUp = false;
   let autoShifted = false;
   const decelPop =
     prevThrottle > 0.52 &&
-    throttle < 0.08 &&
-    state.rpm > spec.redlineRpm * 0.58 &&
+    state.throttle < 0.08 &&
+    state.rpm > spec.redlineRpm * 0.56 &&
     (state.model === "sportsbike" ||
       state.model === "aerox" ||
       (state.model === "nmax" && (state.rideMode === "S-MODE" || state.yShiftLevel > 0)));
@@ -93,11 +96,11 @@ export function stepMotoDrivetrain(
     state.starterFlareSec = Math.max(0, state.starterFlareSec - dt);
   }
 
-  if (spec.hasIss && state.issEnabled && Math.abs(state.speedKph) < 0.6 && throttle < 0.05) {
+  if (spec.hasIss && state.issEnabled && Math.abs(state.speedKph) < 0.6 && state.throttle < 0.05) {
     state.stoppedSec += dt;
     if (state.stoppedSec >= 2.6) state.issStandby = true;
   } else {
-    if (state.issStandby && throttle >= 0.05) {
+    if (state.issStandby && state.throttle >= 0.05) {
       issWokeUp = true;
       state.starterFlareSec = 0.24;
     }
@@ -105,7 +108,10 @@ export function stepMotoDrivetrain(
     state.issStandby = false;
   }
 
-  const isNeutral = state.driveMode === "N" || (spec.transmission === "manual-6" && state.gear === 0 && state.driveMode !== "R");
+  const isNeutral =
+    isBomba ||
+    state.driveMode === "N" ||
+    (spec.transmission === "manual-6" && state.gear === 0 && state.driveMode !== "R");
   const isReverse = state.driveMode === "R";
 
   const absBefore = Math.abs(state.speedKph);
@@ -149,10 +155,13 @@ export function stepMotoDrivetrain(
   const driftExitMult = state.driftExitBoostSec > 0 ? 1.18 : 1.0;
 
   if (isNeutral) {
-    // Neutral (N): free-rev engine without sending drive torque to the rear wheel!
-    const targetN = spec.idleRpm + throttle * (spec.redlineRpm - spec.idleRpm - 380);
-    state.rpm += (targetN - state.rpm) * Math.min(1, dt * (throttle > 0.08 ? 16 : 9));
-    accelKph = state.speedKph > 0.2 ? -(4.2 + aeroDrag * 0.5) : 0;
+    // Neutral (N) or Clutch-In BOMBA: snappy free-rev straight to redline with rhythmic exhaust bark!
+    const revInput = isBomba ? 1 : throttle;
+    const bombaWave = isBomba ? Math.sin(input.nowMs * 0.024) * 320 : 0;
+    const targetN = spec.idleRpm + revInput * (spec.redlineRpm - spec.idleRpm - (isBomba ? 80 : 380)) + bombaWave;
+    const revRate = isBomba ? 24 : revInput > 0.08 ? 16 : 9;
+    state.rpm += (Math.min(spec.redlineRpm, targetN) - state.rpm) * Math.min(1, dt * revRate);
+    accelKph = state.speedKph > 0.2 ? -(3.2 + aeroDrag * 0.45) : 0;
   } else if (isReverse) {
     // Reverse (R): smooth reverse-assist walk-back using Gas pedal (up to -9.5 km/h)
     if (throttle > 0.05 && brake < 0.1) {
@@ -242,13 +251,14 @@ export function stepMotoDrivetrain(
     state.engineLoad = 0;
     state.yecvtActuatorSpeed = 0;
   } else if (isNeutral) {
-    // Neutral free-rev: crisp throttle load, rapid overrun drop when letting off gas
-    const neutralHitLimiter = state.rpm >= spec.redlineRpm - 450 && throttle > 0.85;
+    // Neutral / Clutch-In BOMBA free-rev: crisp throttle load & rhythmic 16 Hz rev-bombing bark at redline
+    const revInput = isBomba ? 1 : throttle;
+    const neutralHitLimiter = state.rpm >= spec.redlineRpm - (isBomba ? 350 : 450) && revInput > 0.85;
     if (neutralHitLimiter) {
-      state.revLimiterCut = Math.floor(input.nowMs / 34) % 2 === 0;
+      state.revLimiterCut = Math.floor(input.nowMs / (isBomba ? 31 : 34)) % 2 === 0;
     }
     state.clutchEngaged = 0;
-    state.engineLoad = throttle > 0.08 ? throttle * 0.68 : state.rpm > spec.idleRpm + 700 ? -0.35 : 0;
+    state.engineLoad = revInput > 0.08 ? (isBomba ? 1.0 : revInput * 0.68) : state.rpm > spec.idleRpm + 700 ? -0.35 : 0;
     state.yecvtActuatorSpeed = Math.max(0, state.yecvtActuatorSpeed - dt * 3.5);
   } else if (isReverse) {
     const revTarget = spec.idleRpm + throttle * 1550;
@@ -392,35 +402,50 @@ export function stepMotoDrivetrain(
 
   const absKph = Math.abs(state.speedKph);
   const speedNorm = Math.min(1, absKph / spec.maxKph);
-  const lowSpeedRamp = absKph < 0.5 ? 0 : Math.min(1, 0.45 + (absKph / 9) * 0.55);
-  const driftTurnBoost = canDrift ? 1.38 : 1.0;
-  const steerGain =
-    absKph < 0.5
-      ? 0
-      : (2.25 - speedNorm * 0.98) * lowSpeedRamp * driftTurnBoost * (state.speedKph < 0 ? -0.72 : 1);
-  const steerRateRad = state.smoothedSteer * steerGain;
+  const isTrike = state.model === "tricycle";
+  const isSport = state.model === "sportsbike";
 
-  const counterSteerBar = canDrift
-    ? -state.driftAngle * 0.85
-    : state.smoothedSteer * (0.44 - speedNorm * 0.28);
-  state.steerAngle += (counterSteerBar - state.steerAngle) * Math.min(1, dt * 11);
-
+  // Realistic Motorcycle Cornering Physics:
+  // 1. Lean builds with roll inertia first (speed-dependent max lean: 41° sport, 32° scooter, 12° trike)
+  const maxLeanRad = isTrike ? 0.21 : isSport ? 0.72 : 0.56;
+  const leanCurve = absKph < 2.2 ? 0 : Math.min(1, (absKph - 2.2) / 28);
   const targetLean =
-    absKph < 2.5
+    absKph < 2.2
       ? 0
       : Math.max(
-          -0.54,
-          Math.min(0.54, -state.smoothedSteer * (0.2 + speedNorm * 0.3 + (canDrift ? 0.14 : 0))),
+          -maxLeanRad,
+          Math.min(maxLeanRad, -state.smoothedSteer * maxLeanRad * (0.38 + leanCurve * 0.62) * (canDrift ? 1.12 : 1)),
         );
-  state.leanAngle += (targetLean - state.leanAngle) * Math.min(1, dt * 9.5);
+  const rollRate = isTrike ? 11 : Math.abs(targetLean) > Math.abs(state.leanAngle) ? 6.8 - speedNorm * 1.8 : 8.5;
+  state.leanAngle += (targetLean - state.leanAngle) * Math.min(1, dt * rollRate);
 
+  // 2. Turn rate blends low-speed handlebar steering (<18 km/h) into true lean-driven carving at speed!
+  const lowSpeedBlend = Math.max(0, 1 - absKph / 24);
+  const lowSpeedYaw =
+    absKph < 0.4 ? 0 : state.smoothedSteer * Math.min(1, absKph / 7) * 2.15 * (state.speedKph < 0 ? -0.75 : 1);
+  const trailBrakeWiden = state.braking && !canDrift ? 0.82 : 1.0;
+  const leanCarveYaw =
+    (-Math.tan(state.leanAngle) * (2.65 - speedNorm * 1.48) * (canDrift ? 1.32 : 1.0) * trailBrakeWiden) *
+    (state.speedKph < 0 ? -0.6 : 1);
+  const steerRateRad =
+    absKph < 0.4 ? 0 : lowSpeedYaw * lowSpeedBlend + leanCarveYaw * (1 - lowSpeedBlend);
+
+  // 3. Handlebar alignment: turns into corners at low speed, tracks lean angle smoothly at speed
+  const counterSteerBar = canDrift
+    ? -state.driftAngle * 0.85
+    : absKph > 26 && !isTrike
+      ? -state.leanAngle * 0.24
+      : state.smoothedSteer * (0.42 - speedNorm * 0.28);
+  state.steerAngle += (counterSteerBar - state.steerAngle) * Math.min(1, dt * 10);
+
+  // 4. Realistic suspension pitch: front-fork braking dive & rear-shock launch squat
   const targetPitch =
     state.braking && !canDrift
-      ? -0.105 * Math.min(1, absKph / 42 + 0.35)
-      : throttle > 0.25 && state.gear > 0 && absKph < spec.maxKph * 0.85
-        ? (spec.transmission === "manual-6" && state.gear <= 2 ? 0.095 : 0.048) * throttle
+      ? -0.115 * Math.min(1, absKph / 38 + 0.35)
+      : throttle > 0.25 && !isNeutral && absKph < spec.maxKph * 0.85
+        ? (isSport && state.gear <= 2 ? 0.105 : 0.052) * throttle
         : 0;
-  state.pitchAngle += (targetPitch - state.pitchAngle) * Math.min(1, dt * 9.5);
+  state.pitchAngle += (targetPitch - state.pitchAngle) * Math.min(1, dt * 8.5);
 
   state.signalBlinkOn = state.turnSignal !== "off" && Math.floor(input.nowMs / 340) % 2 === 0;
   if (

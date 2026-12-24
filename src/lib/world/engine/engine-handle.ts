@@ -176,6 +176,7 @@ export function createWorld3DHandle(ctx: EngineContext): World3DHandle {
       if (patch.brake !== undefined) ctx.virtualBrake = patch.brake;
       if (patch.drift !== undefined) ctx.virtualDrift = patch.drift;
       if (patch.steer !== undefined) ctx.virtualSteer = patch.steer;
+      if (patch.bomba !== undefined) ctx.virtualBomba = patch.bomba;
       cancelWalkTargets(ctx);
     },
     toggleSitAtMyDesk() { toggleSitAtMyDesk(ctx); },

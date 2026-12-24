@@ -115,7 +115,7 @@ export interface World3DHandle {
   setStoreVisual: (visual: StoreLiveVisualState | null) => void;
   jump: () => void;
   setVirtualMove: (dx: number, dy: number) => void;
-  setMotoControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number }) => void;
+  setMotoControl: (patch: { throttle?: number; brake?: number; drift?: number; steer?: number; bomba?: number }) => void;
   toggleSitAtMyDesk: () => void;
   sitOnLounge: () => void;
   sitAtCampfire: () => void;
@@ -495,4 +495,5 @@ export interface EngineContext {
   virtualBrake: number;
   virtualDrift: number;
   virtualSteer: number;
+  virtualBomba: number;
 }

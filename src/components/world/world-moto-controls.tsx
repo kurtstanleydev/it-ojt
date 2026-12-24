@@ -3,6 +3,7 @@
 import {
   Eye,
   Film,
+  Flame,
   Lightbulb,
   LogOut,
   Settings2,
@@ -32,6 +33,7 @@ export interface MotoControlCallbacks {
     brake?: number;
     drift?: number;
     steer?: number;
+    bomba?: number;
   }) => void;
 }
 
@@ -173,7 +175,7 @@ export function MotoSwitchgearPopover({
 
       {showKeybinds ? (
         <div className="border-t border-zinc-800 pt-1.5 font-mono text-[9px] leading-relaxed text-zinc-400">
-          W Gas · S Brake / Hold Reverse · A/D Steer · SPACE Drift · Q/E Shift · Z/C Signal · L Beam · V POV · F Park
+          W Gas · S Brake/Rev · A/D Steer · B Bomba · SPACE Drift · Q/E Shift · Z/C Signal · L Beam · V POV · F Park
         </div>
       ) : null}
     </div>
@@ -192,6 +194,7 @@ export function DesktopMotoActionRow({
   onTogglePov,
   onToggleMontage,
   onToggleFeature,
+  onBombaChange,
   onHonk,
   onDismount,
 }: {
@@ -203,17 +206,18 @@ export function DesktopMotoActionRow({
   onTogglePov: () => void;
   onToggleMontage?: () => void;
   onToggleFeature: () => void;
+  onBombaChange: (active: boolean) => void;
   onHonk: () => void;
   onDismount: () => void;
 }) {
   const isPov = cameraMode === "first-person";
   return (
-    <div className={cn("flex items-center justify-between gap-1 rounded-xl border border-zinc-700/85 bg-zinc-950/92 p-1 text-zinc-100 shadow-lg", backdropBlur && "backdrop-blur-sm")}>
+    <div className={cn("flex items-center justify-between gap-1 rounded-lg border border-zinc-700/85 bg-zinc-950/94 p-1 text-zinc-100 shadow-lg", backdropBlur && "backdrop-blur-sm")}>
       <button
         type="button"
         onClick={onTogglePov}
         title="First-Person Cockpit POV (V)"
-        className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[10px] font-bold transition-colors ${
+        className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 font-mono text-[10px] font-bold transition-colors ${
           isPov
             ? "border-sky-400 bg-sky-500/25 text-sky-200"
             : "border-zinc-700/80 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
@@ -221,6 +225,20 @@ export function DesktopMotoActionRow({
       >
         <Eye className="h-3 w-3" aria-hidden="true" />
         <span>{isPov ? "POV" : "3RD"}</span>
+      </button>
+
+      <button
+        type="button"
+        onPointerDown={() => onBombaChange(true)}
+        onPointerUp={() => onBombaChange(false)}
+        onPointerLeave={() => onBombaChange(false)}
+        onPointerCancel={() => onBombaChange(false)}
+        title="Hold to Bomba / Rev-Bomb (B)"
+        aria-label="Hold to Bomba rev-bomb"
+        className="inline-flex h-7 items-center gap-1 rounded-md border border-orange-500/50 bg-orange-500/15 px-2 font-mono text-[10px] font-bold text-orange-200 transition-colors select-none hover:bg-orange-500/25 active:bg-orange-500/40"
+      >
+        <Flame className="h-3 w-3 text-orange-400" aria-hidden="true" />
+        <span>Bomba</span>
       </button>
 
       {onToggleMontage ? (

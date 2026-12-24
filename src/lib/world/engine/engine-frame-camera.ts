@@ -303,10 +303,10 @@ export function stepCamera(
       let yDiff = bikeYaw + apexAnticipation - fpCam.targetYaw;
       while (yDiff > Math.PI) yDiff -= Math.PI * 2;
       while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-      const alignRate = Math.min(1, dt * (Math.abs(v.drivetrain.speedKph) > 16 ? 3.2 : 1.4));
+      const alignRate = Math.min(1, dt * (Math.abs(v.drivetrain.speedKph) > 12 ? 4.8 : 2.2));
       fpCam.targetYaw += yDiff * alignRate;
       const desiredPitch = -0.055 - v.drivetrain.pitchAngle * 0.42 + v.humpState.pitchRad * 0.6;
-      fpCam.targetPitch += (desiredPitch - fpCam.targetPitch) * Math.min(1, dt * 4.5);
+      fpCam.targetPitch += (desiredPitch - fpCam.targetPitch) * Math.min(1, dt * 5.2);
     }
     const fpAlpha = 1 - Math.exp(-18 * dt);
     fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * fpAlpha;
@@ -430,7 +430,7 @@ export function stepCamera(
       let yDiff = chaseYaw - orbit.targetYaw;
       while (yDiff > Math.PI) yDiff -= Math.PI * 2;
       while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-      const alignRate = Math.min(1, dt * (1.8 + (v.drivetrain.speedKph / 145) * 3.4));
+      const alignRate = Math.min(1, dt * (5.2 + (v.drivetrain.speedKph / 145) * 4.6));
       orbit.targetYaw += yDiff * alignRate;
     }
 

@@ -356,5 +356,6 @@ export function createInitialEngineContext(
     virtualBrake: 0,
     virtualDrift: 0,
     virtualSteer: 0,
+    virtualBomba: 0,
   };
 }

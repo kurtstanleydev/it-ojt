@@ -26,6 +26,7 @@ export function clearTransientInputs(ctx: EngineContext) {
   ctx.virtualBrake = 0;
   ctx.virtualDrift = 0;
   ctx.virtualSteer = 0;
+  ctx.virtualBomba = 0;
   ctx.activePointers.clear();
   ctx.dragState = null;
   ctx.renderer.domElement.style.cursor = "grab";
@@ -407,6 +408,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     }
     if (ctx.activeVehicle?.kind === "motorcycle") {
       // Note: `V` First-Person POV toggle is handled uniformly by useWorldSessionEffects so it never double-toggles.
+      if (key === "b") { e.preventDefault(); ctx.keys.add("b"); return; }
       if (key === "e") { e.preventDefault(); shiftActiveMotorcycleGear(ctx, 1); return; }
       if (key === "q") { e.preventDefault(); shiftActiveMotorcycleGear(ctx, -1); return; }
       if (key === "z") { e.preventDefault(); toggleActiveMotorcycleSignal(ctx, "left"); return; }
