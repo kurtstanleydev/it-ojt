@@ -310,8 +310,11 @@ export function buildPhilippineJeepneyRig(
     skinMat, driverShirtMat, driverCapMat, sampaguitaMat,
   });
 
-  // 3. Four Spinning Deep-Dish Chrome Wheels
+  // 3. Four Spinning Deep-Dish Chrome Wheels (collapse each wheel's static spokes/rim/tire to 2 draws!)
   const wheels = buildJeepneyWheels(three, bodyPivot, tireMat, chromeMat);
+  for (const w of wheels) {
+    optimizeStaticSubtree(three, w, { keepRootDynamic: true, disposeReplaced: false });
+  }
 
   const liveMaterials = new Set<THREE.Material>([jeepHeadlightMat, jeepTaillightMat]);
   const liveRoots = new Set<THREE.Object3D>(wheels);

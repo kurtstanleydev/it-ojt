@@ -100,7 +100,7 @@ export function buildThreeTownShops(
   const shopOpt = {
     liveRoots,
     liveMaterials,
-    chunkSize: 28,
+    chunkSize: 48,
     disposeReplaced: true,
     ownerRootForDispose: shopsRoot,
   };

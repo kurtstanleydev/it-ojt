@@ -208,12 +208,16 @@ export function buildOutdoorSportsCourts(
   optimizeStaticSubtree(three, badmintonGroup, optOpts);
   optimizeStaticSubtree(three, pickleballGroup, optOpts);
 
-  // 3. Live 3D Match Visuals (0 idle draw calls when hidden!)
-  const matchVisuals = createRacquetMatchVisuals(three, parent, mats, wallGlowMat, anisotropy);
+  // 3. Lazy Live 3D Match Visuals (0 idle boot cost & 0 idle draw calls when exploring!)
+  let matchVisuals: ReturnType<typeof createRacquetMatchVisuals> | null = null;
+  const ensureMatchVisuals = () => {
+    if (!matchVisuals) matchVisuals = createRacquetMatchVisuals(three, parent, mats, wallGlowMat, anisotropy);
+    return matchVisuals;
+  };
 
   let activeSport: "badminton" | "pickleball" | null = null;
   let cachedQuality: WorldGraphicsQuality = "balanced";
-  const LOD_RADIUS_SQ = 160 * 160;
+  const LOD_RADIUS_SQ = 175 * 175;
 
   return {
     interactables,
@@ -222,14 +226,15 @@ export function buildOutdoorSportsCourts(
     },
     updateDistanceLod(camX: number, camZ: number, quality: WorldGraphicsQuality) {
       cachedQuality = quality;
-      const mult = isPotatoQuality(quality) ? 0.72 : quality === "eco" ? 0.85 : quality === "balanced" ? 1.0 : 1.18;
+      const mult = isPotatoQuality(quality) ? 0.78 : quality === "eco" ? 0.9 : quality === "balanced" ? 1.05 : 1.2;
       const limitSq = LOD_RADIUS_SQ * mult * mult;
       badmintonGroup.visible = activeSport === "badminton" || (camX - bCx) ** 2 + (camZ - bCz) ** 2 <= limitSq;
       pickleballGroup.visible = activeSport === "pickleball" || (camX - pCx) ** 2 + (camZ - pCz) ** 2 <= limitSq;
     },
     syncRacquetFrame(frame: RacquetLiveFrame | null) {
       activeSport = frame?.active ? frame.sport : null;
-      matchVisuals.syncFrame(frame, cachedQuality);
+      if (!frame && !matchVisuals) return;
+      ensureMatchVisuals().syncFrame(frame, cachedQuality);
     },
   };
 }

@@ -144,6 +144,7 @@ export function makeBatchableSignBox(
 export function enableInstancedFrustumCulling(inst: THREE.InstancedMesh): void {
   if (inst.count <= 0) return;
   inst.computeBoundingSphere();
+  if (inst.boundingSphere) inst.boundingSphere.radius += 2.0;
   inst.frustumCulled = true;
 }
 

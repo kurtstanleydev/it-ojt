@@ -59,8 +59,8 @@ export function createCurvedTorsoGeometry(
 export function buildAvatarBodyFeatures(
   three: typeof THREE,
   style: ResolvedWorldAvatarStyle,
-  shirtMat: THREE.MeshStandardMaterial,
-  pantsMat: THREE.MeshStandardMaterial,
+  shirtMat: THREE.Material,
+  pantsMat: THREE.Material,
 ): THREE.Group {
   const g = new three.Group();
   const postureZ =

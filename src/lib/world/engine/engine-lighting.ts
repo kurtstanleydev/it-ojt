@@ -234,7 +234,7 @@ function applyResolvedSkyPalette(
   rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
   if (rebuildEnvAndShadows) {
     envCache.applyOutdoorSky(sky, !low, deferEnv);
-    sunLight.shadow.radius = ctx.activeQuality === "high" ? 2.2 : 1.5;
+    sunLight.shadow.radius = ctx.activeQuality === "high" ? 1.5 : 1.0;
     sunLight.shadow.bias = -0.00032;
     sunLight.shadow.normalBias = 0.032;
     const shadowSpan = ctx.activeQuality === "high" ? 52 : 38;

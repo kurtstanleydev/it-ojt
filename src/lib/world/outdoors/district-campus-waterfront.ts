@@ -84,8 +84,8 @@ export function buildCampusAndWaterfrontDistrict(
   parkApron.userData.isFloor = true;
   campusRoot.add(parkApron);
   for (const px of [692, 788, 884]) {
-    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.01, 3.15), whiteMat);
-    line.position.set(to3dX(px), 0.032, to3dZ(580));
+    const line = new three.Mesh(new three.BoxGeometry(0.08, 0.014, 3.15), whiteMat);
+    line.position.set(to3dX(px), 0.04, to3dZ(580));
     campusRoot.add(line);
   }
   const wheelStop = new three.Mesh(new three.BoxGeometry(1.5, 0.1, 0.14), safetyYellowMat);

@@ -26,7 +26,12 @@ export function addCompoundParkingBays(
   parent: THREE.Object3D,
   bays: readonly CompoundParkingBaySpec[],
 ): void {
-  const lineMat = new three.MeshLambertMaterial({ color: "#F8FAFC" });
+  const lineMat = new three.MeshLambertMaterial({
+    color: "#F8FAFC",
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
   const stopMat = new three.MeshLambertMaterial({ color: "#CBD5E1" });
   const stopStripeMat = new three.MeshLambertMaterial({ color: "#FACC15" });
 
@@ -38,13 +43,13 @@ export function addCompoundParkingBays(
 
     if (bay.vertical) {
       for (const sx of [-w * 0.5, w * 0.5]) {
-        const line = new three.Mesh(new three.BoxGeometry(0.11, 0.012, d), lineMat);
-        line.position.set(cx + sx, 0.036, cz);
+        const line = new three.Mesh(new three.BoxGeometry(0.11, 0.016, d), lineMat);
+        line.position.set(cx + sx, 0.044, cz);
         parent.add(line);
       }
       const backZ = cz + bay.wheelStopDir * (d * 0.5 - 0.06);
-      const backLine = new three.Mesh(new three.BoxGeometry(w, 0.012, 0.11), lineMat);
-      backLine.position.set(cx, 0.036, backZ);
+      const backLine = new three.Mesh(new three.BoxGeometry(w, 0.016, 0.11), lineMat);
+      backLine.position.set(cx, 0.044, backZ);
       parent.add(backLine);
 
       const stopZ = cz + bay.wheelStopDir * (d * 0.5 - 0.62);
@@ -56,13 +61,13 @@ export function addCompoundParkingBays(
       parent.add(band);
     } else {
       for (const sz of [-d * 0.5, d * 0.5]) {
-        const line = new three.Mesh(new three.BoxGeometry(w, 0.012, 0.11), lineMat);
-        line.position.set(cx, 0.036, cz + sz);
+        const line = new three.Mesh(new three.BoxGeometry(w, 0.016, 0.11), lineMat);
+        line.position.set(cx, 0.044, cz + sz);
         parent.add(line);
       }
       const backX = cx + bay.wheelStopDir * (w * 0.5 - 0.06);
-      const backLine = new three.Mesh(new three.BoxGeometry(0.11, 0.012, d), lineMat);
-      backLine.position.set(backX, 0.036, cz);
+      const backLine = new three.Mesh(new three.BoxGeometry(0.11, 0.016, d), lineMat);
+      backLine.position.set(backX, 0.044, cz);
       parent.add(backLine);
 
       const stopX = cx + bay.wheelStopDir * (w * 0.5 - 0.62);
@@ -273,13 +278,18 @@ export function addDriveThruCompoundKit(
   parent.add(menuGroup);
 
   // 3. Painted Lane Arrows along Drive-Thru
-  const arrowMat = new three.MeshLambertMaterial({ color: "#FACC15" });
+  const arrowMat = new three.MeshLambertMaterial({
+    color: "#FACC15",
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
   for (const dz of [-1.2, 4.2, 9.6]) {
-    const shaft = new three.Mesh(new three.BoxGeometry(0.18, 0.012, 0.9), arrowMat);
-    shaft.position.set(archX, 0.036, archZ + dz);
+    const shaft = new three.Mesh(new three.BoxGeometry(0.18, 0.016, 0.9), arrowMat);
+    shaft.position.set(archX, 0.044, archZ + dz);
     const head = new three.Mesh(new three.ConeGeometry(0.32, 0.46, 3), arrowMat);
     head.rotation.x = Math.PI / 2;
-    head.position.set(archX, 0.036, archZ + dz + 0.58);
+    head.position.set(archX, 0.044, archZ + dz + 0.58);
     balancedDetailGroup.add(shaft, head);
   }
 }

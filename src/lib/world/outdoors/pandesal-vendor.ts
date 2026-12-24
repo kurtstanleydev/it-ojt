@@ -336,7 +336,7 @@ export function buildPandesalVendor(
       const dx = playerX3d - poseX3d;
       const dz = playerZ3d - poseZ3d;
       const distSq = dx * dx + dz * dz;
-      const cullDist = quality === "potato" ? 74 : quality === "eco" ? 88 : 112;
+      const cullDist = quality === "potato" ? 78 : quality === "eco" ? 95 : 120;
       root.visible = distSq <= cullDist * cullDist;
 
       yieldingToPlayer = !ignorePlayerYield && distSq < YIELD_DIST_SQ;

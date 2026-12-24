@@ -248,6 +248,7 @@ function mergeBucketEntries(
   merged.setIndex(new three.BufferAttribute(indices, 1));
   merged.computeBoundingBox();
   merged.computeBoundingSphere();
+  if (merged.boundingSphere) merged.boundingSphere.radius += 1.5;
   return merged;
 }
 

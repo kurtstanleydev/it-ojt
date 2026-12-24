@@ -196,7 +196,7 @@ export function buildFpsCompoundLandmark(
   );
   parent.add(proxy);
 
-  const LOD_RADIUS_SQ = 165 * 165;
+  const LOD_RADIUS_SQ = 175 * 175;
   return {
     interactables: [proxy],
     applySky(sky: SkyPalette) {
@@ -204,7 +204,7 @@ export function buildFpsCompoundLandmark(
       signMat.emissiveIntensity = sky.isNight ? 0.68 : 0.34;
     },
     updateDistanceLod(camX: number, camZ: number, quality: WorldGraphicsQuality) {
-      const mult = isPotatoQuality(quality) ? 0.72 : quality === "eco" ? 0.85 : 1.08;
+      const mult = isPotatoQuality(quality) ? 0.78 : quality === "eco" ? 0.9 : 1.15;
       const limitSq = LOD_RADIUS_SQ * mult * mult;
       group.visible = (camX - cx) ** 2 + (camZ - cz) ** 2 <= limitSq;
     },

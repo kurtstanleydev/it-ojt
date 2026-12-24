@@ -43,10 +43,10 @@ export function buildAvatarRigParts(
   root.add(contactShadow);
 
   const liveClothMap = opts?.staticStyle ? null : kit.clothTex;
-  const shirtMat = new three.MeshStandardMaterial({ color: resolvedStyle.shirtColor, map: liveClothMap, roughness: 0.8, metalness: 0 });
-  const skinMat = new three.MeshStandardMaterial({ color: resolvedStyle.skinColor, roughness: 0.78, metalness: 0 });
-  const pantsMat = new three.MeshStandardMaterial({ color: resolvedStyle.pantsColor, map: liveClothMap, roughness: 0.82, metalness: 0 });
-  const shoeMat = new three.MeshStandardMaterial({ color: resolvedStyle.shoeColor, roughness: 0.76, metalness: 0 });
+  const shirtMat = new three.MeshLambertMaterial({ color: resolvedStyle.shirtColor, map: liveClothMap });
+  const skinMat = new three.MeshLambertMaterial({ color: resolvedStyle.skinColor });
+  const pantsMat = new three.MeshLambertMaterial({ color: resolvedStyle.pantsColor, map: liveClothMap });
+  const shoeMat = new three.MeshLambertMaterial({ color: resolvedStyle.shoeColor });
   const ownedMats: THREE.Material[] = [shirtMat, skinMat, pantsMat, shoeMat, contactShadowMat];
   const ownedGeos: THREE.BufferGeometry[] = [];
 

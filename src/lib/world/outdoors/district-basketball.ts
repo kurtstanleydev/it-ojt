@@ -223,8 +223,16 @@ export function buildBasketballDistrict(
   basketball.castShadow = true;
   parent.add(basketball);
 
-  const fx = buildBasketballCourtFx(three, parent, courtX, courtZ);
-  const teamPool = buildBasketballTeamPool(three, parent);
+  let fx: ReturnType<typeof buildBasketballCourtFx> | null = null;
+  let teamPool: ReturnType<typeof buildBasketballTeamPool> | null = null;
+  const ensureFx = () => {
+    if (!fx) fx = buildBasketballCourtFx(three, parent, courtX, courtZ);
+    return fx;
+  };
+  const ensureTeamPool = () => {
+    if (!teamPool) teamPool = buildBasketballTeamPool(three, parent);
+    return teamPool;
+  };
 
   let activePose: BasketballLivePose | null = null;
   let activeFullCourt: FullCourtLiveFrame | null = null;
@@ -291,9 +299,11 @@ export function buildBasketballDistrict(
     if (!frame || !frame.active) {
       lastNorthRimSeq = 0; lastSouthRimSeq = 0;
       ballMat.opacity = 1; ballMat.emissiveIntensity = 0;
-      fx.clearTrail();
+      fx?.clearTrail();
       return;
     }
+    ensureTeamPool();
+    ensureFx();
     if (frame.northRimSeq > lastNorthRimSeq) {
       lastNorthRimSeq = frame.northRimSeq;
       northFlexT = 0.55; northFlexPow = Math.max(0.25, frame.northRimPower); northNetT = 0.52;
@@ -309,7 +319,7 @@ export function buildBasketballDistrict(
     shotInZone = shot.inZone; shotPerfect = shot.perfect; shotTrailHex = shot.trailHex;
     shotStartX = courtX + shot.fromDx; shotStartZ = courtZ + shot.fromDz;
     shotReboundX = courtX + shot.reboundDx; shotReboundZ = courtZ + shot.reboundDz;
-    shotAge = 0; trailAcc = 0; shotActive = true; fx.clearTrail();
+    shotAge = 0; trailAcc = 0; shotActive = true; ensureFx().clearTrail();
     ballMat.emissive.set(shot.accentHex);
     ballMat.emissiveIntensity = shot.inZone ? 0.65 : shot.perfect ? 0.34 : 0.08;
   }
@@ -352,26 +362,26 @@ export function buildBasketballDistrict(
         basketball.rotation.x -= dt * 15;
         if (!fxReduced && hi) {
           trailAcc += dt;
-          if (trailAcc >= trailStep) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, hex, b.shotKind === "dunk"); }
+          if (trailAcc >= trailStep) { trailAcc = 0; ensureFx().pushTrailPoint(bx, by, bz, hex, b.shotKind === "dunk"); }
         }
       } else if (b.kind === "pass") {
         ballMat.emissive.set("#38BDF8"); ballMat.emissiveIntensity = potato ? 0 : 0.24;
         basketball.rotation.x -= dt * 18;
         if (!fxReduced) {
           trailAcc += dt;
-          if (trailAcc >= trailStep) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, "#38BDF8", false); }
+          if (trailAcc >= trailStep) { trailAcc = 0; ensureFx().pushTrailPoint(bx, by, bz, "#38BDF8", false); }
         }
       } else if (b.kind === "loose") {
         ballMat.emissive.set("#FACC15"); ballMat.emissiveIntensity = potato ? 0 : 0.16; basketball.rotation.x += dt * 10;
       } else {
         ballMat.emissiveIntensity = potato ? 0 : 0.04; basketball.rotation.x += dt * 7;
       }
-      teamPool.update(activeFullCourt, courtX, courtZ, nowSec, dt, fxReduced);
-      fx.updateFx(nowSec, dt, fxReduced, null, courtX, courtZ);
+      ensureTeamPool().update(activeFullCourt, courtX, courtZ, nowSec, dt, fxReduced);
+      ensureFx().updateFx(nowSec, dt, fxReduced, null, courtX, courtZ);
       return;
     }
 
-    teamPool.update(null, courtX, courtZ, nowSec, dt, reducedMotion);
+    if (teamPool) teamPool.update(null, courtX, courtZ, nowSec, dt, reducedMotion);
 
     if (shotActive) {
       shotAge += dt;
@@ -400,7 +410,7 @@ export function buildBasketballDistrict(
         basketball.rotation.z += dt * (shotKind === "formless" ? 12 : 0);
         if (!fxReduced && (shotInZone || shotPerfect || shotKind !== "standard")) {
           trailAcc += dt;
-          if (trailAcc >= trailStep) { trailAcc = 0; fx.pushTrailPoint(bx, by, bz, shotTrailHex, shotInZone); }
+          if (trailAcc >= trailStep) { trailAcc = 0; ensureFx().pushTrailPoint(bx, by, bz, shotTrailHex, shotInZone); }
         }
       } else if (shotMade && shotAge <= flightDur + dropDur) {
         const td = (shotAge - flightDur) / dropDur;
@@ -459,7 +469,9 @@ export function buildBasketballDistrict(
       basketball.scale.set(1 + sq * 0.08, 1 - sq * 0.12, 1 + sq * 0.08);
       basketball.position.set(ballHomeX, idleY, ballHomeZ);
     }
-    fx.updateFx(nowSec, dt, fxReduced, activePose, courtX, courtZ);
+    if (fx || activePose?.active) {
+      ensureFx().updateFx(nowSec, dt, fxReduced, activePose, courtX, courtZ);
+    }
   }
 
   return { interactables: [courtProxy], animate, shootBasketball, syncBasketballMode, syncFullCourtFrame, launchKurokoShot };

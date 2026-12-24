@@ -337,7 +337,7 @@ export function buildKartingCircuit(
     mergeVertexColors: true, keepRootDynamic: true, disposeReplaced: false,
   });
 
-  // 3 Parked Pit Display Karts + 3 Live Race Karts + Pooled Drift Sparks (0 idle draws during exploration)
+  // 3 Parked Pit Display Karts (batched into minimal static draws!) + Lazy Race Rigs (0 idle boot cost)
   const sharedShadow = createSoftRadialTexture(three, "rgba(10,14,22,0.58)", "rgba(10,14,22,0)");
   const pitDisplayGroup = new three.Group();
   const raceKartsGroup = new three.Group();
@@ -352,22 +352,35 @@ export function buildKartingCircuit(
     parked.group.rotation.y = -Math.PI / 2;
     pitDisplayGroup.add(parked.group);
   }
-  const playerRig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, anisotropy, sharedShadow);
-  const rivalRigs = [
-    buildSculptedGoKartMesh(three, "#2563EB", "#38BDF8", "07", true, anisotropy, sharedShadow),
-    buildSculptedGoKartMesh(three, "#F59E0B", "#111827", "12", true, anisotropy, sharedShadow),
-  ];
-  const sparkMat = new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.9 });
-  const sparkInst = new three.InstancedMesh(new three.BoxGeometry(0.055, 0.055, 0.24), sparkMat, SPARK_COUNT);
-  sparkInst.frustumCulled = false; sparkInst.visible = false;
-  raceKartsGroup.add(playerRig.group, rivalRigs[0]!.group, rivalRigs[1]!.group, sparkInst);
+  optimizeStaticSubtree(three, pitDisplayGroup, {
+    mergeVertexColors: true,
+    keepRootDynamic: true,
+    disposeReplaced: false,
+  });
+
+  let playerRig: BuiltGoKartRig | null = null;
+  let rivalRigs: BuiltGoKartRig[] = [];
+  let sparkMat: THREE.MeshBasicMaterial | null = null;
+  let sparkInst: THREE.InstancedMesh | null = null;
+  const ensureRaceKarts = () => {
+    if (playerRig) return;
+    playerRig = buildSculptedGoKartMesh(three, "#EF4444", "#FFFFFF", "01", true, anisotropy, sharedShadow);
+    rivalRigs = [
+      buildSculptedGoKartMesh(three, "#2563EB", "#38BDF8", "07", true, anisotropy, sharedShadow),
+      buildSculptedGoKartMesh(three, "#F59E0B", "#111827", "12", true, anisotropy, sharedShadow),
+    ];
+    sparkMat = new three.MeshBasicMaterial({ color: "#38BDF8", transparent: true, opacity: 0.9 });
+    sparkInst = new three.InstancedMesh(new three.BoxGeometry(0.055, 0.055, 0.24), sparkMat, SPARK_COUNT);
+    sparkInst.frustumCulled = false; sparkInst.visible = false;
+    raceKartsGroup.add(playerRig.group, rivalRigs[0]!.group, rivalRigs[1]!.group, sparkInst);
+  };
 
   const pitProxy = proxyKit.create("interactKind", "zone", "interactId", "karting-court", 4.2, 2.7, 7.8, pitCx, 1.35, pitCz);
   const gantryProxy = proxyKit.create("interactKind", "zone", "interactId", "karting-court", 7.4, 4.6, 2.2, sfX, 2.3, sfZ);
   kartGroup.add(pitProxy, gantryProxy);
 
   const trackCx = to3dX(KARTING_TRACK_POS.x); const trackCz = to3dZ(KARTING_TRACK_POS.y);
-  const radiusSq = 165 * 165;
+  const radiusSq = 175 * 175;
   let raceActive = false;
   let cachedQuality: WorldGraphicsQuality = "balanced";
 
@@ -398,15 +411,17 @@ export function buildKartingCircuit(
     updateDistanceLod(camX, camZ, quality) {
       cachedQuality = quality;
       if (raceActive) { kartGroup.visible = true; return; }
-      const mult = isPotatoQuality(quality) ? 0.72 : quality === "eco" ? 0.85 : 1.08;
+      const mult = isPotatoQuality(quality) ? 0.78 : quality === "eco" ? 0.9 : 1.15;
       kartGroup.visible = (camX - trackCx) ** 2 + (camZ - trackCz) ** 2 <= radiusSq * mult * mult;
     },
     syncKartRaceFrame(frame) {
       if (!frame) {
-        raceActive = false; raceKartsGroup.visible = false; pitDisplayGroup.visible = true; sparkInst.visible = false;
+        raceActive = false; raceKartsGroup.visible = false; pitDisplayGroup.visible = true;
+        if (sparkInst) sparkInst.visible = false;
         for (const m of startLightMats) { m.color.setHex(0xef4444); m.emissive.setHex(0xef4444); m.emissiveIntensity = 0.3; }
         return;
       }
+      ensureRaceKarts();
       raceActive = true; kartGroup.visible = true; pitDisplayGroup.visible = false; raceKartsGroup.visible = true;
       if (frame.status === "countdown") {
         const lit = frame.countdownSec <= 0.6 ? 5 : frame.countdownSec <= 1.2 ? 4 : frame.countdownSec <= 1.8 ? 3 : frame.countdownSec <= 2.4 ? 2 : 1;
@@ -420,7 +435,7 @@ export function buildKartingCircuit(
       }
       const boostT = frame.boostActive ? 1 : frame.turboStage > 0 ? 0.52 + frame.driftCharge * 0.42 : frame.driftCharge * 0.38;
       poseRig(
-        playerRig, frame.player.x, frame.player.hopY, frame.player.z, frame.player.visualYaw,
+        playerRig!, frame.player.x, frame.player.hopY, frame.player.z, frame.player.visualYaw,
         frame.player.steerAngle, frame.player.wheelSpin, frame.player.bodyRoll, frame.player.bodyPitch, boostT, frame.turboStage,
       );
       for (let i = 0; i < rivalRigs.length; i += 1) {
@@ -430,26 +445,28 @@ export function buildKartingCircuit(
 
       // Dynamic Rear-Tire Drift Sparks (zero-GC pooled InstancedMesh, off on Potato!)
       const showSparks = !isPotatoQuality(cachedQuality) && frame.isDrifting && frame.driftCharge > 0.14;
-      sparkInst.visible = showSparks;
-      if (showSparks) {
-        sparkMat.color.setHex(frame.turboStage === 3 ? 0xc084fc : frame.turboStage === 2 ? 0xf97316 : frame.turboStage === 1 ? 0x38bdf8 : 0xfef08a);
-        const now = performance.now() * 0.018;
-        const sinY = Math.sin(frame.player.visualYaw); const cosY = Math.cos(frame.player.visualYaw);
-        for (let i = 0; i < SPARK_COUNT; i += 1) {
-          const side = i % 2 === 0 ? -0.58 : 0.58;
-          const phase = (now + i * 0.73) % 1;
-          const lx = side + Math.sin(i * 4.1) * phase * 0.35;
-          const lz = -0.62 - phase * 1.15;
-          const ly = 0.08 + phase * (0.28 + frame.turboStage * 0.1);
-          dummy.position.set(frame.player.x + lx * cosY + lz * sinY, ly, frame.player.z - lx * sinY + lz * cosY);
-          dummy.rotation.set(-0.25, frame.player.visualYaw + (i % 2 === 0 ? -0.18 : 0.18), 0);
-          dummy.scale.setScalar(Math.max(0.1, (1 - phase) * (0.7 + frame.turboStage * 0.25)));
-          dummy.updateMatrix();
-          sparkInst.setMatrixAt(i, dummy.matrix);
+      if (sparkInst && sparkMat) {
+        sparkInst.visible = showSparks;
+        if (showSparks) {
+          sparkMat.color.setHex(frame.turboStage === 3 ? 0xc084fc : frame.turboStage === 2 ? 0xf97316 : frame.turboStage === 1 ? 0x38bdf8 : 0xfef08a);
+          const now = performance.now() * 0.018;
+          const sinY = Math.sin(frame.player.visualYaw); const cosY = Math.cos(frame.player.visualYaw);
+          for (let i = 0; i < SPARK_COUNT; i += 1) {
+            const side = i % 2 === 0 ? -0.58 : 0.58;
+            const phase = (now + i * 0.73) % 1;
+            const lx = side + Math.sin(i * 4.1) * phase * 0.35;
+            const lz = -0.62 - phase * 1.15;
+            const ly = 0.08 + phase * (0.28 + frame.turboStage * 0.1);
+            dummy.position.set(frame.player.x + lx * cosY + lz * sinY, ly, frame.player.z - lx * sinY + lz * cosY);
+            dummy.rotation.set(-0.25, frame.player.visualYaw + (i % 2 === 0 ? -0.18 : 0.18), 0);
+            dummy.scale.setScalar(Math.max(0.1, (1 - phase) * (0.7 + frame.turboStage * 0.25)));
+            dummy.updateMatrix();
+            sparkInst.setMatrixAt(i, dummy.matrix);
+          }
+          sparkInst.instanceMatrix.needsUpdate = true;
         }
-        sparkInst.instanceMatrix.needsUpdate = true;
       }
     },
-    getPlayerKartRig: () => playerRig,
+    getPlayerKartRig: () => { ensureRaceKarts(); return playerRig!; },
   };
 }

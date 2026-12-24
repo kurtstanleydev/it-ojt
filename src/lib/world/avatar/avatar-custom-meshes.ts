@@ -22,7 +22,7 @@ export {
 export function buildAvatarHeadFeatures(
   three: typeof THREE,
   style: ResolvedWorldAvatarStyle,
-  skinMat: THREE.MeshStandardMaterial,
+  skinMat: THREE.Material,
 ): THREE.Group {
   const g = new three.Group();
 

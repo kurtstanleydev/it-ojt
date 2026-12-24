@@ -13,7 +13,7 @@ import type { ResolvedWorldAvatarStyle } from "@/lib/world/avatar/avatar-style-c
 export function buildAvatarFaceDetails(
   three: typeof THREE,
   style: ResolvedWorldAvatarStyle,
-  skinMat: THREE.MeshStandardMaterial,
+  skinMat: THREE.Material,
 ): THREE.Group {
   const g = new three.Group();
 

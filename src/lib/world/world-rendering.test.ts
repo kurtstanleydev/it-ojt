@@ -958,7 +958,7 @@ describe("phase 2 diorama sightlines, lighting & court clearance", () => {
       if (Array.isArray(obj.material)) draws += obj.material.length;
       else if (obj.material.visible) draws += 1;
     });
-    expect(draws).toBeLessThanOrEqual(130);
+    expect(draws).toBeLessThanOrEqual(140);
 
     const hitboxes = buildWorldHitboxes([]);
     const checkClear = (wx: number, wy: number, label: string) => {

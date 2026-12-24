@@ -53,7 +53,7 @@
 - `three-showcase-props.ts` (399L) — buildShowcaseProp
 - `three-textures.ts` (57L)
 - `three-town-shops.ts` (127L) — buildThreeTownShops
-- `three-utils.ts` (200L) — createHitProxyKit, makeHitProxy, makeFaceBox
+- `three-utils.ts` (201L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
 - `types.ts` ([!484L]) — t:WorldSkyMood, t:ResolvedSkyPhase
 - `world-queries.ts` (373L) — getWorldInitialData
@@ -129,7 +129,7 @@
 - `engine/engine-types.ts` ([!497L]) — MAX_TRAIL_PIPS
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
 - `engine/engine-vehicles.ts` ([!490L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
-- `engine/scene-optimizer.ts` ([!481L]) — optimizeStaticSubtree
+- `engine/scene-optimizer.ts` ([!482L]) — optimizeStaticSubtree
 - `engine/world-shaders.ts` (333L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
 
 ### exteriors
@@ -141,7 +141,7 @@
 - `exteriors/moby-gym-exterior.ts` (361L) — buildMobyGymExterior
 - `exteriors/seven-evelyn-exterior.ts` (325L) — buildSevenEvelynExterior
 - `exteriors/shop-compound-anchors.ts` (259L) — JABILI_PARKING_BAYS, JABILI_PARKED_SEDANS, JABILI_DELIVERY_SCOOTERS
-- `exteriors/shop-compound-props.ts` ([!487L]) — addCompoundParkingBays, addCompoundParkedSedans, addCompoundScooters
+- `exteriors/shop-compound-props.ts` ([!497L]) — addCompoundParkingBays, addCompoundParkedSedans, addCompoundScooters
 - `exteriors/shop-exterior-kit.ts` (401L) — createShopExteriorKit, createStorefrontGlowMaterial, addBush
 - `exteriors/starsbak-exterior.ts` (379L) — buildStarsbakExterior
 
@@ -226,7 +226,7 @@
 - `outdoors/district-basketball-bot.ts` (266L) — buildBasketballBotRig
 - `outdoors/district-basketball-fx.ts` ([!468L]) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
 - `outdoors/district-basketball-team.ts` (426L) — buildBasketballTeamPool
-- `outdoors/district-basketball.ts` ([!466L]) — buildBasketballDistrict
+- `outdoors/district-basketball.ts` ([!478L]) — buildBasketballDistrict
 - `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
 - `outdoors/district-shared.ts` (108L) — createDistrictMaterials, createMiniSignTexture
@@ -243,7 +243,7 @@
 - `outdoors/fps-weapon-models-extra.ts` (194L) — buildExtraFpsWeaponModel
 - `outdoors/fps-weapon-models.ts` (372L) — createFpsWeaponMaterials, buildDetailedFpsWeaponModel
 - `outdoors/island-geometry.ts` (112L) — palmLeaf, palmTrunk, lagoonGeometry
-- `outdoors/jeepney-builder.ts` (363L) — buildPhilippineJeepneyRig
+- `outdoors/jeepney-builder.ts` (366L) — buildPhilippineJeepneyRig
 - `outdoors/jeepney-parts.ts` (413L) — extrudeSideProfileZ, buildJeepneyFrontAndRoof, buildJeepneyWheels
 - `outdoors/jeepney-textures.ts` (339L) — JEEPNEY_LIVERIES, getJeepneyLiverySpec, createVehicleSharedTextureCache
 - `outdoors/karting-chassis-kits-extra.ts` (178L) — buildExtraKartChassisHull
@@ -259,8 +259,8 @@
 - `outdoors/karting-gp-props.ts` (452L) — createGpTrackPropsController
 - `outdoors/karting-gp-textures.ts` (378L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
 - `outdoors/karting-models.ts` (424L) — makeBoostPadTexture, buildSculptedGoKartMesh, poseSculptedGoKartRig
-- `outdoors/karting-track.ts` (455L) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
-- `outdoors/motorcycle-parts.ts` (434L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
+- `outdoors/karting-track.ts` ([!472L]) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
+- `outdoors/motorcycle-parts.ts` (411L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
 - `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
 - `outdoors/motorcycle-specs.ts` (377L) — MOTORCYCLE_MODEL_SPECS, createShowcaseMotorcycleSpec, generateRandomMotorcycleFleet
 - `outdoors/outer-expansion.ts` (300L) — buildOuterExpansionDistrict
@@ -280,7 +280,7 @@
 - `outdoors/road-loops.ts` (234L) — OUTER_RING_CCW_LOOP, OUTER_RING_CW_LOOP, INNER_DISTRICT_CW_LOOP
 - `outdoors/sports-complex-slots.ts` (303L) — addBadmintonComplexExpansion, addPickleballComplexExpansion, buildSportsComplexExpansionHitboxes
 - `outdoors/sports-court-props.ts` (350L) — createCourtNetTexture, createPickleballTexture, addStadiumFloodlights
-- `outdoors/sports-courts.ts` (235L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
+- `outdoors/sports-courts.ts` (240L) — BADMINTON_COURT_POS, BADMINTON_INTERACT_POS, PICKLEBALL_COURT_POS
 - `outdoors/street-details.ts` (330L) — buildStreetDetails
 - `outdoors/street-motorcycles.ts` (342L) — buildMotorcycleMesh
 - `outdoors/street-poste.ts` (458L) — buildStreetPostes

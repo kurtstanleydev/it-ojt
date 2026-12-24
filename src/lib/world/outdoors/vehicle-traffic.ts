@@ -268,10 +268,10 @@ export function buildTownTraffic(
     syncJeep(nowSec, safeDt, jeepSpeed, mustStop || jeepSpeed < desiredJeepSpeed - 0.5);
 
     // 2. Parked Bike Distance Cull + Extra Multi-Skin Jeepneys, Lawful/Kamote Riders & TODA Tricycles!
-    const bikeCullR = quality === "high" ? 88 : quality === "balanced" ? 74 : quality === "eco" ? 58 : 44;
+    const bikeCullR = quality === "high" ? 105 : quality === "balanced" ? 90 : quality === "eco" ? 75 : 48;
     bikes.updateDistanceLod(playerX3d, playerZ3d, bikeCullR * bikeCullR);
     if (potato) return { arrivedStop, drama };
-    const trafficCullR = quality === "high" ? 96 : low ? 62 : 78;
+    const trafficCullR = quality === "high" ? 110 : low ? 72 : 92;
     const trafficCullSq = trafficCullR * trafficCullR;
     if (deferredSpawner && nowSec > 1.8 && safeDt < 0.038 && deferredSpawner.hasPendingForQuality(quality)) {
       deferredSpawnCooldown -= safeDt;
@@ -387,7 +387,7 @@ export function buildTownTraffic(
     },
     updateInitialLod(playerX3d, playerZ3d, quality) {
       lastQuality = quality;
-      const bikeCullR = quality === "high" ? 88 : quality === "balanced" ? 74 : quality === "eco" ? 58 : 44;
+      const bikeCullR = quality === "high" ? 105 : quality === "balanced" ? 90 : quality === "eco" ? 75 : 48;
       bikes.updateDistanceLod(playerX3d, playerZ3d, bikeCullR * bikeCullR);
       initRoamingTrafficLod(roamingMotos, extraJeeps, loops, sample, baseTailIntensity, playerX3d, playerZ3d, quality);
     },

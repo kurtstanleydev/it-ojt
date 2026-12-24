@@ -231,7 +231,7 @@ export function buildOuterExpansionDistrict(
   const petroGroup = petro.group;
   const canopyGlowMat = petro.canopyGlowMat;
   parent.add(petroGroup);
-  chunks.push({ group: petroGroup, cx: petro.cx, cz: petro.cz, radiusSq: 155 * 155, minQuality: "eco" });
+  chunks.push({ group: petroGroup, cx: petro.cx, cz: petro.cz, radiusSq: 245 * 245, minQuality: "potato" });
 
   // 6. Wide Expressway Overhead Highway Gantry Arches (spanning the 7.5m Coastal Expressways!)
   const gantryGroup = new three.Group();
@@ -283,7 +283,7 @@ export function buildOuterExpansionDistrict(
   function updateDistanceLod(camX: number, camZ: number, quality: WorldGraphicsQuality) {
     const potato = isPotatoQuality(quality);
     const low = isLowQuality(quality);
-    const qualityMult = potato ? 0.68 : quality === "eco" ? 0.82 : quality === "balanced" ? 0.96 : 1.18;
+    const qualityMult = potato ? 0.78 : quality === "eco" ? 0.9 : quality === "balanced" ? 1.05 : 1.2;
     for (let i = 0; i < chunks.length; i += 1) {
       const ch = chunks[i]!;
       if (ch.minQuality === "balanced" && low) {

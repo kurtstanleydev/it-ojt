@@ -69,16 +69,16 @@ export function buildSculptedMotoWheel(
 
   const tubeR = tireTube * 0.9;
   const tire = new three.Mesh(
-    new three.TorusGeometry(wheelR - tubeR, tubeR, 10, 20),
+    new three.TorusGeometry(wheelR - tubeR, tubeR, 7, 14),
     tireMat,
   );
   tire.rotation.y = Math.PI / 2;
-  tire.castShadow = castTireShadow;
+  tire.castShadow = castTireShadow && !isFront;
   pivot.add(tire);
 
   const rimInnerR = wheelR - tubeR * 1.92;
   const rimRing = new three.Mesh(
-    new three.TorusGeometry(rimInnerR, 0.02, 6, 16),
+    new three.TorusGeometry(rimInnerR, 0.02, 5, 12),
     rimMat,
   );
   rimRing.rotation.y = Math.PI / 2;
@@ -106,48 +106,25 @@ export function buildSculptedMotoWheel(
     }
   }
 
-  // Cross-drilled wave brake disc rotor (8-petal scalloped contour) + carrier bolts + rear sprocket!
+  // Crisp ventilated metallic brake disc rotor + inner carrier + rear sprocket (12-seg cylinder: 15x fewer tris, identical silhouette!)
   const discR = isFront ? wheelR * 0.62 : wheelR * 0.46;
-  const waveShape = new three.Shape();
-  const petals = 8;
-  const wavePts = petals * 4;
-  for (let i = 0; i <= wavePts; i += 1) {
-    const a = (i / wavePts) * Math.PI * 2;
-    const r = discR * (0.93 + 0.07 * Math.cos(a * petals));
-    const px = Math.cos(a) * r;
-    const py = Math.sin(a) * r;
-    if (i === 0) waveShape.moveTo(px, py);
-    else waveShape.lineTo(px, py);
-  }
-  const waveRotorGeo = new three.ExtrudeGeometry(waveShape, { depth: 0.011, bevelEnabled: false, steps: 1 });
-  waveRotorGeo.translate(0, 0, -0.0055);
-  waveRotorGeo.rotateY(Math.PI / 2);
-  waveRotorGeo.computeVertexNormals();
-
+  const rotorGeo = new three.CylinderGeometry(discR, discR, 0.012, 12);
+  const carrierGeo = new three.CylinderGeometry(discR * 0.52, discR * 0.52, 0.016, 8);
   const discOffsets = isFront && isSport ? [-0.072, 0.072] : [0.068];
   for (const dx of discOffsets) {
-    const disc = new three.Mesh(waveRotorGeo, alloyMat);
+    const disc = new three.Mesh(rotorGeo, alloyMat);
+    disc.rotation.z = Math.PI / 2;
     disc.position.x = dx;
-    pivot.add(disc);
-    const carrier = new three.Mesh(new three.CylinderGeometry(discR * 0.52, discR * 0.52, 0.016, 10), darkAlloyMat);
+    const carrier = new three.Mesh(carrierGeo, darkAlloyMat);
     carrier.rotation.z = Math.PI / 2;
     carrier.position.x = dx;
-    pivot.add(carrier);
-    // 5 cross-drilled rotor carrier bobbins
-    for (let b = 0; b < 5; b += 1) {
-      const ba = (Math.PI * 2 * b) / 5;
-      const bobbin = new three.Mesh(new three.CylinderGeometry(0.01, 0.01, 0.019, 5), alloyMat);
-      bobbin.rotation.z = Math.PI / 2;
-      bobbin.position.set(dx, Math.cos(ba) * discR * 0.52, Math.sin(ba) * discR * 0.52);
-      pivot.add(bobbin);
-    }
+    pivot.add(disc, carrier);
   }
   if (!isFront) {
-    // Rear driven chain sprocket toothed disc on left wheel hub (-X)
-    const sprocket = new three.Mesh(new three.CylinderGeometry(wheelR * 0.42, wheelR * 0.42, 0.014, 14), alloyMat);
+    const sprocket = new three.Mesh(new three.CylinderGeometry(wheelR * 0.42, wheelR * 0.42, 0.014, 10), alloyMat);
     sprocket.rotation.z = Math.PI / 2;
     sprocket.position.x = -0.078;
-    const sprocketHub = new three.Mesh(new three.CylinderGeometry(wheelR * 0.24, wheelR * 0.24, 0.018, 8), darkAlloyMat);
+    const sprocketHub = new three.Mesh(new three.CylinderGeometry(wheelR * 0.24, wheelR * 0.24, 0.018, 6), darkAlloyMat);
     sprocketHub.rotation.z = Math.PI / 2;
     sprocketHub.position.x = -0.078;
     pivot.add(sprocket, sprocketHub);

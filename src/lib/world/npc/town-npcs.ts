@@ -33,7 +33,7 @@ const npcPoseScratch: AvatarPoseOptions = {
 };
 
 function getNpcCullRadius(quality: WorldGraphicsQuality): number {
-  return quality === "high" ? 72 : quality === "balanced" ? 56 : quality === "eco" ? 44 : 34;
+  return quality === "high" ? 96 : quality === "balanced" ? 82 : quality === "eco" ? 68 : 40;
 }
 
 interface LiveTownNpc {
