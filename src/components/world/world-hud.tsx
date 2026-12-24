@@ -3,7 +3,7 @@
 import {
   Activity, Armchair, Clock, CloudRain, Coffee, Eye, Flame, Hand, HelpCircle,
   Map as MapIcon, Maximize2, Menu, MessageCircle, Minimize2, Moon, Music, Music2,
-  PartyPopper, Radio, RotateCcw, RotateCw, SlidersHorizontal, Smile, Sparkles,
+  PartyPopper, RotateCcw, RotateCw, SlidersHorizontal, Smile, Sparkles,
   Sun, Sunrise, Sunset, Timer, Video, VolumeX, X, Zap,
 } from "lucide-react";
 import { memo, useEffect, useState } from "react";
@@ -131,16 +131,16 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             : "top-2.5",
         )}
       >
-      {/* Top-Left Unified Quiet Status Capsule (no backdrop-blur over live WebGL2 canvas -> zero Skia readback stall!) */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
+      {/* Top-Left Quiet Status Bar */}
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-lg border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
         <button
           type="button"
           onClick={onOpenTeam}
-          title="View team on island"
+          title="Team on island"
           aria-label={`${onlineCount} online on island — open team list`}
-          className="inline-flex h-7 items-center gap-1.5 rounded-full px-2 font-mono text-[11px] font-semibold text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-[11px] font-medium text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Radio className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
           <span className="tabular-nums">{onlineCount}</span>
         </button>
 
@@ -151,11 +151,11 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             title="Open city map"
             aria-label="Open city map"
             className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-semibold text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[10.5px] font-medium text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isCompactLandscape ? "" : "md:hidden",
             )}
           >
-            <MapIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <MapIcon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden min-[420px]:inline">Map</span>
           </button>
         ) : null}
@@ -163,7 +163,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
         {fpsReadout !== null ? (
           <>
             <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
-            <span className="inline-flex h-7 items-center px-2 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+            <span className="inline-flex h-7 items-center px-2 font-mono text-[10.5px] text-muted-foreground tabular-nums">
               {typeof fpsReadout === "number" ? `${fpsReadout} FPS` : fpsReadout}
             </span>
           </>
@@ -176,17 +176,17 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
               type="button"
               onClick={onToggleFocusTimer}
               title="Stop Focus Sprint"
-              className="inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[11px] font-semibold text-emerald-600 tabular-nums transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 dark:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[11px] font-medium text-emerald-600 tabular-nums transition-colors duration-120 hover:bg-subtle dark:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Timer className="h-3 w-3" aria-hidden="true" />
+              <Timer className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               {formatTimer(focusSecondsLeft)}
             </button>
           </>
         ) : null}
       </div>
 
-      {/* Top-Right Clean 3-Control Capsule (View Popover · Sound · Menu) */}
-      <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
+      {/* Top-Right Compact Toolbar (View · Sound · Menu) */}
+      <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-lg border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
         <button
           type="button"
           onClick={() => setOpenMenu((m) => (m === "view" ? null : "view"))}
@@ -194,18 +194,18 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
           aria-label="Quick view controls"
           title={`View · ${SKY_LABELS[skyMood]} · ${CAMERA_LABELS[cameraMode]}`}
           className={cn(
-            "inline-flex h-7 items-center gap-1 rounded-full px-2 font-mono text-[10.5px] font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             viewOpen || cameraMode === "first-person" || isFullView
-              ? "bg-primary/15 text-primary"
-              : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
+              ? "bg-subtle text-foreground"
+              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
           )}
         >
           {cameraMode === "first-person" ? (
-            <Eye className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <SlidersHorizontal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           )}
-          <span className="hidden sm:inline">View</span>
+          <span className="hidden sm:inline">{cameraMode === "first-person" ? "1st Person" : "View"}</span>
         </button>
 
         <button
@@ -215,20 +215,22 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
           title={`Sound: ${SOUNDSCAPE_LABELS[soundscape]}`}
           aria-label={`Sound & volume (${SOUNDSCAPE_LABELS[soundscape]})`}
           className={cn(
-            "inline-flex h-7 w-7 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            audioOpen || !isEffectivelyMuted
-              ? "bg-primary/15 text-primary"
-              : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+            "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            audioOpen
+              ? "bg-subtle text-foreground"
+              : !isEffectivelyMuted
+                ? "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle"
+                : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
           )}
         >
           {isEffectivelyMuted ? (
-            <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+            <VolumeX className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           ) : soundscape === "rain" ? (
-            <CloudRain className="h-3.5 w-3.5" aria-hidden="true" />
+            <CloudRain className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           ) : soundscape === "campfire" ? (
-            <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+            <Flame className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <Music2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           )}
         </button>
 
@@ -244,16 +246,16 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
           aria-label={drawerOpen ? "Close island menu" : "Open island menu"}
           title="Island menu (M)"
           className={cn(
-            "relative inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[10.5px] font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.95] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "relative inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             drawerOpen
-              ? "bg-primary text-primary-foreground"
+              ? "bg-foreground text-surface"
               : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
           )}
         >
           {drawerOpen ? (
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+            <Menu className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           )}
           <span className="hidden sm:inline">Menu</span>
           {hasUnreadActivity && !drawerOpen ? (
@@ -265,14 +267,14 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
         </button>
 
         {viewOpen ? (
-          <div className="absolute top-9 right-0 z-40 w-48 rounded-xl border border-border bg-surface p-1.5 shadow-[var(--shadow-popover)]">
+          <div className="absolute top-9 right-0 z-40 w-48 rounded-lg border border-border bg-surface p-1 shadow-[var(--shadow-popover)]">
             <button
               type="button"
               onClick={onCycleSkyMood}
-              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+              className="flex h-8 w-full items-center justify-between rounded-md px-2 text-xs text-foreground transition-colors hover:bg-subtle"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <SkyIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span className="inline-flex items-center gap-2">
+                <SkyIcon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 Sky
               </span>
               <span className="font-mono text-[10.5px] text-muted-foreground">{SKY_LABELS[skyMood]}</span>
@@ -280,13 +282,13 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             <button
               type="button"
               onClick={onCycleCamera}
-              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+              className="flex h-8 w-full items-center justify-between rounded-md px-2 text-xs text-foreground transition-colors hover:bg-subtle"
             >
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 {cameraMode === "first-person" ? (
-                  <Eye className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <Eye className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <Video className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 )}
                 Camera
               </span>
@@ -299,10 +301,10 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
                   onResetCamera();
                   setOpenMenu(null);
                 }}
-                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+                className="flex h-8 w-full items-center justify-between rounded-md px-2 text-xs text-foreground transition-colors hover:bg-subtle"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <RotateCcw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                <span className="inline-flex items-center gap-2">
+                  <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                   Reset View
                 </span>
               </button>
@@ -313,13 +315,13 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
                 onToggleFullView();
                 setOpenMenu(null);
               }}
-              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle"
+              className="flex h-8 w-full items-center justify-between rounded-md px-2 text-xs text-foreground transition-colors hover:bg-subtle"
             >
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 {isFullView ? (
-                  <Minimize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <Minimize2 className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  <Maximize2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <Maximize2 className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 )}
                 {isFullView ? "Exit Full" : "Full View"}
               </span>
@@ -331,10 +333,10 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
                 onToggleLandscapeView();
                 setOpenMenu(null);
               }}
-              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs text-foreground transition-colors hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hidden"
+              className="flex h-8 w-full items-center justify-between rounded-md px-2 text-xs text-foreground transition-colors hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hidden"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <RotateCw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span className="inline-flex items-center gap-2">
+                <RotateCw className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                 {isLandscapeMode ? "Exit Wide" : "Wide View"}
               </span>
             </button>
@@ -342,7 +344,7 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
         ) : null}
 
         {audioOpen ? (
-          <div className="absolute top-9 right-0 z-40 w-60 rounded-xl border border-border bg-surface p-2.5 shadow-[var(--shadow-popover)]">
+          <div className="absolute top-9 right-0 z-40 w-60 rounded-lg border border-border bg-surface p-2 shadow-[var(--shadow-popover)]">
             <div className="mb-2 grid grid-cols-4 gap-1 rounded-lg bg-subtle/85 p-0.5">
               {SOUNDSCAPE_MODES.map((m) => (
                 <button
@@ -393,7 +395,7 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
     <div className="pointer-events-none absolute right-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5">
       {/* Pop-up Emote Tray */}
       {emotesOpen ? (
-        <div className="pointer-events-auto relative z-30 mb-1 flex max-w-[min(22rem,calc(100vw-1.5rem))] flex-wrap items-center justify-center gap-1 rounded-2xl border border-border/85 bg-surface/96 p-1 shadow-[var(--shadow-popover)] sm:rounded-full [@media(hover:hover)_and_(pointer:fine)]:mb-0">
+        <div className="pointer-events-auto relative z-30 mb-1 flex max-w-[min(22rem,calc(100vw-1.5rem))] flex-wrap items-center justify-center gap-0.5 rounded-lg border border-border/85 bg-surface/96 p-1 shadow-[var(--shadow-popover)] [@media(hover:hover)_and_(pointer:fine)]:mb-0">
           {WORLD_EMOTES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -404,17 +406,17 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
               }}
               aria-label={label}
               title={label}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
+              <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           ))}
         </div>
       ) : null}
 
-      {/* Minimal Bottom-Center Action Dock (Zero Duplicate Desktop Chat Input) */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
-        {/* Unified Mobile Chat Button (Compact Icon + Unread Dot) */}
+      {/* Minimal Bottom-Center Action Bar */}
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-lg border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
+        {/* Unified Mobile Chat Button */}
         {onToggleMobileChat ? (
           <button
             type="button"
@@ -425,15 +427,15 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
             aria-expanded={mobileChatOpen}
             aria-label={mobileChatOpen ? "Close team chat" : "Open team chat"}
             className={cn(
-              "relative inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hidden",
+              "relative inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hidden",
               mobileChatOpen
-                ? "bg-primary text-primary-foreground"
+                ? "bg-foreground text-surface"
                 : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
             )}
           >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             {unreadChatCount > 0 && !mobileChatOpen ? (
-              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold text-primary-foreground tabular-nums">
+              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-md bg-foreground px-1 font-mono text-[9px] font-semibold text-surface tabular-nums">
                 {unreadChatCount > 9 ? "9+" : unreadChatCount}
               </span>
             ) : null}
@@ -451,13 +453,13 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
           aria-label="Reactions"
           title="Reactions (1–8)"
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 md:h-7 md:w-7",
+            "inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors duration-120 md:h-7 md:w-7",
             emotesOpen
-              ? "bg-primary/15 text-primary"
+              ? "bg-subtle text-foreground"
               : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
           )}
         >
-          <Smile className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
+          <Smile className="h-4 w-4 md:h-3.5 md:w-3.5" strokeWidth={1.75} aria-hidden="true" />
         </button>
 
         {/* Sit at My Desk / Stand */}
@@ -467,13 +469,13 @@ export const WorldFloatingBottomHud = memo(function WorldFloatingBottomHud({
           aria-label={isSitting ? "Stand up" : "Sit at my desk"}
           title={isSitting ? "Stand up" : "Sit at my desk"}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-full font-mono text-[11px] font-medium transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:h-7 [@media(hover:hover)_and_(pointer:fine)]:w-auto [@media(hover:hover)_and_(pointer:fine)]:px-2.5",
+            "inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:h-7 [@media(hover:hover)_and_(pointer:fine)]:w-auto [@media(hover:hover)_and_(pointer:fine)]:px-2.5",
             isSitting
-              ? "bg-primary/15 text-primary"
+              ? "bg-subtle text-foreground"
               : "text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle",
           )}
         >
-          <Armchair className="h-3.5 w-3.5" aria-hidden="true" />
+          <Armchair className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
           <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">
             {isSitting ? "Stand" : "Desk"}
           </span>

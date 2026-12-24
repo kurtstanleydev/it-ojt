@@ -1,30 +1,8 @@
 import { cancelWalkTargets } from "@/lib/world/engine/engine-path-trail";
-import {
-  actOnInteriorStation,
-  sitOnLounge,
-  startInteriorWalk,
-  startOutdoorWalk,
-  triggerJump,
-  triggerNearbyInteract,
-} from "@/lib/world/engine/engine-stations";
-import {
-  dismountVehicle,
-  honkActiveVehicle,
-  mountMotorcycle,
-  setActiveMotorcycleDriveMode,
-  shiftActiveMotorcycleGear,
-  toggleActiveMotorcycleFeature,
-  toggleActiveMotorcycleHighBeam,
-  toggleActiveMotorcycleShiftAssist,
-  toggleActiveMotorcycleSignal,
-} from "@/lib/world/engine/engine-vehicles";
+import { actOnInteriorStation, sitOnLounge, startInteriorWalk, startOutdoorWalk, triggerJump, triggerNearbyInteract } from "@/lib/world/engine/engine-stations";
+import { dismountVehicle, honkActiveVehicle, mountMotorcycle, setActiveMotorcycleDriveMode, shiftActiveMotorcycleGear, toggleActiveMotorcycleFeature, toggleActiveMotorcycleHighBeam, toggleActiveMotorcycleShiftAssist, toggleActiveMotorcycleSignal } from "@/lib/world/engine/engine-vehicles";
 import type { EngineContext } from "@/lib/world/engine/engine-types";
-import {
-  getZoneInteractDistance,
-  OUTDOOR_WORLD_BOUNDS,
-  WORLD_ZONES,
-  type NearbyInteractable,
-} from "@/lib/world/layout";
+import { getZoneInteractDistance, OUTDOOR_WORLD_BOUNDS, WORLD_ZONES, type NearbyInteractable } from "@/lib/world/layout";
 import { playDeskCustomizeSfx } from "@/lib/world/sfx-desk";
 import { from3dX, from3dZ } from "@/lib/world/three-room";
 import { getInteriorStationDistance } from "@/lib/world/three-shop-interiors";
@@ -62,6 +40,11 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
 
   function onPointerDown(e: PointerEvent) {
     if (ctx.fps.match) return;
+    if (ctx.state.cameraMode === "first-person" && e.button === 2 && !ctx.state.isModalOpen) {
+      e.preventDefault();
+      ctx.renderer.domElement.requestPointerLock?.();
+      return;
+    }
     ctx.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try {
       ctx.renderer.domElement.setPointerCapture(e.pointerId);
@@ -95,6 +78,18 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
 
   function onPointerMove(e: PointerEvent) {
     if (ctx.fps.match) return;
+    // Direct raw mouselook when Pointer Lock is active in First-Person View
+    if (
+      ctx.state.cameraMode === "first-person" &&
+      document.pointerLockElement === ctx.renderer.domElement
+    ) {
+      ctx.fpCam.targetYaw -= e.movementX * 0.0024;
+      ctx.fpCam.targetPitch = Math.max(
+        -1.12,
+        Math.min(1.15, ctx.fpCam.targetPitch - e.movementY * 0.0022),
+      );
+      return;
+    }
     if (ctx.activePointers.has(e.pointerId)) {
       ctx.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
@@ -136,8 +131,8 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
           return;
         }
         if (ctx.state.cameraMode === "first-person") {
-          ctx.fpCam.targetYaw -= dx * 0.0055;
-          ctx.fpCam.targetPitch = Math.max(-0.55, Math.min(0.72, ctx.fpCam.targetPitch - dy * 0.0045));
+          ctx.fpCam.targetYaw -= dx * 0.0052;
+          ctx.fpCam.targetPitch = Math.max(-1.12, Math.min(1.15, ctx.fpCam.targetPitch - dy * 0.0044));
         } else if (ctx.activeInterior) {
           ctx.orbit.targetYaw = Math.max(-1.08, Math.min(1.08, ctx.orbit.targetYaw - dx * 0.007));
           ctx.orbit.targetPitch = Math.max(0.32, Math.min(1.18, ctx.orbit.targetPitch + dy * 0.0058));
@@ -444,20 +439,10 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
       return;
     }
     if (
-      key === "shift" ||
-      key === "w" ||
-      key === "a" ||
-      key === "s" ||
-      key === "d" ||
-      key === "arrowup" ||
-      key === "arrowdown" ||
-      key === "arrowleft" ||
-      key === "arrowright"
+      key === "shift" || key === "w" || key === "a" || key === "s" || key === "d" ||
+      key === "arrowup" || key === "arrowdown" || key === "arrowleft" || key === "arrowright"
     ) {
-      if (key !== "shift") {
-        e.preventDefault();
-        cancelWalkTargets(ctx);
-      }
+      if (key !== "shift") { e.preventDefault(); cancelWalkTargets(ctx); }
       ctx.keys.add(key);
     }
   }
@@ -466,9 +451,9 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     ctx.keys.delete(mapPhysicalKey(e));
     ctx.keys.delete(e.key.toLowerCase());
   }
-
-  function onBlur() {
-    clearTransientInputs(ctx);
+  function onBlur() { clearTransientInputs(ctx); }
+  function onContextMenu(e: MouseEvent) {
+    if (ctx.state.cameraMode === "first-person") e.preventDefault();
   }
 
   const dom = ctx.renderer.domElement;
@@ -476,6 +461,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
   dom.addEventListener("pointermove", onPointerMove);
   dom.addEventListener("pointerup", onPointerUp);
   dom.addEventListener("pointercancel", onPointerUp);
+  dom.addEventListener("contextmenu", onContextMenu);
   dom.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
@@ -486,6 +472,7 @@ export function attachEngineInputs(ctx: EngineContext): () => void {
     dom.removeEventListener("pointermove", onPointerMove);
     dom.removeEventListener("pointerup", onPointerUp);
     dom.removeEventListener("pointercancel", onPointerUp);
+    dom.removeEventListener("contextmenu", onContextMenu);
     dom.removeEventListener("wheel", onWheel);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);

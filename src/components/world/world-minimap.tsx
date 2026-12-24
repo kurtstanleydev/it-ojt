@@ -40,11 +40,11 @@ export const WorldMiniMap = memo(function WorldMiniMap({
         onClick={() => setExpanded(true)}
         aria-label="Show radar mini-map"
         className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-full border border-border/85 bg-surface/95 px-2.5 text-[11px] font-medium text-foreground transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex h-7 items-center gap-1.5 rounded-lg border border-border/85 bg-surface/95 px-2.5 text-[11px] font-medium text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           uiFx.cardShadows && "shadow-[var(--shadow-popover)]",
         )}
       >
-        <MapIcon className="h-3 w-3 text-primary" aria-hidden="true" />
+        <MapIcon className="h-3 w-3 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
         <span className="max-w-[120px] truncate">{district}</span>
       </button>
     );
@@ -66,10 +66,7 @@ export const WorldMiniMap = memo(function WorldMiniMap({
 
       {/* Quiet Overlaid District Tag (Bottom-Left) */}
       <div className="pointer-events-none absolute right-9 bottom-1.5 left-1.5 flex items-center">
-        <span
-          className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/75 bg-surface/94 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
-        >
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+        <span className="inline-flex max-w-full items-center rounded-md border border-border/75 bg-surface/94 px-1.5 py-0.5 text-[10px] font-medium text-foreground">
           <span className="truncate">{district}</span>
         </span>
       </div>

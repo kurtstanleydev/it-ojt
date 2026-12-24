@@ -279,17 +279,26 @@ export function WorldViewportControls({
         />
       ) : null}
 
+      {cameraMode === "first-person" && !inMinigame && !drawerOpen && !mobileChatOpen ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center"
+        >
+          <span className="h-1 w-1 rounded-full bg-white/80 shadow-[0_0_0_1px_rgba(0,0,0,0.45)]" />
+        </div>
+      ) : null}
+
       {nearby && !hideMobileControls && !mobileChatOpen ? (
         <div className="pointer-events-none absolute right-3 bottom-[4.35rem] left-3 z-20 flex justify-center md:bottom-14 [@media(max-height:540px)_and_(orientation:landscape)]:bottom-[3.4rem]">
           <button
             type="button"
             onClick={onTriggerNearby}
-            className="pointer-events-auto inline-flex max-w-[min(17rem,calc(100vw-8.5rem))] items-center gap-1.5 rounded-full border border-primary/45 bg-surface/96 px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle md:py-1"
+            className="pointer-events-auto inline-flex max-w-[min(17rem,calc(100vw-8.5rem))] items-center gap-2 rounded-lg border border-border/85 bg-surface/96 px-2.5 py-1.5 text-xs font-medium text-foreground shadow-[var(--shadow-popover)] transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle md:py-1"
           >
-            <span className="hidden rounded-full bg-primary px-1.5 py-0.5 text-[9.5px] text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
+            <kbd className="hidden rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
               E
-            </span>
-            <span className="inline-flex rounded-full bg-primary/15 px-1.5 py-0.5 text-[9.5px] text-primary [@media(hover:hover)_and_(pointer:fine)]:hidden">
+            </kbd>
+            <span className="inline-flex rounded border border-border bg-subtle px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-foreground [@media(hover:hover)_and_(pointer:fine)]:hidden">
               Tap
             </span>
             <span className="truncate">{nearby.label}</span>

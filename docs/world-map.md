@@ -116,10 +116,10 @@
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
 - `engine/engine-fps.ts` ([!497L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
 - `engine/engine-frame-avatars.ts` ([!498L]) — stepAvatarsAndAmbient
-- `engine/engine-frame-camera.ts` (455L) — stepCamera
+- `engine/engine-frame-camera.ts` ([!495L]) — stepCamera
 - `engine/engine-frame-sim.ts` ([!497L]) — stepSimulation
 - `engine/engine-handle.ts` ([!498L]) — createWorld3DHandle, updateEngineState, destroyEngine
-- `engine/engine-input.ts` ([!494L]) — isEditableElement, clearTransientInputs, attachEngineInputs
+- `engine/engine-input.ts` ([!481L]) — isEditableElement, clearTransientInputs, attachEngineInputs
 - `engine/engine-lighting.ts` (396L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
@@ -406,7 +406,7 @@
 - `world-game-launcher.tsx` (238L) — GameLauncherDialog, GameSettingRow, GameSegmentedControl
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
-- `world-hud.tsx` ([!484L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
+- `world-hud.tsx` ([!486L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
 - `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
 - `world-jabili-customize-view.tsx` (340L) — JabiliCustomizeView
 - `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
@@ -431,7 +431,7 @@
 - `world-minigame-setup.tsx` (5L)
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
 - `world-minimap-avatars.tsx` (149L) — WorldCityMapAvatarPins
-- `world-minimap.tsx` (102L) — WorldMiniMap
+- `world-minimap.tsx` (99L) — WorldMiniMap
 - `world-mobile-controls.tsx` (243L) — WorldMobileControls
 - `world-moto-compact-cluster.tsx` (450L) — CompactMotoGaugeCard, MobileMotoTopPill, MobileBottomCockpitCluster
 - `world-moto-controls.tsx` (286L) — getMotoModeLabel, MotoSwitchgearPopover, DesktopMotoActionRow
@@ -441,7 +441,7 @@
 - `world-npc-card.tsx` (137L) — WorldNpcCard
 - `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
-- `world-overlays.tsx` (446L) — resolveInteractPanel, WorldViewportControls
+- `world-overlays.tsx` (455L) — resolveInteractPanel, WorldViewportControls
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
 - `world-racquet-hotbar.tsx` (392L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` ([!470L]) — WorldRacquetHud

@@ -87,11 +87,13 @@ export function stepCamera(
     camera.lookAt(desiredTargetScratch);
     return;
   }
+  const sprintFovBoost =
+    isFirstPerson && !v && selfAvatar.isMoving && selfAvatar.isSprinting ? 5.5 : 0;
   const motoFovBoost =
     v?.kind === "motorcycle"
       ? Math.min(11, (Math.abs(v.drivetrain.speedKph) / 145) * 11.5)
       : v?.kind === "jeepney"
-        ? 4
+        ? 3.5
         : 0;
   const targetFov = fcPose?.active
     ? fcPose.ball.kind === "shot" && fcPose.ball.shotKind === "dunk"
@@ -108,18 +110,19 @@ export function stepCamera(
         : ctx.activeShowcase || ctx.activeWorkoutStation
           ? 46
           : isFirstPerson
-            ? 64 + motoFovBoost
+            ? 74 + motoFovBoost + sprintFovBoost
             : 42 + motoFovBoost;
   const targetNear =
-    fcPose?.active ||
-    boxPose?.active ||
-    bPose ||
-    ctx.activeShowcase ||
-    ctx.activeWorkoutStation ||
-    isFirstPerson ||
-    ctx.activeInterior
-      ? 0.25
-      : 0.8;
+    isFirstPerson
+      ? 0.12
+      : fcPose?.active ||
+          boxPose?.active ||
+          bPose ||
+          ctx.activeShowcase ||
+          ctx.activeWorkoutStation ||
+          ctx.activeInterior
+        ? 0.25
+        : 0.8;
   if (
     Math.abs(camera.fov - targetFov) > 0.15 ||
     Math.abs(camera.near - targetNear) > 0.02
@@ -331,26 +334,63 @@ export function stepCamera(
       camZ + Math.cos(fpCam.yaw) * cosP * 10,
     );
     camera.lookAt(desiredTargetScratch);
-  } else if (isFirstPerson) {
+  } else if (isFirstPerson && v?.kind === "jeepney") {
+    // True First-Person BAYAN Jeepney Passenger Seat POV looking out the windshield & side rail
+    const jeepYaw = selfAvatar.yaw;
+    if (!ctx.dragState && document.pointerLockElement !== ctx.renderer.domElement) {
+      let yDiff = jeepYaw - fpCam.targetYaw;
+      while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+      while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+      fpCam.targetYaw += yDiff * Math.min(1, dt * 3.8);
+      fpCam.targetPitch += (-0.04 - fpCam.targetPitch) * Math.min(1, dt * 4.5);
+    }
+    fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * Math.min(1, dt * 16);
+    fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * Math.min(1, dt * 16);
+
+    const idleHum = reducedMotion ? 0 : Math.sin(nowMs * 0.022) * 0.008;
+    const eyeY = effectiveGroundY + 1.54 + idleHum;
+    const benchSide = 0.42;
+    const camX = playerWorldX + Math.cos(jeepYaw) * benchSide;
+    const camZ = playerWorldZ - Math.sin(jeepYaw) * benchSide;
+    const cosP = Math.cos(fpCam.pitch);
     camera.up.set(0, 1, 0);
-    fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * Math.min(1, dt * 14);
-    fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * Math.min(1, dt * 14);
+    camera.position.set(camX, eyeY, camZ);
+    desiredTargetScratch.set(
+      camX + Math.sin(fpCam.yaw) * cosP * 10,
+      eyeY + Math.sin(fpCam.pitch) * 10,
+      camZ + Math.cos(fpCam.yaw) * cosP * 10,
+    );
+    camera.lookAt(desiredTargetScratch);
+  } else if (isFirstPerson) {
+    // Natural First-Person walking & seated camera with smooth figure-8 gait, landing cushion, and subtle strafe bank
+    const fpAlpha = 1 - Math.exp(-20 * dt);
+    fpCam.yaw += (fpCam.targetYaw - fpCam.yaw) * fpAlpha;
+    fpCam.pitch += (fpCam.targetPitch - fpCam.pitch) * fpAlpha;
     const isSeated = ctx.activeInterior
       ? Boolean(interiorPlayer.seatedStation)
       : Boolean(selfAvatar.sittingAtDeskUserId || selfAvatar.sittingSpot);
-    const walkBob =
-      selfAvatar.isMoving && !reducedMotion && !isSeated
-        ? Math.abs(Math.sin(selfAvatar.walkPhase)) * 0.055
-        : 0;
-    const eyeY =
-      effectiveGroundY + (isSeated ? 0.94 : 1.32) + selfAvatar.jumpY + walkBob;
+    const movingOnFoot = selfAvatar.isMoving && !reducedMotion && !isSeated && selfAvatar.jumpY <= 0.01;
+    const bobAmp = selfAvatar.isSprinting ? 0.046 : 0.028;
+    const bobY = movingOnFoot ? -Math.cos(selfAvatar.walkPhase * 2) * bobAmp : 0;
+    const bobSide = movingOnFoot ? Math.sin(selfAvatar.walkPhase) * bobAmp * 0.55 : 0;
+    const landDip = reducedMotion ? 0 : -ctx.selfLandingSquash * 0.14;
+    const eyeY = effectiveGroundY + (isSeated ? 1.08 : 1.56) + selfAvatar.jumpY + bobY + landDip;
+
+    const sinY = Math.sin(fpCam.yaw);
+    const cosY = Math.cos(fpCam.yaw);
+    const camX = playerWorldX + cosY * bobSide;
+    const camZ = playerWorldZ - sinY * bobSide;
     const cosP = Math.cos(fpCam.pitch);
 
-    camera.position.set(playerWorldX, eyeY, playerWorldZ);
+    // Subtle natural banking roll when strafing left/right
+    const strafeInput = (ctx.keys.has("d") || ctx.keys.has("arrowright") ? 1 : 0) - (ctx.keys.has("a") || ctx.keys.has("arrowleft") ? 1 : 0);
+    const bankRoll = movingOnFoot ? -strafeInput * 0.018 : 0;
+    camera.up.set(Math.sin(bankRoll) * cosY, Math.cos(bankRoll), -Math.sin(bankRoll) * sinY);
+    camera.position.set(camX, eyeY, camZ);
     desiredTargetScratch.set(
-      playerWorldX + Math.sin(fpCam.yaw) * cosP * 6,
-      eyeY + Math.sin(fpCam.pitch) * 6,
-      playerWorldZ + Math.cos(fpCam.yaw) * cosP * 6,
+      camX + sinY * cosP * 8,
+      eyeY + Math.sin(fpCam.pitch) * 8,
+      camZ + cosY * cosP * 8,
     );
     camera.lookAt(desiredTargetScratch);
   } else if (ctx.state.isOnboarding && !ctx.activeInterior) {
