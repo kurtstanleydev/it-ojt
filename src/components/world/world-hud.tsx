@@ -67,6 +67,8 @@ interface WorldFloatingTopHudProps {
   onOpenGrind?: () => void;
 }
 
+const SKY_ICONS: Record<WorldSkyMood, typeof Clock> = { dawn: Sunrise, day: Sun, uwian: Sunset, night: Moon, live: Clock };
+
 export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   onlineCount,
   fpsReadout,
@@ -102,22 +104,11 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
 
   useEffect(() => {
     if (!openMenu) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenMenu(null);
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenMenu(null); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [openMenu]);
-  const SkyIcon =
-    skyMood === "dawn"
-      ? Sunrise
-      : skyMood === "day"
-        ? Sun
-        : skyMood === "uwian"
-          ? Sunset
-          : skyMood === "night"
-            ? Moon
-            : Clock;
+  const SkyIcon = SKY_ICONS[skyMood];
 
   return (
     <>
@@ -136,64 +127,69 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             : "top-2.5",
         )}
       >
-      {/* Top-Left Quiet Status Bar */}
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-lg border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
-        <button
-          type="button"
-          onClick={onOpenTeam}
-          title="Team on island"
-          aria-label={`${onlineCount} online on island — open team list`}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-[11px] font-medium text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-          <span className="tabular-nums">{onlineCount}</span>
-        </button>
-
-        {!isInShop && onOpenMap ? (
+      {/* Top-Left Quiet Status & Grind Bar */}
+      <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-surface/94 p-0.5 shadow-[var(--shadow-popover)]">
           <button
             type="button"
-            onClick={onOpenMap}
-            title="Open city map"
-            aria-label="Open city map"
-            className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[10.5px] font-medium text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isCompactLandscape ? "" : "md:hidden",
-            )}
+            onClick={onOpenTeam}
+            title="Team on island"
+            aria-label={`${onlineCount} online on island — open team list`}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-[11px] font-medium text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <MapIcon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-            <span className="hidden min-[420px]:inline">Map</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            <span className="tabular-nums">{onlineCount}</span>
           </button>
-        ) : null}
+
+          {!isInShop && onOpenMap ? (
+            <>
+              <span
+                aria-hidden="true"
+                className={cn("h-3.5 w-px bg-border/70", isCompactLandscape ? "" : "md:hidden")}
+              />
+              <button
+                type="button"
+                onClick={onOpenMap}
+                title="Open city map"
+                aria-label="Open city map"
+                className={cn(
+                  "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isCompactLandscape ? "" : "md:hidden",
+                )}
+              >
+                <MapIcon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                <span className="hidden min-[420px]:inline">Map</span>
+              </button>
+            </>
+          ) : null}
+
+          {fpsReadout !== null ? (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
+              <span className="inline-flex h-7 items-center px-2 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                {typeof fpsReadout === "number" ? `${fpsReadout} FPS` : fpsReadout}
+              </span>
+            </>
+          ) : null}
+
+          {focusSecondsLeft !== null ? (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
+              <button
+                type="button"
+                onClick={onToggleFocusTimer}
+                title="Stop Focus Sprint"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[11px] font-medium text-emerald-600 tabular-nums transition-colors duration-120 hover:bg-subtle dark:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Timer className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                {formatTimer(focusSecondsLeft)}
+              </button>
+            </>
+          ) : null}
+        </div>
 
         {grindSummary && onOpenGrind ? (
-          <>
-            <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
-            <WorldGrindWalletButton {...grindSummary} onClick={onOpenGrind} />
-          </>
-        ) : null}
-
-        {fpsReadout !== null ? (
-          <>
-            <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
-            <span className="inline-flex h-7 items-center px-2 font-mono text-[10.5px] text-muted-foreground tabular-nums">
-              {typeof fpsReadout === "number" ? `${fpsReadout} FPS` : fpsReadout}
-            </span>
-          </>
-        ) : null}
-
-        {focusSecondsLeft !== null ? (
-          <>
-            <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
-            <button
-              type="button"
-              onClick={onToggleFocusTimer}
-              title="Stop Focus Sprint"
-              className="inline-flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[11px] font-medium text-emerald-600 tabular-nums transition-colors duration-120 hover:bg-subtle dark:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Timer className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-              {formatTimer(focusSecondsLeft)}
-            </button>
-          </>
+          <WorldGrindWalletButton {...grindSummary} onClick={onOpenGrind} />
         ) : null}
       </div>
 

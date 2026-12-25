@@ -17,6 +17,7 @@ import type { useWorldProgression, WorldGrindToastState } from "@/components/wor
 import { WorldDeliveryHud } from "@/components/world/world-delivery-hud";
 import { WorldGrindDeliveryTab } from "@/components/world/world-grind-delivery-tab";
 import { WorldGrindShopTab } from "@/components/world/world-grind-shop-tab";
+import { PesoAmount } from "@/components/world/world-peso-mark";
 import type { DeliveryContract } from "@/lib/world/progression/world-delivery";
 import {
   computeGrindLevelState,
@@ -61,20 +62,25 @@ export function WorldGrindWalletButton({
     <button
       type="button"
       onClick={onClick}
-      title={`Island Grind · Lv.${level} · ₱${pesos.toLocaleString()}`}
-      className="relative inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-[11px] font-semibold text-foreground transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label={`Island Grind — Level ${level}, ${pesos.toLocaleString()} Pesos`}
+      title={`Island Grind · Lv.${level} · PHP ${pesos.toLocaleString()}`}
+      className="relative inline-flex h-8 items-center gap-1.5 rounded-lg border border-border/80 bg-surface/94 px-2.5 font-mono text-[11.5px] font-semibold text-foreground shadow-[var(--shadow-popover)] transition-colors duration-120 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Coins className="h-3.5 w-3.5 text-amber-500" strokeWidth={1.9} aria-hidden="true" />
-      <span className="tabular-nums">₱{pesos.toLocaleString()}</span>
-      <span className="hidden text-[10px] text-muted-foreground tabular-nums sm:inline">Lv.{level}</span>
+      <span className="hidden rounded bg-subtle px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider text-muted-foreground tabular-nums sm:inline">
+        LV {level}
+      </span>
+      <PesoAmount value={pesos} markClassName="text-amber-500" />
       {winStreak >= 2 ? (
-        <span className="inline-flex items-center gap-0.5 text-[10px] text-orange-500 tabular-nums">
-          <Flame className="h-3 w-3" aria-hidden="true" />
+        <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/12 px-1 py-0.5 text-[10px] font-bold text-orange-500 tabular-nums">
+          <Flame className="h-2.5 w-2.5" aria-hidden="true" />
           {winStreak}
         </span>
       ) : null}
       {readyCount > 0 ? (
-        <span aria-label={`${readyCount} bounty ready`} className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+        <span
+          aria-label={`${readyCount} bounty ready`}
+          className="h-1.5 w-1.5 rounded-full bg-amber-400"
+        />
       ) : null}
     </button>
   );
@@ -103,7 +109,7 @@ export function WorldGrindToast({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] font-bold">
             <span className="text-white">{toast.headline}</span>
-            <span className="text-amber-300 tabular-nums">+₱{toast.pesos}</span>
+            <PesoAmount value={toast.pesos} prefix="+" className="text-amber-300" />
             <span className="text-sky-300 tabular-nums">+{toast.xp} XP</span>
             {toast.streakMult && toast.streakCount ? (
               <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[9.5px] text-orange-300 tabular-nums">
@@ -217,10 +223,10 @@ export function WorldGrindModal({
                     <Coins className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                   </div>
                   <p className="mt-1 font-mono text-2xl font-black text-amber-300 tabular-nums">
-                    ₱{profile.pesos.toLocaleString()}
+                    <PesoAmount value={profile.pesos} />
                   </p>
                   <p className="mt-0.5 font-mono text-[10px] text-zinc-400 tabular-nums">
-                    Lifetime ₱{profile.lifetimePesos.toLocaleString()}
+                    Lifetime <PesoAmount value={profile.lifetimePesos} />
                   </p>
                 </div>
 
@@ -278,7 +284,7 @@ export function WorldGrindModal({
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-white">Daily OJT Shift Bonus</p>
                     <p className="font-mono text-[10.5px] text-zinc-300 tabular-nums">
-                      +₱{SHIFT_BONUS_PESOS} · +{SHIFT_BONUS_XP} XP for logging today&apos;s shift
+                      <PesoAmount value={SHIFT_BONUS_PESOS} prefix="+" /> · +{SHIFT_BONUS_XP} XP for logging today&apos;s shift
                     </p>
                   </div>
                 </div>
@@ -295,7 +301,7 @@ export function WorldGrindModal({
                     className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500 px-3 font-mono text-[11px] font-bold text-zinc-950 transition-colors hover:bg-emerald-400 active:scale-95 disabled:opacity-50"
                   >
                     <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                    Claim +₱{SHIFT_BONUS_PESOS}
+                    <span>Claim <PesoAmount value={SHIFT_BONUS_PESOS} prefix="+" /></span>
                   </button>
                 ) : (
                   <span className="font-mono text-[10.5px] text-zinc-400">Log today&apos;s shift to unlock</span>
@@ -349,11 +355,11 @@ export function WorldGrindModal({
                           onClick={() => progression.claimBounty(b.id)}
                           className="inline-flex h-8 shrink-0 items-center rounded-lg bg-amber-400 px-3 font-mono text-[11px] font-bold text-zinc-950 transition-colors hover:bg-amber-300 active:scale-95 disabled:opacity-50"
                         >
-                          Claim +₱{b.rewardPesos}
+                          <span>Claim <PesoAmount value={b.rewardPesos} prefix="+" /></span>
                         </button>
                       ) : (
                         <span className="shrink-0 font-mono text-[10.5px] font-semibold text-amber-300/90 tabular-nums">
-                          +₱{b.rewardPesos} · +{b.rewardXp} XP
+                          <PesoAmount value={b.rewardPesos} prefix="+" /> · +{b.rewardXp} XP
                         </span>
                       )}
                     </div>
@@ -430,7 +436,7 @@ export function WorldGrindModal({
                         </div>
                       </div>
                       <div className="shrink-0 text-right font-mono tabular-nums">
-                        <p className="text-xs font-bold text-amber-300">₱{entry.pesos.toLocaleString()}</p>
+                        <p className="text-xs font-bold text-amber-300"><PesoAmount value={entry.pesos} /></p>
                         <p className="text-[10px] text-sky-300">{entry.xp.toLocaleString()} XP</p>
                       </div>
                     </div>

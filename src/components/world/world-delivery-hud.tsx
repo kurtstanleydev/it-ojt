@@ -2,6 +2,7 @@
 
 import { ArrowRight, Clock, Navigation, Package, Truck, X, Zap } from "lucide-react";
 import type { DeliveryChainOffer } from "@/components/world/use-world-delivery";
+import { PesoAmount } from "@/components/world/world-peso-mark";
 import {
   getDeliveryComboMultiplier,
   type ActiveDeliveryRun,
@@ -141,7 +142,12 @@ export function WorldDeliveryHud({
           <Truck className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-mono text-[11px] font-bold text-white">
-              Delivery Paid{chainOffer.lastSpeedTip > 0 ? ` (+₱${chainOffer.lastSpeedTip} Speed Tip)` : ""}
+              Delivery Paid
+              {chainOffer.lastSpeedTip > 0 ? (
+                <span className="ml-1 text-amber-300">
+                  (<PesoAmount value={chainOffer.lastSpeedTip} prefix="+" /> Speed Tip)
+                </span>
+              ) : null}
             </p>
             <p className="font-mono text-[10px] text-zinc-400">
               Chain next run for {chainOffer.nextCombo}× Combo ({nextMult.toFixed(2).replace(/\.00$/, "")}× bonus)

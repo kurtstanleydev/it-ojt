@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Bike, Clock, Flame, Package, Shuffle, Truck, X } from "lucide-react";
+import { PesoAmount } from "@/components/world/world-peso-mark";
 import type { ActiveDeliveryRun, DeliveryContract } from "@/lib/world/progression/world-delivery";
 import type { WorldGrindProfile } from "@/lib/world/progression/world-progression";
 
@@ -8,12 +9,11 @@ const DISPATCH_HUBS: ReadonlyArray<{
   readonly vendorId: DeliveryContract["vendorId"];
   readonly name: string;
   readonly sample: string;
-  readonly payoutRange: string;
 }> = [
-  { vendorId: "jabili", name: "Jabili", sample: "Chickenjoy Buckets & Jolly Spaghetti", payoutRange: "₱130–₱210" },
-  { vendorId: "starsbak", name: "Starsbak Cafe", sample: "Iced Macchiato & Matcha Trays", payoutRange: "₱130–₱210" },
-  { vendorId: "seven-evelyn", name: "Seven Evelyn", sample: "Big Bite, Slurpee & Busog Meals", payoutRange: "₱130–₱210" },
-  { vendorId: "gym", name: "Moby Gym", sample: "Whey Protein & Recovery Kits", payoutRange: "₱130–₱210" },
+  { vendorId: "jabili", name: "Jabili", sample: "Chickenjoy Buckets & Jolly Spaghetti" },
+  { vendorId: "starsbak", name: "Starsbak Cafe", sample: "Iced Macchiato & Matcha Trays" },
+  { vendorId: "seven-evelyn", name: "Seven Evelyn", sample: "Big Bite, Slurpee & Busog Meals" },
+  { vendorId: "gym", name: "Moby Gym", sample: "Whey Protein & Recovery Kits" },
 ];
 
 interface WorldGrindDeliveryTabProps {
@@ -127,8 +127,8 @@ export function WorldGrindDeliveryTab({
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white">{hub.name}</p>
                 <p className="mt-0.5 truncate text-[11px] text-zinc-400">{hub.sample}</p>
-                <p className="mt-1 font-mono text-[10px] font-bold text-amber-300 tabular-nums">
-                  {hub.payoutRange} + Speed Tip
+                <p className="mt-1 inline-flex items-baseline gap-1 font-mono text-[10px] font-bold text-amber-300 tabular-nums">
+                  <PesoAmount value={130} />–<PesoAmount value={210} /> + Speed Tip
                 </p>
               </div>
               <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-emerald-300">

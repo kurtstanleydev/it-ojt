@@ -380,7 +380,7 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (127 files)
+## `src/components/world` (128 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
@@ -409,17 +409,17 @@
 - `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (303L) — WorldCorkboardPanel
-- `world-delivery-hud.tsx` (179L) — WorldDeliveryHud
+- `world-delivery-hud.tsx` (185L) — WorldDeliveryHud
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
 - `world-desk-panel.tsx` (464L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
 - `world-game-launcher.tsx` (123L) — GameSettingRow, GameSegmentedControl, GameOpenInviteBanner
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-grind-delivery-tab.tsx` (143L) — WorldGrindDeliveryTab
-- `world-grind-modal.tsx` ([!484L]) — WorldGrindWalletButton, WorldGrindToast, WorldGrindModal
-- `world-grind-shop-tab.tsx` (295L) — WorldGrindShopTab
+- `world-grind-modal.tsx` ([!490L]) — WorldGrindWalletButton, WorldGrindToast, WorldGrindModal
+- `world-grind-shop-tab.tsx` (306L) — WorldGrindShopTab
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
-- `world-hud.tsx` ([!498L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
+- `world-hud.tsx` ([!494L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
 - `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
 - `world-jabili-customize-view.tsx` (340L) — JabiliCustomizeView
 - `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
@@ -455,6 +455,7 @@
 - `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
 - `world-overlays.tsx` (455L) — resolveInteractPanel, WorldViewportControls
+- `world-peso-mark.tsx` (46L) — PesoMark, PesoAmount
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
 - `world-racquet-hotbar.tsx` (392L) — WorldRacquetHotbar
 - `world-racquet-hud.tsx` ([!470L]) — WorldRacquetHud

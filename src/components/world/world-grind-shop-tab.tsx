@@ -12,6 +12,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { PesoAmount } from "@/components/world/world-peso-mark";
 import type { WorldGrindProfile } from "@/lib/world/progression/world-progression";
 import {
   BUYABLE_SHOP_ITEMS,
@@ -85,7 +86,9 @@ export function WorldGrindShopTab({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#111622] px-3.5 py-2.5">
         <div className="flex items-center gap-2 font-mono text-xs font-bold text-amber-300 tabular-nums">
           <Coins className="h-4 w-4 text-amber-400" aria-hidden="true" />
-          <span>Balance: ₱{profile.pesos.toLocaleString()}</span>
+          <span className="inline-flex items-baseline gap-1.5">
+            Balance: <PesoAmount value={profile.pesos} />
+          </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
           <span className="inline-flex items-center gap-1 rounded bg-white/[0.06] px-2 py-0.5 text-zinc-200">
@@ -113,7 +116,7 @@ export function WorldGrindShopTab({
             <div className="min-w-0">
               <p className="text-xs font-bold text-white">Barangay Supply Crate</p>
               <p className="mt-0.5 font-mono text-[10px] text-zinc-400">
-                Common 50% · Rare 30% · Epic 14% · Mythic 6% · Dupes refund +₱125
+                Common 50% · Rare 30% · Epic 14% · Mythic 6% · Dupes refund <PesoAmount value={125} prefix="+" />
               </p>
             </div>
           </div>
@@ -124,7 +127,15 @@ export function WorldGrindShopTab({
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 font-mono text-[11px] font-bold text-zinc-950 transition-colors hover:bg-amber-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{busyAction === "open-crate" ? "Opening..." : `Open Crate · ₱${SUPPLY_CRATE_PRICE_PESOS}`}</span>
+            <span>
+              {busyAction === "open-crate" ? (
+                "Opening..."
+              ) : (
+                <span className="inline-flex items-baseline gap-1">
+                  Open Crate · <PesoAmount value={SUPPLY_CRATE_PRICE_PESOS} />
+                </span>
+              )}
+            </span>
           </button>
         </div>
 
@@ -258,7 +269,7 @@ export function WorldGrindShopTab({
                   onClick={() => onBuyItem(item.id)}
                   className="inline-flex h-8 shrink-0 items-center rounded-lg bg-emerald-500 px-2.5 font-mono text-[10.5px] font-bold text-zinc-950 transition-colors hover:bg-emerald-400 active:scale-95 disabled:opacity-40"
                 >
-                  ₱{item.pricePesos}
+                  <PesoAmount value={item.pricePesos} />
                 </button>
               ) : equipped ? (
                 <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-bold text-emerald-300">
@@ -283,7 +294,7 @@ export function WorldGrindShopTab({
                   onClick={() => onBuyItem(item.id)}
                   className="inline-flex h-8 shrink-0 items-center rounded-lg bg-amber-400 px-2.5 font-mono text-[10.5px] font-bold text-zinc-950 transition-colors hover:bg-amber-300 active:scale-95 disabled:opacity-40"
                 >
-                  ₱{item.pricePesos}
+                  <PesoAmount value={item.pricePesos} />
                 </button>
               )}
             </div>
