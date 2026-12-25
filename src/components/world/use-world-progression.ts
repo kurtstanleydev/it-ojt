@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useWorldDelivery } from "@/components/world/use-world-delivery";
+import { setMotoExhaustUpgrade } from "@/lib/world/audio/moto-audio-engine";
 import type { FpsLiveFrame } from "@/lib/world/fps/fps-types";
 import {
   applyClaimDailyShiftBonus,
@@ -13,6 +15,11 @@ import {
   type WorldGrindLeaderboardEntry,
   type WorldGrindProfile,
 } from "@/lib/world/progression/world-progression";
+import { applyBuyShopItem, applyEquipShopItem } from "@/lib/world/progression/world-shop-actions";
+import {
+  SUPPLY_CRATE_PRICE_PESOS,
+  type WorldCrateLootOutcome,
+} from "@/lib/world/progression/world-shop-catalog";
 import { playWorldChime } from "@/lib/world/sfx";
 import type { KartRaceLiveFrame } from "@/lib/world/vehicles/kart-physics";
 
@@ -38,20 +45,25 @@ const ACTIVITY_LABELS: Record<WorldGrindEventInput["activity"], string> = {
   ttt: "Tic-Tac-Toe",
   gym: "Moby Gym",
   npc: "Town Bond",
+  delivery: "Express Delivery",
 };
 
 interface UseWorldProgressionOptions {
   currentUserId: string;
   hasLocalShiftToday: boolean;
+  initialPos: { x: number; y: number };
   activeKartFrame: KartRaceLiveFrame | null;
   activeFpsFrame: FpsLiveFrame | null;
+  onAvatarSay?: (text: string) => void;
 }
 
 export function useWorldProgression({
   currentUserId,
   hasLocalShiftToday,
+  initialPos,
   activeKartFrame,
   activeFpsFrame,
+  onAvatarSay,
 }: UseWorldProgressionOptions) {
   const [profile, setProfile] = useState<WorldGrindProfile>(() => createInitialWorldGrindProfile());
   const [leaderboard, setLeaderboard] = useState<readonly WorldGrindLeaderboardEntry[]>([]);
@@ -60,6 +72,8 @@ export function useWorldProgression({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [toast, setToast] = useState<WorldGrindToastState | null>(null);
+  const [lastCrateOutcome, setLastCrateOutcome] = useState<WorldCrateLootOutcome | null>(null);
+  const [shopNotice, setShopNotice] = useState<string | null>(null);
   const hasTodayShiftLog = hasLocalShiftToday || serverHasShiftLog;
 
   const profileRef = useRef(profile);
@@ -71,6 +85,11 @@ export function useWorldProgression({
   useEffect(() => {
     profileRef.current = profile;
   }, [profile]);
+
+  // Live audio binding: equipped Daeng/Akrapovic pipe audibly upgrades motorcycle & Bomba synth
+  useEffect(() => {
+    setMotoExhaustUpgrade(profile.equippedExhaust);
+  }, [profile.equippedExhaust]);
 
   const showToast = useCallback((next: Omit<WorldGrindToastState, "id">) => {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -85,39 +104,38 @@ export function useWorldProgression({
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
   }, []);
 
+  const syncFromPayload = useCallback(
+    (data: {
+      profile?: WorldGrindProfile;
+      leaderboard?: WorldGrindLeaderboardEntry[];
+      hasTodayShiftLog?: boolean;
+    }) => {
+      if (data.profile) setProfile(data.profile);
+      if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
+      if (typeof data.hasTodayShiftLog === "boolean") setServerHasShiftLog(data.hasTodayShiftLog);
+    },
+    [],
+  );
+
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/world/progression", { cache: "no-store" });
       if (!res.ok) return;
-      const data = (await res.json()) as {
-        profile?: WorldGrindProfile;
-        leaderboard?: WorldGrindLeaderboardEntry[];
-        hasTodayShiftLog?: boolean;
-      };
-      if (data.profile) setProfile(data.profile);
-      if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
-      if (typeof data.hasTodayShiftLog === "boolean") setServerHasShiftLog(data.hasTodayShiftLog);
+      syncFromPayload(await res.json());
     } catch {
-      // Fail soft on transient offline/network blip
+      // Fail soft on transient network blip
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [syncFromPayload]);
 
   useEffect(() => {
     let cancelled = false;
     void fetch("/api/world/progression", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok || cancelled) return;
-        const data = (await res.json()) as {
-          profile?: WorldGrindProfile;
-          leaderboard?: WorldGrindLeaderboardEntry[];
-          hasTodayShiftLog?: boolean;
-        };
-        if (cancelled) return;
-        if (data.profile) setProfile(data.profile);
-        if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
-        if (typeof data.hasTodayShiftLog === "boolean") setServerHasShiftLog(data.hasTodayShiftLog);
+        const data = await res.json();
+        if (!cancelled) syncFromPayload(data);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -126,7 +144,7 @@ export function useWorldProgression({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [syncFromPayload]);
 
   const recordActivity = useCallback(
     (input: WorldGrindEventInput) => {
@@ -140,9 +158,12 @@ export function useWorldProgression({
       setProfile(nextProfile);
       playWorldChime(reward.leveledUp ? 880 : reward.won ? 740 : 587);
       showToast({
-        headline: reward.won
-          ? `${ACTIVITY_LABELS[input.activity]} Win`
-          : `${ACTIVITY_LABELS[input.activity]} Complete`,
+        headline:
+          input.activity === "delivery"
+            ? `Delivery Complete${(input.deliveryCombo ?? 1) >= 2 ? ` (${input.deliveryCombo}× Combo)` : ""}`
+            : reward.won
+              ? `${ACTIVITY_LABELS[input.activity]} Win`
+              : `${ACTIVITY_LABELS[input.activity]} Complete`,
         pesos: reward.pesos,
         xp: reward.xp,
         streakMult: reward.streakMultiplier > 1 ? reward.streakMultiplier : undefined,
@@ -157,20 +178,18 @@ export function useWorldProgression({
         body: JSON.stringify({ kind: "event", ...input }),
       })
         .then(async (res) => {
-          if (!res.ok) return;
-          const data = (await res.json()) as {
-            profile?: WorldGrindProfile;
-            leaderboard?: WorldGrindLeaderboardEntry[];
-            hasTodayShiftLog?: boolean;
-          };
-          if (data.profile) setProfile(data.profile);
-          if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
-          if (typeof data.hasTodayShiftLog === "boolean") setServerHasShiftLog(data.hasTodayShiftLog);
+          if (res.ok) syncFromPayload(await res.json());
         })
         .catch(() => undefined);
     },
-    [showToast],
+    [showToast, syncFromPayload],
   );
+
+  const delivery = useWorldDelivery({
+    initialPos,
+    onRecordDelivery: recordActivity,
+    onAvatarSay,
+  });
 
   // Auto-payout when Karting GP race finishes
   const kartStatus = activeKartFrame?.status ?? null;
@@ -219,11 +238,43 @@ export function useWorldProgression({
     return () => window.clearTimeout(timer);
   }, [fpsPhase, activeFpsFrame, recordActivity]);
 
+  const postMutation = useCallback(
+    async (actionKey: string, body: Record<string, unknown>) => {
+      setBusyAction(actionKey);
+      setShopNotice(null);
+      try {
+        const res = await fetch("/api/world/progression", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          profile?: WorldGrindProfile;
+          leaderboard?: WorldGrindLeaderboardEntry[];
+          hasTodayShiftLog?: boolean;
+          reward?: unknown;
+        };
+        if (!res.ok) {
+          setShopNotice(data.error ?? "Action failed. Try again.");
+          return null;
+        }
+        syncFromPayload(data);
+        return data;
+      } catch {
+        setShopNotice("Connection error. Try again.");
+        return null;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [syncFromPayload],
+  );
+
   const claimBounty = useCallback(
     async (bountyId: string) => {
       const { nextProfile, claimed } = applyClaimWorldBounty(profileRef.current, bountyId);
       if (!claimed) return;
-      setBusyAction(bountyId);
       setProfile(nextProfile);
       playWorldChime(claimed.leveledUp ? 920 : 810);
       showToast({
@@ -232,33 +283,14 @@ export function useWorldProgression({
         xp: claimed.xp,
         leveledUpTo: claimed.leveledUp ? claimed.newLevel : undefined,
       });
-      try {
-        const res = await fetch("/api/world/progression", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "claim_bounty", bountyId }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            profile?: WorldGrindProfile;
-            leaderboard?: WorldGrindLeaderboardEntry[];
-          };
-          if (data.profile) setProfile(data.profile);
-          if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
-        }
-      } catch {
-        // Keep optimistic state; server will reconcile on next refresh
-      } finally {
-        setBusyAction(null);
-      }
+      await postMutation(bountyId, { kind: "claim_bounty", bountyId });
     },
-    [showToast],
+    [postMutation, showToast],
   );
 
   const claimShiftBonus = useCallback(async () => {
     const { nextProfile, claimed } = applyClaimDailyShiftBonus(profileRef.current, hasTodayShiftLog);
     if (!claimed) return;
-    setBusyAction("shift-bonus");
     setProfile(nextProfile);
     playWorldChime(claimed.leveledUp ? 920 : 810);
     showToast({
@@ -267,26 +299,50 @@ export function useWorldProgression({
       xp: claimed.xp,
       leveledUpTo: claimed.leveledUp ? claimed.newLevel : undefined,
     });
-    try {
-      const res = await fetch("/api/world/progression", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "claim_shift_bonus" }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          profile?: WorldGrindProfile;
-          leaderboard?: WorldGrindLeaderboardEntry[];
-        };
-        if (data.profile) setProfile(data.profile);
-        if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
+    await postMutation("shift-bonus", { kind: "claim_shift_bonus" });
+  }, [hasTodayShiftLog, postMutation, showToast]);
+
+  const buyItem = useCallback(
+    async (itemId: string) => {
+      const res = applyBuyShopItem(profileRef.current, itemId);
+      if (!res.ok) {
+        setShopNotice(res.error);
+        return;
       }
-    } catch {
-      // Ignore transient network errors
-    } finally {
-      setBusyAction(null);
+      setProfile(res.nextProfile);
+      playWorldChime(820);
+      await postMutation(itemId, { kind: "buy_item", itemId });
+    },
+    [postMutation],
+  );
+
+  const equipItem = useCallback(
+    async (slot: "exhaust" | "underglow" | "title", itemId: string | null) => {
+      const res = applyEquipShopItem(profileRef.current, slot, itemId);
+      if (!res.ok) {
+        setShopNotice(res.error);
+        return;
+      }
+      setProfile(res.nextProfile);
+      playWorldChime(680);
+      await postMutation(`${slot}:${itemId ?? "none"}`, { kind: "equip_item", slot, itemId });
+    },
+    [postMutation],
+  );
+
+  const openCrate = useCallback(async () => {
+    if (profileRef.current.pesos < SUPPLY_CRATE_PRICE_PESOS) {
+      setShopNotice(`Need ₱${SUPPLY_CRATE_PRICE_PESOS} to open a Barangay Supply Crate.`);
+      return;
     }
-  }, [hasTodayShiftLog, showToast]);
+    const data = await postMutation("open-crate", { kind: "open_crate" });
+    if (!data?.reward || typeof data.reward !== "object") return;
+    const outcome = data.reward as WorldCrateLootOutcome;
+    setLastCrateOutcome(outcome);
+    const freq =
+      outcome.rarity === "mythic" ? 988 : outcome.rarity === "epic" ? 880 : outcome.rarity === "rare" ? 784 : 660;
+    playWorldChime(freq);
+  }, [postMutation]);
 
   const levelState = useMemo(() => computeGrindLevelState(profile.xp), [profile.xp]);
   const readyBountiesCount = useMemo(
@@ -307,9 +363,16 @@ export function useWorldProgression({
     setModalOpen,
     toast,
     dismissToast: () => setToast(null),
+    lastCrateOutcome,
+    clearCrateOutcome: () => setLastCrateOutcome(null),
+    shopNotice,
+    delivery,
     recordActivity,
     claimBounty,
     claimShiftBonus,
+    buyItem,
+    equipItem,
+    openCrate,
     refresh,
   };
 }

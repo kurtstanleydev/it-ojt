@@ -1,4 +1,9 @@
 import { getTodayInManila } from "@/lib/time/manila";
+import type {
+  MotoExhaustUpgradeId,
+  MotoUnderglowId,
+  WorldActiveBuff,
+} from "@/lib/world/progression/world-shop-catalog";
 import type { WorldAvatarStyle } from "@/lib/world/types";
 
 export type WorldGrindActivityId =
@@ -11,7 +16,8 @@ export type WorldGrindActivityId =
   | "uno"
   | "ttt"
   | "gym"
-  | "npc";
+  | "npc"
+  | "delivery";
 
 export type WorldBountyMetric =
   | "any_match"
@@ -21,7 +27,8 @@ export type WorldBountyMetric =
   | "combat_play"
   | "fps_play"
   | "npc_bond"
-  | "streak_2";
+  | "streak_2"
+  | "delivery_done";
 
 export interface WorldDailyBounty {
   readonly id: string;
@@ -46,6 +53,13 @@ export interface WorldGrindProfile {
   readonly dailyDate: string;
   readonly bounties: readonly WorldDailyBounty[];
   readonly shiftBonusClaimedDate: string | null;
+  readonly ownedItemIds: readonly string[];
+  readonly equippedTitle: string | null;
+  readonly equippedExhaust: MotoExhaustUpgradeId;
+  readonly equippedUnderglow: MotoUnderglowId;
+  readonly activeBuff: WorldActiveBuff | null;
+  readonly deliveriesCompleted: number;
+  readonly bestDeliveryCombo: number;
   readonly updatedAt: string;
 }
 
@@ -54,6 +68,7 @@ export interface WorldGrindEventInput {
   readonly won: boolean;
   readonly placement?: number;
   readonly performanceBonus?: number;
+  readonly deliveryCombo?: number;
 }
 
 export interface WorldGrindRewardSummary {
@@ -107,27 +122,11 @@ const STREET_TITLES: ReadonlyArray<{ readonly minLevel: number; readonly label: 
 ];
 
 export const VALID_GRIND_ACTIVITIES: readonly WorldGrindActivityId[] = [
-  "kart",
-  "badminton",
-  "pickleball",
-  "basketball",
-  "boxing",
-  "fps",
-  "uno",
-  "ttt",
-  "gym",
-  "npc",
+  "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc", "delivery",
 ];
 
 const COMPETITIVE_ACTIVITIES = new Set<WorldGrindActivityId>([
-  "kart",
-  "badminton",
-  "pickleball",
-  "basketball",
-  "boxing",
-  "fps",
-  "uno",
-  "ttt",
+  "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt",
 ]);
 
 const BASE_PAYOUTS: Record<
@@ -144,11 +143,13 @@ const BASE_PAYOUTS: Record<
   ttt: { winPesos: 75, losePesos: 25, winXp: 45, loseXp: 15 },
   gym: { winPesos: 80, losePesos: 45, winXp: 55, loseXp: 25 },
   npc: { winPesos: 25, losePesos: 25, winXp: 20, loseXp: 20 },
+  delivery: { winPesos: 130, losePesos: 35, winXp: 80, loseXp: 20 },
 };
 
 const BOUNTY_POOL: ReadonlyArray<Omit<WorldDailyBounty, "progress" | "claimed">> = [
   { id: "any-match-2", metric: "any_match", title: "Play 2 mini-game matches", target: 2, rewardPesos: 180, rewardXp: 90 },
   { id: "any-win-2", metric: "any_win", title: "Win 2 matches in any game", target: 2, rewardPesos: 240, rewardXp: 120 },
+  { id: "delivery-2", metric: "delivery_done", title: "Complete 2 Express Delivery runs", target: 2, rewardPesos: 260, rewardXp: 130 },
   { id: "kart-win-1", metric: "kart_win", title: "Win a Karting GP race", target: 1, rewardPesos: 250, rewardXp: 125 },
   { id: "court-win-1", metric: "court_win", title: "Win Badminton, Pickleball, or Hoops", target: 1, rewardPesos: 230, rewardXp: 115 },
   { id: "combat-play-1", metric: "combat_play", title: "Finish a Gym set or Boxing bout", target: 1, rewardPesos: 175, rewardXp: 90 },
@@ -242,6 +243,13 @@ export function createInitialWorldGrindProfile(dateKey = getTodayInManila()): Wo
     dailyDate: dateKey,
     bounties: buildDailyBountiesForDate(dateKey),
     shiftBonusClaimedDate: null,
+    ownedItemIds: [],
+    equippedTitle: null,
+    equippedExhaust: "stock",
+    equippedUnderglow: "none",
+    activeBuff: null,
+    deliveriesCompleted: 0,
+    bestDeliveryCombo: 0,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -278,6 +286,8 @@ function bountyIncrement(bounty: WorldDailyBounty, ev: WorldGrindEventInput, nex
       return ev.activity === "npc" ? 1 : 0;
     case "streak_2":
       return nextStreak >= 2 ? 1 : 0;
+    case "delivery_done":
+      return ev.activity === "delivery" && ev.won ? 1 : 0;
     default:
       return 0;
   }
@@ -291,7 +301,10 @@ export function applyWorldGrindEvent(
   const prev = ensureFreshDailyBounties(prevRaw, todayManila);
   const spec = BASE_PAYOUTS[input.activity];
   const isCompetitive = COMPETITIVE_ACTIVITIES.has(input.activity);
-  const nextStreak = isCompetitive ? (input.won ? prev.winStreak + 1 : 0) : prev.winStreak;
+  const buff = prev.activeBuff;
+  const shieldSaved =
+    isCompetitive && !input.won && prev.winStreak > 0 && buff?.effect === "streak_shield" && buff.remainingUses > 0;
+  const nextStreak = isCompetitive ? (input.won ? prev.winStreak + 1 : shieldSaved ? prev.winStreak : 0) : prev.winStreak;
   const multiplier = isCompetitive && input.won ? getWinStreakMultiplier(nextStreak) : 1.0;
 
   let basePesos = input.won ? spec.winPesos : spec.losePesos;
@@ -309,8 +322,20 @@ export function applyWorldGrindEvent(
     }
   }
   const perfBonus = Math.max(0, Math.min(80, Math.round(input.performanceBonus ?? 0)));
-  const pesos = Math.round((basePesos + perfBonus) * multiplier);
-  const xp = Math.round((baseXp + Math.round(perfBonus * 0.5)) * multiplier);
+  const buffPesosMult = buff?.effect === "pesos_30" && input.activity !== "npc" ? 1.3 : 1.0;
+  const buffXpMult = buff?.effect === "xp_25" && input.activity !== "npc" ? 1.25 : 1.0;
+  const pesos = Math.round((basePesos + perfBonus) * multiplier * buffPesosMult);
+  const xp = Math.round((baseXp + Math.round(perfBonus * 0.5)) * multiplier * buffXpMult);
+
+  let nextBuff: WorldActiveBuff | null = buff;
+  const consumedBuff =
+    buff &&
+    (shieldSaved ||
+      (input.activity !== "npc" && (buff.effect === "pesos_30" || buff.effect === "xp_25")));
+  if (consumedBuff && buff) {
+    nextBuff =
+      buff.remainingUses > 1 ? { ...buff, remainingUses: buff.remainingUses - 1 } : null;
+  }
 
   const prevLvl = computeGrindLevelState(prev.xp);
   const nextXp = prev.xp + xp;
@@ -344,6 +369,12 @@ export function applyWorldGrindEvent(
     totalWins: prev.totalWins + (isCompetitive && input.won ? 1 : 0),
     winsByGame: nextWinsByGame,
     bounties: nextBounties,
+    activeBuff: nextBuff,
+    deliveriesCompleted: prev.deliveriesCompleted + (input.activity === "delivery" && input.won ? 1 : 0),
+    bestDeliveryCombo:
+      input.activity === "delivery" && input.won
+        ? Math.max(prev.bestDeliveryCombo, Math.max(1, Math.round(input.deliveryCombo ?? 1)))
+        : prev.bestDeliveryCombo,
     updatedAt: new Date().toISOString(),
   };
 

@@ -23,7 +23,15 @@ import {
   isMotoWorkletReady,
 } from "@/lib/world/audio/moto-audio-worklet";
 import type { MotorcycleModelId } from "@/lib/world/outdoors/motorcycle-specs";
+import type { MotoExhaustUpgradeId } from "@/lib/world/progression/world-shop-catalog";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
+
+let activeExhaustUpgrade: MotoExhaustUpgradeId = "stock";
+
+/** Live Prestige Exhaust upgrade hook (audibly deepens/brightens exhaust & Bomba rev-bombs!). */
+export function setMotoExhaustUpgrade(tier: MotoExhaustUpgradeId): void {
+  activeExhaustUpgrade = tier;
+}
 
 export {
   playMotoClutchClackSfx,
@@ -124,6 +132,10 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
   const actuator = Math.max(0, Math.min(1, params.yecvtActuatorSpeed ?? 0));
   const cut = params.ignitionCut ? 1 : 0;
 
+  const exhaustPulseBoost = activeExhaustUpgrade === "akra" ? 0.34 : activeExhaustUpgrade === "daeng" ? 0.2 : 0;
+  const exhaustCutoffMult = activeExhaustUpgrade === "akra" ? 1.28 : activeExhaustUpgrade === "daeng" ? 1.16 : 1.0;
+  const exhaustVolMult = activeExhaustUpgrade === "akra" ? 1.18 : activeExhaustUpgrade === "daeng" ? 1.11 : 1.0;
+
   if (synth.workletNode) {
     const wn = synth.workletNode;
     setMotoWorkletParam(wn, "rpm", params.rpm, now, 0.018);
@@ -134,7 +146,7 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
     setMotoWorkletParam(
       wn,
       "pulseSharpness",
-      prof.pulseSharpness + vva * prof.vvaPulseBoost,
+      prof.pulseSharpness + vva * prof.vvaPulseBoost + exhaustPulseBoost,
       now,
       0.045,
     );
@@ -158,7 +170,7 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
     posLoad * (prof.lowpassSpan * 0.4) +
     vva * prof.vvaCutoffBoost -
     overrun * 140;
-  const cutoff = rawCutoff * (1 - highRpmTame * 0.16);
+  const cutoff = rawCutoff * exhaustCutoffMult * (1 - highRpmTame * 0.16);
   synth.lowpass.frequency.setTargetAtTime(Math.max(190, cutoff), now, 0.04);
 
   // POV balance: 1st-person cockpit hears balanced intake & mechanical layer without piercing whine
@@ -224,6 +236,7 @@ export function updateMotoAudio(params: MotoAudioUpdateParams): void {
 
   const vol =
     prof.baseVol *
+    exhaustVolMult *
     (0.56 + posLoad * 0.48 + overrun * 0.24 + Math.min(0.32, rpmNorm * 0.36) + vva * 0.08) *
     exhaustPovMult;
   synth.masterGain.gain.setTargetAtTime(vol, now, 0.04);

@@ -19,6 +19,17 @@ import {
   type WorldGrindLeaderboardEntry,
   type WorldGrindProfile,
 } from "@/lib/world/progression/world-progression";
+import {
+  applyBuyShopItem,
+  applyEquipShopItem,
+  applyOpenSupplyCrate,
+} from "@/lib/world/progression/world-shop-actions";
+import {
+  WORLD_SHOP_ITEM_BY_ID,
+  type MotoExhaustUpgradeId,
+  type MotoUnderglowId,
+  type WorldActiveBuff,
+} from "@/lib/world/progression/world-shop-catalog";
 import type { WorldAvatarStyle } from "@/lib/world/types";
 import type { Json } from "@/types/database.types";
 
@@ -33,11 +44,12 @@ export const worldGrindPostSchema = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("event"),
       activity: z.enum([
-        "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc",
+        "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc", "delivery",
       ]),
       won: z.boolean(),
       placement: z.number().int().min(1).max(12).optional(),
       performanceBonus: z.number().min(0).max(80).optional(),
+      deliveryCombo: z.number().int().min(1).max(99).optional(),
     })
     .strict(),
   z
@@ -49,6 +61,24 @@ export const worldGrindPostSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("claim_shift_bonus"),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("buy_item"),
+      itemId: z.string().min(1).max(48),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("equip_item"),
+      slot: z.enum(["exhaust", "underglow", "title"]),
+      itemId: z.string().min(1).max(48).nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("open_crate"),
     })
     .strict(),
 ]);
@@ -100,6 +130,31 @@ export function parseWorldGrindProfile(
     }
   }
 
+  const ownedItemIds = Array.isArray(o.ownedItemIds)
+    ? [...new Set(o.ownedItemIds.filter((id): id is string => typeof id === "string" && WORLD_SHOP_ITEM_BY_ID.has(id)))]
+    : [];
+  const equippedExhaust: MotoExhaustUpgradeId =
+    o.equippedExhaust === "daeng" || o.equippedExhaust === "akra" ? o.equippedExhaust : "stock";
+  const equippedUnderglow: MotoUnderglowId =
+    o.equippedUnderglow === "cyan" || o.equippedUnderglow === "gold" || o.equippedUnderglow === "rose"
+      ? o.equippedUnderglow
+      : "none";
+  const equippedTitle = typeof o.equippedTitle === "string" && o.equippedTitle.length <= 40 ? o.equippedTitle : null;
+  let activeBuff: WorldActiveBuff | null = null;
+  if (o.activeBuff && typeof o.activeBuff === "object") {
+    const ab = o.activeBuff as Record<string, unknown>;
+    const effect = ab.effect;
+    const rem = safeInt(ab.remainingUses, 10);
+    if ((effect === "pesos_30" || effect === "xp_25" || effect === "streak_shield") && rem > 0) {
+      activeBuff = {
+        itemId: typeof ab.itemId === "string" ? ab.itemId : "buff",
+        effect,
+        label: typeof ab.label === "string" ? ab.label.slice(0, 48) : "Active Buff",
+        remainingUses: rem,
+      };
+    }
+  }
+
   const pesos = safeInt(o.pesos);
   const parsed: WorldGrindProfile = {
     pesos,
@@ -114,6 +169,13 @@ export function parseWorldGrindProfile(
     bounties,
     shiftBonusClaimedDate:
       typeof o.shiftBonusClaimedDate === "string" ? o.shiftBonusClaimedDate : null,
+    ownedItemIds,
+    equippedTitle,
+    equippedExhaust,
+    equippedUnderglow,
+    activeBuff,
+    deliveriesCompleted: safeInt(o.deliveriesCompleted, 100_000),
+    bestDeliveryCombo: safeInt(o.bestDeliveryCombo, 999),
     updatedAt: typeof o.updatedAt === "string" ? o.updatedAt : new Date().toISOString(),
   };
 
@@ -195,7 +257,7 @@ export async function getWorldGrindLeaderboard(
         avatarUrl,
         avatarStyle: parseWorldAvatarStyle(row.ui_preferences),
         level: lvl.level,
-        title: lvl.title,
+        title: grind.equippedTitle ?? lvl.title,
         xp: grind.xp,
         pesos: grind.pesos,
         lifetimePesos: grind.lifetimePesos,
@@ -263,6 +325,21 @@ export async function handleWorldGrindMutation(
     }
     nextProfile = res.nextProfile;
     reward = res.claimed;
+  } else if (payload.kind === "buy_item") {
+    const res = applyBuyShopItem(prev, payload.itemId);
+    if (!res.ok) return { ok: false, status: 400, error: res.error };
+    nextProfile = res.nextProfile;
+    reward = { itemId: payload.itemId };
+  } else if (payload.kind === "equip_item") {
+    const res = applyEquipShopItem(prev, payload.slot, payload.itemId);
+    if (!res.ok) return { ok: false, status: 400, error: res.error };
+    nextProfile = res.nextProfile;
+    reward = { slot: payload.slot, itemId: payload.itemId };
+  } else if (payload.kind === "open_crate") {
+    const res = applyOpenSupplyCrate(prev);
+    if (!res.ok) return { ok: false, status: 400, error: res.error };
+    nextProfile = res.nextProfile;
+    reward = res.outcome;
   }
 
   const saved = await persistGrindProfile(userId, rawCurrentPreferences, nextProfile);

@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (323 files)
+## `src/lib/world` (326 files)
 
 ### (root)
 - `avatar-accessories.ts` (357L) — buildAvatarAccessory
@@ -62,7 +62,7 @@
 - `audio/audio-mixer.ts` (198L) — WORLD_AUDIO_STORAGE_KEY, DEFAULT_WORLD_AUDIO_SETTINGS, volumeToGain
 - `audio/audio-unlock.ts` (36L) — bindWorldSoundscapeWithUnlock
 - `audio/kart-soundtrack.ts` (253L) — startKartRaceMusic, startKartVictoryMusic, setKartMusicFinalLap
-- `audio/moto-audio-engine.ts` (289L) — updateMotoAudio, stopMotoAudio, releaseMotoAudioContext
+- `audio/moto-audio-engine.ts` (302L) — setMotoExhaustUpgrade, updateMotoAudio, stopMotoAudio
 - `audio/moto-audio-graph.ts` (363L) — resolveMotoAudioTier, setMotoWorkletParam, buildLiveMotoSynth
 - `audio/moto-audio-profiles.ts` (377L) — ACOUSTIC_PROFILES, createExhaustCanisterIrSamples, getExhaustCanisterIrBuffer
 - `audio/moto-audio-sfx.ts` (383L) — ensureMotoAudioCtx, closeMotoAudioCtx, getMotoNoiseBuffer
@@ -303,8 +303,11 @@
 - `outdoors/weather-system.ts` (240L) — buildWeatherSystem
 
 ### progression
-- `progression/world-progression-service.ts` (273L) — worldGrindPostSchema, parseWorldGrindProfile, getWorldGrindLeaderboard
-- `progression/world-progression.ts` (458L) — WORLD_CROWN_LABELS, SHIFT_BONUS_PESOS, SHIFT_BONUS_XP
+- `progression/world-delivery.ts` (195L) — DELIVERY_PICKUP_RADIUS_WX, DELIVERY_DROPOFF_RADIUS_WX, getDeliveryComboMultiplier
+- `progression/world-progression-service.ts` (350L) — worldGrindPostSchema, parseWorldGrindProfile, getWorldGrindLeaderboard
+- `progression/world-progression.ts` ([!489L]) — WORLD_CROWN_LABELS, SHIFT_BONUS_PESOS, SHIFT_BONUS_XP
+- `progression/world-shop-actions.ts` (205L) — applyBuyShopItem, applyEquipShopItem, applyOpenSupplyCrate
+- `progression/world-shop-catalog.ts` (240L) — SUPPLY_CRATE_PRICE_PESOS, SUPPLY_CRATE_DUPLICATE_REFUND, WORLD_SHOP_ITEMS
 
 ### store
 - `store/catalog-index.ts` (31L) — STORE_CATALOG, getStoreCatalogItem, getCatalogByShop
@@ -377,15 +380,16 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (123 files)
+## `src/components/world` (127 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
 - `use-store-shop-actions.ts` (386L) — useStoreShopActions
 - `use-world-actions.ts` (453L) — useWorldActions
 - `use-world-control-settings.ts` (80L) — useWorldControlSettings
+- `use-world-delivery.ts` (176L) — useWorldDelivery
 - `use-world-extras.ts` (278L) — useWorldExtras
-- `use-world-progression.ts` (294L) — useWorldProgression
+- `use-world-progression.ts` (378L) — useWorldProgression
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
 - `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
@@ -405,12 +409,15 @@
 - `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (303L) — WorldCorkboardPanel
+- `world-delivery-hud.tsx` (179L) — WorldDeliveryHud
 - `world-desk-customizer.tsx` (378L) — WorldDeskCustomizer, DeskShowcaseViewBar
 - `world-desk-panel.tsx` (464L) — WorldDeskPanel
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
 - `world-game-launcher.tsx` (123L) — GameSettingRow, GameSegmentedControl, GameOpenInviteBanner
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
-- `world-grind-modal.tsx` ([!478L]) — WorldGrindWalletButton, WorldGrindToast, WorldGrindModal
+- `world-grind-delivery-tab.tsx` (143L) — WorldGrindDeliveryTab
+- `world-grind-modal.tsx` ([!484L]) — WorldGrindWalletButton, WorldGrindToast, WorldGrindModal
+- `world-grind-shop-tab.tsx` (295L) — WorldGrindShopTab
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
 - `world-hud.tsx` ([!498L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
 - `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
@@ -483,7 +490,7 @@
 - `world-vehicle-hud.tsx` (425L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
-- `world-workspace.tsx` ([!498L]) — WorldWorkspace
+- `world-workspace.tsx` ([!492L]) — WorldWorkspace
 
 ### fps
 - `fps/fps-buy-menu.tsx` (366L) — FpsBuyMenu

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeDeliveryNavMetrics,
+  computeDeliveryPerformanceBonus,
+  createActiveDeliveryRun,
+  generateDeliveryContract,
+  getActiveDeliveryTarget,
+  getDeliveryComboMultiplier,
+} from "@/lib/world/progression/world-delivery";
+import {
   applyClaimDailyShiftBonus,
   applyClaimWorldBounty,
   applyWorldGrindEvent,
@@ -13,8 +21,17 @@ import {
   SHIFT_BONUS_PESOS,
   SHIFT_BONUS_XP,
 } from "@/lib/world/progression/world-progression";
+import {
+  applyBuyShopItem,
+  applyEquipShopItem,
+  applyOpenSupplyCrate,
+} from "@/lib/world/progression/world-shop-actions";
+import {
+  SUPPLY_CRATE_DUPLICATE_REFUND,
+  SUPPLY_CRATE_PRICE_PESOS,
+} from "@/lib/world/progression/world-shop-catalog";
 
-describe("world Phase 1 grind progression engine", () => {
+describe("world Phase 1-3 grind progression, delivery & prestige shop engine", () => {
   it("scales win-streak multipliers up to 2.0x and resets streak on competitive loss", () => {
     expect(getWinStreakMultiplier(0)).toBe(1.0);
     expect(getWinStreakMultiplier(1)).toBe(1.0);
@@ -35,11 +52,9 @@ describe("world Phase 1 grind progression engine", () => {
     expect(profile.winStreak).toBe(5);
     expect(profile.bestStreak).toBe(5);
 
-    // Non-competitive NPC bond must NOT reset win streak
     const npcRes = applyWorldGrindEvent(profile, { activity: "npc", won: true }, "2026-12-25");
     expect(npcRes.nextProfile.winStreak).toBe(5);
 
-    // Competitive loss resets winStreak to 0 while keeping bestStreak and granting participation payout
     const lossRes = applyWorldGrindEvent(npcRes.nextProfile, { activity: "basketball", won: false }, "2026-12-25");
     expect(lossRes.nextProfile.winStreak).toBe(0);
     expect(lossRes.nextProfile.bestStreak).toBe(5);
@@ -54,7 +69,6 @@ describe("world Phase 1 grind progression engine", () => {
     expect(new Set(dayA.map((b) => b.id)).size).toBe(3);
 
     let profile = createInitialWorldGrindProfile("2026-12-25");
-    // Win 2 Karting GP races to satisfy the slot-0 universal bounty ("any_match" or "any_win")
     profile = applyWorldGrindEvent(profile, { activity: "kart", won: true, placement: 1 }, "2026-12-25").nextProfile;
     profile = applyWorldGrindEvent(profile, { activity: "kart", won: true, placement: 1 }, "2026-12-25").nextProfile;
 
@@ -66,12 +80,8 @@ describe("world Phase 1 grind progression engine", () => {
     const claimRes = applyClaimWorldBounty(profile, readyBounty!.id, "2026-12-25");
     expect(claimRes.claimed).not.toBeNull();
     expect(claimRes.nextProfile.pesos).toBe(beforePesos + readyBounty!.rewardPesos);
+    expect(applyClaimWorldBounty(claimRes.nextProfile, readyBounty!.id, "2026-12-25").claimed).toBeNull();
 
-    // Double-claim is strictly blocked
-    const dupClaim = applyClaimWorldBounty(claimRes.nextProfile, readyBounty!.id, "2026-12-25");
-    expect(dupClaim.claimed).toBeNull();
-
-    // New Manila day refreshes daily bounties cleanly
     const nextDay = ensureFreshDailyBounties(claimRes.nextProfile, "2026-12-26");
     expect(nextDay.dailyDate).toBe("2026-12-26");
     expect(nextDay.bounties.every((b) => b.progress === 0 && !b.claimed)).toBe(true);
@@ -97,5 +107,104 @@ describe("world Phase 1 grind progression engine", () => {
     expect(ranked[0]?.crowns).toContain("top-grinder");
     expect(ranked[0]?.crowns).toContain("streak-king");
     expect(ranked[1]?.crowns).toContain("richest");
+  });
+
+  it("generates Phase 2 Express Delivery runs with compass navigation, speed tips, and combo payouts", () => {
+    const contract = generateDeliveryContract(0, 0, "jabili", () => 0.25);
+    expect(contract.vendorId).toBe("jabili");
+    expect(contract.pickup.id).not.toBe(contract.dropoff.id);
+    expect(contract.distanceMeters).toBeGreaterThanOrEqual(30);
+
+    // Starting right on top of the pickup transitions straight to dropoff phase
+    const immediateRun = createActiveDeliveryRun(
+      contract.pickup.wx,
+      contract.pickup.wy,
+      3,
+      "jabili",
+      () => 0.25,
+    );
+    expect(immediateRun.phase).toBe("dropoff");
+    expect(getActiveDeliveryTarget(immediateRun).id).toBe(immediateRun.contract.dropoff.id);
+
+    const navNorth = computeDeliveryNavMetrics(100, 500, {
+      id: "t",
+      label: "North",
+      district: "D",
+      wx: 100,
+      wy: 100,
+    });
+    expect(navNorth.cardinal).toBe("N");
+    expect(navNorth.distanceMeters).toBe(10);
+
+    expect(getDeliveryComboMultiplier(1)).toBe(1.0);
+    expect(getDeliveryComboMultiplier(4)).toBe(2.0);
+    const bonus = computeDeliveryPerformanceBonus(immediateRun);
+    expect(bonus.speedTip).toBeGreaterThan(0);
+    expect(bonus.comboMult).toBe(1.5);
+    expect(bonus.totalBonus).toBeLessThanOrEqual(80);
+
+    const base = createInitialWorldGrindProfile("2026-12-25");
+    const afterDel = applyWorldGrindEvent(
+      base,
+      { activity: "delivery", won: true, performanceBonus: bonus.totalBonus, deliveryCombo: 3 },
+      "2026-12-25",
+    );
+    expect(afterDel.nextProfile.deliveriesCompleted).toBe(1);
+    expect(afterDel.nextProfile.bestDeliveryCombo).toBe(3);
+    expect(afterDel.reward.pesos).toBeGreaterThan(130);
+  });
+
+  it("applies Phase 3 Food Buffs, Prestige Shop purchases/equips, and Barangay Supply Crates with duplicate refunds", () => {
+    const rich = { ...createInitialWorldGrindProfile("2026-12-25"), pesos: 2500, lifetimePesos: 2500 };
+
+    // Buy Jabili Chickenjoy Bucket (+30% Pesos x3)
+    const boughtBuff = applyBuyShopItem(rich, "buff-jabili-bucket");
+    expect(boughtBuff.ok).toBe(true);
+    if (!boughtBuff.ok) return;
+    expect(boughtBuff.nextProfile.activeBuff?.remainingUses).toBe(3);
+    const boosted = applyWorldGrindEvent(boughtBuff.nextProfile, { activity: "badminton", won: true }, "2026-12-25");
+    expect(boosted.reward.pesos).toBe(Math.round(140 * 1.3));
+    expect(boosted.nextProfile.activeBuff?.remainingUses).toBe(2);
+
+    // Buy 7-Evelyn Streak Shield and verify winStreak is preserved on a competitive loss
+    const withStreak = { ...boosted.nextProfile, winStreak: 3 };
+    const shielded = applyBuyShopItem(withStreak, "buff-seven-shield");
+    expect(shielded.ok).toBe(true);
+    if (!shielded.ok) return;
+    const savedLoss = applyWorldGrindEvent(shielded.nextProfile, { activity: "basketball", won: false }, "2026-12-25");
+    expect(savedLoss.nextProfile.winStreak).toBe(3);
+    expect(savedLoss.nextProfile.activeBuff).toBeNull();
+
+    // Buy Daeng exhaust -> auto-equips; duplicate buy rejected; unequip resets to stock
+    const boughtPipe = applyBuyShopItem(savedLoss.nextProfile, "exhaust-daeng");
+    expect(boughtPipe.ok).toBe(true);
+    if (!boughtPipe.ok) return;
+    expect(boughtPipe.nextProfile.equippedExhaust).toBe("daeng");
+    expect(applyBuyShopItem(boughtPipe.nextProfile, "exhaust-daeng").ok).toBe(false);
+
+    const resetPipe = applyEquipShopItem(boughtPipe.nextProfile, "exhaust", null);
+    expect(resetPipe.ok).toBe(true);
+    if (!resetPipe.ok) return;
+    expect(resetPipe.nextProfile.equippedExhaust).toBe("stock");
+    expect(applyEquipShopItem(resetPipe.nextProfile, "exhaust", "exhaust-akra").ok).toBe(false);
+
+    // Open Barangay Supply Crate twice on deterministic rare title roll -> 1st unlocks, 2nd refunds +₱125
+    const beforeCratePesos = resetPipe.nextProfile.pesos;
+    const crate1 = applyOpenSupplyCrate(resetPipe.nextProfile, () => 0.55);
+    expect(crate1.ok).toBe(true);
+    if (!crate1.ok) return;
+    expect(crate1.outcome.isDuplicateRefund).toBe(false);
+    expect(crate1.nextProfile.pesos).toBe(beforeCratePesos - SUPPLY_CRATE_PRICE_PESOS);
+    expect(crate1.nextProfile.ownedItemIds).toContain("title-crate-toda");
+    expect(crate1.nextProfile.equippedTitle).toBe("TODA Drift God");
+
+    const crate2 = applyOpenSupplyCrate(crate1.nextProfile, () => 0.55);
+    expect(crate2.ok).toBe(true);
+    if (!crate2.ok) return;
+    expect(crate2.outcome.isDuplicateRefund).toBe(true);
+    expect(crate2.outcome.bonusPesos).toBe(SUPPLY_CRATE_DUPLICATE_REFUND);
+    expect(crate2.nextProfile.pesos).toBe(
+      crate1.nextProfile.pesos - SUPPLY_CRATE_PRICE_PESOS + SUPPLY_CRATE_DUPLICATE_REFUND,
+    );
   });
 });
