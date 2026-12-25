@@ -167,12 +167,12 @@ export function buildRoomShell(
   roofTrimE.castShadow = true;
   parent.add(roofTrimE);
 
-  // North wall structural pillars: solid panels behind Corkboard (604..800), Expedition Map (956..1156), and Server Room (1216..1420)
+  // North wall structural pillars: solid panels behind Corkboard, Expedition Map, and Server Room
   const pillars: Array<[number, number]> = [
     [OFFICE_LEFT, OFFICE_LEFT + 56],
-    [OFFICE_LEFT + 224, OFFICE_LEFT + 420],
-    [OFFICE_LEFT + 576, OFFICE_LEFT + 776],
-    [OFFICE_LEFT + 836, OFFICE_RIGHT],
+    [534 + STUDIO_OX, 734 + STUDIO_OX],
+    [1018 + STUDIO_OX, 1220 + STUDIO_OX],
+    [1346 + STUDIO_OX, OFFICE_RIGHT],
   ];
   for (const [x1, x2] of pillars) {
     const pw = (x2 - x1) * SCALE_3D;
@@ -200,9 +200,9 @@ export function buildRoomShell(
   const bloomGeo = new three.SphereGeometry(0.11, 7, 6);
 
   const windowSpans: Array<[number, number]> = [
-    [OFFICE_LEFT + 56, OFFICE_LEFT + 224],
-    [OFFICE_LEFT + 420, OFFICE_LEFT + 576],
-    [OFFICE_LEFT + 776, OFFICE_LEFT + 836],
+    [OFFICE_LEFT + 56, 534 + STUDIO_OX],
+    [734 + STUDIO_OX, 1018 + STUDIO_OX],
+    [1220 + STUDIO_OX, 1346 + STUDIO_OX],
   ];
   windowSpans.forEach(([x1, x2], wIdx) => {
     const ww = (x2 - x1) * SCALE_3D;
@@ -381,9 +381,9 @@ export function buildRoomShell(
     parent.add(sill);
   });
 
-  // Cutaway South porch rails + South Doorway Archway with Stone Plinths, Gable Trim & Fairy Lights
-  const doorLeftX = 790 + STUDIO_OX;
-  const doorRightX = 1010 + STUDIO_OX;
+  // Cutaway South porch rails + Wide South Doorway Archway with Stone Plinths, Gable Trim & Fairy Lights
+  const doorLeftX = 775 + STUDIO_OX;
+  const doorRightX = 1025 + STUDIO_OX;
   const southLeftW = (doorLeftX - OFFICE_LEFT) * SCALE_3D;
   const southLeft = new three.Mesh(new three.BoxGeometry(southLeftW, 0.54, 0.22), woodTrimMat);
   southLeft.position.set(to3dX((OFFICE_LEFT + doorLeftX) * 0.5), fY + 0.27, southZ + 0.11);
@@ -398,7 +398,7 @@ export function buildRoomShell(
 
   const doorPostGeo = new three.CylinderGeometry(0.12, 0.14, 2.55, 12);
   const plinthGeo = new three.BoxGeometry(0.42, 0.36, 0.42);
-  for (const dx of [794, 1006] as const) {
+  for (const dx of [779, 1021] as const) {
     const px = sX(dx);
     const plinth = new three.Mesh(plinthGeo, stonePlinthMat);
     plinth.position.set(px, fY + 0.18, southZ + 0.14);
@@ -409,11 +409,11 @@ export function buildRoomShell(
     col.castShadow = true;
     parent.add(col);
   }
-  const entryBeam = new three.Mesh(new three.BoxGeometry(6.0, 0.26, 1.05), terracottaMat);
+  const entryBeam = new three.Mesh(new three.BoxGeometry(6.8, 0.26, 1.05), terracottaMat);
   entryBeam.position.set(sX(900), fY + 2.86, southZ + 0.28);
   entryBeam.castShadow = true;
   parent.add(entryBeam);
-  const entryCrest = new three.Mesh(new three.CylinderGeometry(0.42, 0.42, 5.7, 3), terracottaMat);
+  const entryCrest = new three.Mesh(new three.CylinderGeometry(0.42, 0.42, 6.5, 3), terracottaMat);
   entryCrest.rotation.z = Math.PI / 2;
   entryCrest.position.set(sX(900), fY + 3.16, southZ + 0.28);
   entryCrest.scale.set(0.65, 1, 1.25);

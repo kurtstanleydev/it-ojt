@@ -87,19 +87,19 @@ export function buildStudioZones(
   const workCarpetEdgeMat = new three.MeshLambertMaterial({ color: "#8DA69B" });
   const workCarpetTopMat = new three.MeshLambertMaterial({ map: workCarpetTex });
   for (const [cx, cz, w, d] of [
-    [to3dX(876), to3dZ(237), 12.5, 2.65],
-    [to3dX(696), to3dZ(379), 7.0, 2.65],
-    [to3dX(1056), to3dZ(379), 7.0, 2.65],
+    [to3dX(876), to3dZ(218), 15.6, 2.85],
+    [to3dX(624), to3dZ(396), 8.2, 2.85],
+    [to3dX(1128), to3dZ(396), 8.2, 2.85],
   ] as const) {
     addFlatCarpet(cx, cz, w, d, workCarpetEdgeMat, workCarpetTopMat);
   }
 
-  // Central Entrance Welcome Runner guiding straight from South Doorway into the Central Aisle
+  // Central Entrance Welcome Runner guiding straight from Wide South Doorway into the Central Aisle
   const runnerTex = createStudioCarpetTexture(
     three, "#EFE4D4", "#C88561", "rgba(200, 133, 97, 0.12)", anisotropy,
   );
   addFlatCarpet(
-    to3dX(876), to3dZ(503), 1.72, 2.52,
+    to3dX(876), to3dZ(560), 2.3, 3.2,
     new three.MeshLambertMaterial({ color: "#C88561" }),
     new three.MeshLambertMaterial({ map: runnerTex }),
   );
@@ -109,7 +109,7 @@ export function buildStudioZones(
     three, "#E7EFEA", "#7EA695", "rgba(126, 166, 149, 0.1)", anisotropy,
   );
   addFlatCarpet(
-    to3dX(474), to3dZ(238), 2.96, 3.05,
+    to3dX(354), to3dZ(238), 3.1, 3.15,
     new three.MeshLambertMaterial({ color: "#7EA695" }),
     new three.MeshLambertMaterial({ map: standupTex }),
   );

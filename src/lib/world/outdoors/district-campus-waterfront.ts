@@ -12,10 +12,7 @@ import {
 } from "@/lib/world/outdoors/district-shared";
 import type { SkyPalette } from "@/lib/world/sky";
 import { to3dX, to3dZ } from "@/lib/world/three-room";
-import {
-  createConcretePadBumpTexture,
-  createConcretePaverPadTexture,
-} from "@/lib/world/three-textures";
+import { createConcretePaverPadTexture } from "@/lib/world/three-textures";
 import { enableInstancedFrustumCulling, makeBatchableSignBox } from "@/lib/world/three-utils";
 import { isLowQuality } from "@/lib/world/graphics-profile";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
@@ -65,19 +62,12 @@ export function buildCampusAndWaterfrontDistrict(
 
   const campusRoot = new three.Group();
   parent.add(campusRoot);
-  // 1. NW STAFF PARKING BAY (640..920, 440..720): Textured Concrete Apron, Sculpted Fastback Sedan & Utility Box
+  // 1. NW STAFF PARKING BAY (640..920, 440..720): Textured Concrete Apron (lightweight Lambert!)
   const parkApronTex = createConcretePaverPadTexture(three, anisotropy);
   parkApronTex.repeat.set(2, 2);
-  const parkBumpTex = createConcretePadBumpTexture(three, 2, 2, anisotropy);
   const parkApron = new three.Mesh(
     new three.BoxGeometry(7.0, 0.03, 7.0),
-    new three.MeshStandardMaterial({
-      map: parkApronTex,
-      bumpMap: parkBumpTex,
-      bumpScale: 0.018,
-      roughness: 0.86,
-      metalness: 0.04,
-    }),
+    new three.MeshLambertMaterial({ map: parkApronTex }),
   );
   parkApron.position.set(to3dX(780), 0.015, to3dZ(580));
   parkApron.receiveShadow = true;
@@ -280,7 +270,7 @@ export function buildCampusAndWaterfrontDistrict(
   const campusLiveRoots = new Set<THREE.Object3D>([barrierPivot]);
   for (const ax of [852 + STUDIO_OX, 904 + STUDIO_OX]) {
     const acUnit = new three.Group();
-    acUnit.position.set(to3dX(ax), 0, to3dZ(90 + STUDIO_OY));
+    acUnit.position.set(to3dX(ax), 0, to3dZ(20 + STUDIO_OY));
     const box = new three.Mesh(softBox(three, 0.86, 0.62, 0.42, 0.024), whiteMat);
     box.position.y = 0.34;
     box.castShadow = true;

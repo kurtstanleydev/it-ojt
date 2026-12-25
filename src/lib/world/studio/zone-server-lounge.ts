@@ -37,8 +37,8 @@ export function buildServerRoomZone(
   const serverLeds: StudioZonesHandles["serverLeds"] = [];
   const interactables: THREE.Object3D[] = [];
 
-  const srvCenterX = to3dX(1319);
-  const srvCenterZ = to3dZ(188);
+  const srvCenterX = to3dX(1449);
+  const srvCenterZ = to3dZ(118);
   const srvPad = new three.Mesh(
     new three.BoxGeometry(4.75, 0.026, 3.7),
     new three.MeshLambertMaterial({ color: "#94A3B8" }),
@@ -63,8 +63,8 @@ export function buildServerRoomZone(
   });
   const mullionMat = new three.MeshLambertMaterial({ color: "#334155" });
 
-  // West glass partition wall (x = 1224)
-  const partX = to3dX(1224);
+  // West glass partition wall (x = 1354)
+  const partX = to3dX(1354);
   const westGlass = new three.Mesh(new three.BoxGeometry(0.06, 2.4, 3.62), glassPartMat);
   westGlass.position.set(partX, fY + 1.2, srvCenterZ);
   parent.add(westGlass);
@@ -77,11 +77,11 @@ export function buildServerRoomZone(
   westTopRail.position.set(partX, fY + 2.44, srvCenterZ);
   parent.add(westTopRail);
 
-  // South glass partition wall (y = 262) with central framed glass entry door & chrome pull handle
-  const southPartZ = to3dZ(262);
+  // South glass partition wall (y = 192) with central framed glass entry door & chrome pull handle
+  const southPartZ = to3dZ(192);
   for (const [gx1, gx2] of [
-    [1226, 1292],
-    [1346, 1412],
+    [1356, 1422],
+    [1476, 1542],
   ] as const) {
     const gw = (gx2 - gx1) * 0.025;
     const panel = new three.Mesh(new three.BoxGeometry(gw, 2.4, 0.06), glassPartMat);
@@ -89,9 +89,9 @@ export function buildServerRoomZone(
     parent.add(panel);
   }
   const doorGlass = new three.Mesh(new three.BoxGeometry(1.3, 2.32, 0.05), glassPartMat);
-  doorGlass.position.set(to3dX(1319), fY + 1.16, southPartZ);
+  doorGlass.position.set(to3dX(1449), fY + 1.16, southPartZ);
   parent.add(doorGlass);
-  for (const dx of [1292, 1346, 1413] as const) {
+  for (const dx of [1422, 1476, 1543] as const) {
     const post = new three.Mesh(new three.BoxGeometry(0.08, 2.48, 0.1), mullionMat);
     post.position.set(to3dX(dx), fY + 1.24, southPartZ);
     parent.add(post);
@@ -100,7 +100,7 @@ export function buildServerRoomZone(
   southTopRail.position.set(srvCenterX, fY + 2.44, southPartZ);
   parent.add(southTopRail);
   const doorHandle = new three.Mesh(new three.CylinderGeometry(0.02, 0.02, 0.44, 7), mats.chromeMat);
-  doorHandle.position.set(to3dX(1338), fY + 1.12, southPartZ + 0.07);
+  doorHandle.position.set(to3dX(1468), fY + 1.12, southPartZ + 0.07);
   parent.add(doorHandle);
 
   const rackMat = new three.MeshStandardMaterial({
@@ -117,8 +117,8 @@ export function buildServerRoomZone(
   );
 
   for (let r = 0; r < 2; r += 1) {
-    const rx = to3dX(1276 + r * 82);
-    const rz = to3dZ(180);
+    const rx = to3dX(1406 + r * 82);
+    const rz = to3dZ(110);
     const rack = new three.Mesh(rackGeo, rackMat);
     rack.position.set(rx, fY + 1.14, rz);
     rack.castShadow = true;
@@ -139,7 +139,7 @@ export function buildServerRoomZone(
     new three.BoxGeometry(3.35, 0.06, 0.08),
     new three.MeshBasicMaterial({ color: "#38BDF8" }),
   );
-  srvGlowBar.position.set(to3dX(1317), fY + 2.35, to3dZ(180) + 0.68);
+  srvGlowBar.position.set(to3dX(1447), fY + 2.35, to3dZ(110) + 0.68);
   balancedDetailGroup.add(srvGlowBar);
 
   // Admin Pending-Review Alert Beacon perched atop Server Rack 1
@@ -147,14 +147,14 @@ export function buildServerRoomZone(
     new three.SphereGeometry(0.16, 10, 8),
     new three.MeshBasicMaterial({ color: "#F59E0B" }),
   );
-  reviewBeacon.position.set(to3dX(1276), fY + 2.44, to3dZ(180));
+  reviewBeacon.position.set(to3dX(1406), fY + 2.44, to3dZ(110));
   reviewBeacon.visible = false;
   parent.add(reviewBeacon);
 
   // Wall-mounted Server Uptime Screen anchored on the solid slate back wall
   const srvMonTex = createServerMonitorTexture(three, anisotropy);
   const srvMon = makeBatchableSignBox(three, 1.62, 0.9, 0.08, srvMonTex, rackMat, 0.85);
-  srvMon.position.set(to3dX(1317), fY + 2.74, northZ + 0.13);
+  srvMon.position.set(to3dX(1447), fY + 2.74, northZ + 0.13);
   parent.add(srvMon);
 
   const srvProxy = makeZoneProxy("server-rack", 4.8, 2.6, 3.8, srvCenterX, fY + 1.3, srvCenterZ);
@@ -180,9 +180,9 @@ export function buildCredenzaAndLoungeZone(
   const serverLeds: StudioZonesHandles["serverLeds"] = [];
   const interactables: THREE.Object3D[] = [];
 
-  // Compact IT Print & Supply Credenza tucked north of the Playroom archway (x: 1354..1412, y: 266..312)
-  const credX = to3dX(1383);
-  const credZ = to3dZ(288);
+  // Compact IT Print & Supply Credenza tucked north of the Playroom archway (x: 1484..1542, y: 206..252)
+  const credX = to3dX(1513);
+  const credZ = to3dZ(228);
   const credBody = new three.Mesh(new three.BoxGeometry(1.1, 0.78, 1.08), mats.woodTrimMat);
   credBody.position.set(credX, fY + 0.39, credZ);
   credBody.castShadow = true;
@@ -228,22 +228,22 @@ export function buildCredenzaAndLoungeZone(
     balancedDetailGroup.add(binder);
   }
 
-  // SE Plush Break & Huddle Lounge (exact 1:1 with sofa 1230..1378 x 454..492 & table 1254..1354 x 540..572)
-  const sofaX = to3dX(1304);
-  const sofaZ = to3dZ(473);
+  // SE Plush Break & Huddle Lounge (exact 1:1 with sofa 1360..1508 x 524..562 & table 1384..1484 x 610..642)
+  const sofaX = to3dX(1434);
+  const sofaZ = to3dZ(543);
   const rugTex = createWovenRugTexture(three, anisotropy);
   const rugBase = new three.Mesh(
     new three.CylinderGeometry(1.92, 1.92, 0.022, 28),
     new three.MeshLambertMaterial({ color: "#D97757" }),
   );
-  rugBase.position.set(sofaX, fY + 0.011, to3dZ(514));
+  rugBase.position.set(sofaX, fY + 0.011, to3dZ(584));
   rugBase.receiveShadow = true;
   const rugTop = new three.Mesh(
     new three.CircleGeometry(1.91, 28),
     new three.MeshLambertMaterial({ map: rugTex }),
   );
   rugTop.rotation.x = -Math.PI / 2;
-  rugTop.position.set(sofaX, fY + 0.023, to3dZ(514));
+  rugTop.position.set(sofaX, fY + 0.023, to3dZ(584));
   rugTop.receiveShadow = true;
   parent.add(rugBase, rugTop);
 
@@ -274,7 +274,7 @@ export function buildCredenzaAndLoungeZone(
     parent.add(sc);
   }
   const sofaBack = new three.Mesh(new three.BoxGeometry(3.68, 0.7, 0.24), sofaMat);
-  sofaBack.position.set(sofaX, fY + 0.72, to3dZ(459));
+  sofaBack.position.set(sofaX, fY + 0.72, to3dZ(529));
   sofaBack.castShadow = true;
   parent.add(sofaBack);
   const armGeo = new three.BoxGeometry(0.28, 0.56, 0.96);
@@ -291,14 +291,14 @@ export function buildCredenzaAndLoungeZone(
   const pillowGeo = new three.BoxGeometry(0.44, 0.38, 0.2);
   for (const ox of [-1.18, 1.18]) {
     const cushion = new three.Mesh(pillowGeo, pillowMat);
-    cushion.position.set(sofaX + ox, fY + 0.66, to3dZ(469));
+    cushion.position.set(sofaX + ox, fY + 0.66, to3dZ(539));
     cushion.rotation.z = ox < 0 ? 0.16 : -0.16;
     parent.add(cushion);
   }
 
-  // Tall Brass Standing Floor Lamp beside sofa (1394, 468)
-  const lampX = to3dX(1394);
-  const lampZ = to3dZ(468);
+  // Tall Brass Standing Floor Lamp beside sofa (1524, 538)
+  const lampX = to3dX(1524);
+  const lampZ = to3dZ(538);
   const flBase = new three.Mesh(new three.CylinderGeometry(0.22, 0.24, 0.06, 12), mats.brassMat);
   flBase.position.set(lampX, fY + 0.03, lampZ);
   parent.add(flBase);
@@ -309,8 +309,8 @@ export function buildCredenzaAndLoungeZone(
   flShade.position.set(lampX, fY + 1.98, lampZ);
   parent.add(flShade);
 
-  // Slatted Wooden Lounge Coffee Table (1254..1354, y: 540..572)
-  const tableZ = to3dZ(556);
+  // Slatted Wooden Lounge Coffee Table (1384..1484, y: 610..642)
+  const tableZ = to3dZ(626);
   const tableTop = new three.Mesh(new three.BoxGeometry(2.5, 0.08, 0.8), counterTopMat);
   tableTop.position.set(sofaX, fY + 0.36, tableZ);
   tableTop.castShadow = true;
@@ -340,7 +340,7 @@ export function buildCredenzaAndLoungeZone(
   loungeMug.position.set(sofaX + 0.48, fY + 0.48, tableZ - 0.06);
   parent.add(loungeMug);
 
-  const loungeProxy = makeZoneProxy("lounge", 4.1, 1.5, 3.2, sofaX, fY + 0.75, to3dZ(514));
+  const loungeProxy = makeZoneProxy("lounge", 4.1, 1.5, 3.2, sofaX, fY + 0.75, to3dZ(584));
   parent.add(loungeProxy);
   interactables.push(loungeProxy);
 

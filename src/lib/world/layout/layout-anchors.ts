@@ -97,17 +97,17 @@ export const WORLD_HEIGHT = WORLD_MAX_Y - WORLD_MIN_Y;
 export const STUDIO_OX = 700; // shifts cottage center x=900 -> x=1600
 export const STUDIO_OY = 60; // shifts cottage top y=110 -> y=170 (spacious north garden)
 
-// Centered North OJT Studio Cottage footprint (1040 x 484) + Attached East Playroom Wing (280 x 400)
-export const OFFICE_LEFT = 380 + STUDIO_OX;
-export const OFFICE_RIGHT = 1420 + STUDIO_OX;
-export const OFFICE_TOP = 110 + STUDIO_OY;
-export const OFFICE_BOTTOM = 594 + STUDIO_OY;
+// Spacious North OJT Studio Cottage footprint (1290 x 624 -> 32.25m x 15.6m, +60% area!) + Attached East Playroom Wing
+export const OFFICE_LEFT = 260 + STUDIO_OX;
+export const OFFICE_RIGHT = 1550 + STUDIO_OX;
+export const OFFICE_TOP = 40 + STUDIO_OY;
+export const OFFICE_BOTTOM = 664 + STUDIO_OY;
 export const PLAYROOM_LEFT = OFFICE_RIGHT;
 export const PLAYROOM_RIGHT = OFFICE_RIGHT + 280;
-export const PLAYROOM_TOP = OFFICE_TOP + 30;
-export const PLAYROOM_BOTTOM = OFFICE_BOTTOM - 54;
-export const UNO_TABLE_POS = { x: PLAYROOM_LEFT + 132, y: PLAYROOM_TOP + 112 } as const;
-export const TTT_TABLE_POS = { x: PLAYROOM_LEFT + 132, y: PLAYROOM_BOTTOM - 104 } as const;
+export const PLAYROOM_TOP = OFFICE_TOP + 60;
+export const PLAYROOM_BOTTOM = OFFICE_BOTTOM - 74;
+export const UNO_TABLE_POS = { x: PLAYROOM_LEFT + 132, y: PLAYROOM_TOP + 124 } as const;
+export const TTT_TABLE_POS = { x: PLAYROOM_LEFT + 132, y: PLAYROOM_BOTTOM - 114 } as const;
 export const WALL_TOP = 64;
 export const WALL_THICKNESS = 48;
 export const AVATAR_RADIUS = 15;
@@ -350,10 +350,10 @@ export function getGroundElevation(wx: number, wy: number): number {
   }
   // Raised wooden porch deck right outside the south studio doorway
   if (
-    wx >= 760 + STUDIO_OX &&
-    wx <= 1040 + STUDIO_OX &&
+    wx >= 740 + STUDIO_OX &&
+    wx <= 1060 + STUDIO_OX &&
     wy > OFFICE_BOTTOM &&
-    wy <= 658 + STUDIO_OY
+    wy <= 728 + STUDIO_OY
   ) {
     return PORCH_FLOOR_Y;
   }
@@ -361,8 +361,8 @@ export function getGroundElevation(wx: number, wy: number): number {
   return humpY > 0 ? GROUND_Y + humpY : GROUND_Y;
 }
 
-export const STUDIO_LOUNGE_SEAT = { x: 1304 + STUDIO_OX, y: 478 + STUDIO_OY } as const;
-export const STUDIO_LOUNGE_UNSEAT = { x: 1304 + STUDIO_OX, y: 516 + STUDIO_OY } as const;
+export const STUDIO_LOUNGE_SEAT = { x: 1434 + STUDIO_OX, y: 548 + STUDIO_OY } as const;
+export const STUDIO_LOUNGE_UNSEAT = { x: 1434 + STUDIO_OX, y: 586 + STUDIO_OY } as const;
 
 export {
   OUTER_LAMP_COORDS,

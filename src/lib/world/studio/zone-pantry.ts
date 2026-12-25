@@ -38,31 +38,31 @@ export function buildPantryZone(
     new three.BoxGeometry(5.55, 0.022, 3.04),
     new three.MeshLambertMaterial({ color: "#F1E9DC" }),
   );
-  pantryTile.position.set(to3dX(495), fY + 0.011, to3dZ(529));
+  pantryTile.position.set(to3dX(375), fY + 0.011, to3dZ(599));
   pantryTile.receiveShadow = true;
   parent.add(pantryTile);
 
   const cabinetMat = new three.MeshLambertMaterial({ color: "#6FA58F" });
 
-  // West counter leg (x: 384..444, y: 476..588) — flush against West Wall
+  // West counter leg (x: 264..324, y: 546..658) — flush against West Wall
   const westCab = new three.Mesh(new three.BoxGeometry(1.42, 0.9, 2.74), cabinetMat);
-  westCab.position.set(to3dX(414), fY + 0.45, to3dZ(532));
+  westCab.position.set(to3dX(294), fY + 0.45, to3dZ(602));
   westCab.castShadow = true;
   westCab.receiveShadow = true;
   parent.add(westCab);
   const westTop = new three.Mesh(new three.BoxGeometry(1.5, 0.1, 2.8), counterTopMat);
-  westTop.position.set(to3dX(414), fY + 0.95, to3dZ(532));
+  westTop.position.set(to3dX(294), fY + 0.95, to3dZ(602));
   westTop.castShadow = true;
   parent.add(westTop);
 
-  // South counter leg (x: 444..558, y: 530..588) — flush against South cutaway rail
+  // South counter leg (x: 324..438, y: 600..658) — flush against South cutaway rail
   const southCab = new three.Mesh(new three.BoxGeometry(2.85, 0.9, 1.38), cabinetMat);
-  southCab.position.set(to3dX(501), fY + 0.45, to3dZ(559));
+  southCab.position.set(to3dX(381), fY + 0.45, to3dZ(629));
   southCab.castShadow = true;
   southCab.receiveShadow = true;
   parent.add(southCab);
   const southTop = new three.Mesh(new three.BoxGeometry(2.92, 0.1, 1.46), counterTopMat);
-  southTop.position.set(to3dX(501), fY + 0.95, to3dZ(559));
+  southTop.position.set(to3dX(381), fY + 0.95, to3dZ(629));
   southTop.castShadow = true;
   parent.add(southTop);
 
@@ -71,15 +71,15 @@ export function buildPantryZone(
     new three.BoxGeometry(0.92, 0.72, 0.06),
     new three.MeshLambertMaterial({ color: "#F8FAFC" }),
   );
-  fridgeDoor.position.set(to3dX(486), fY + 0.44, to3dZ(531));
+  fridgeDoor.position.set(to3dX(366), fY + 0.44, to3dZ(601));
   parent.add(fridgeDoor);
   const fridgeHandle = new three.Mesh(new three.BoxGeometry(0.04, 0.28, 0.06), mats.chromeMat);
-  fridgeHandle.position.set(to3dX(471), fY + 0.5, to3dZ(529));
+  fridgeHandle.position.set(to3dX(351), fY + 0.5, to3dZ(599));
   parent.add(fridgeHandle);
 
   // 2-Group Commercial Espresso Machine mounted on West counter facing EAST (+x)
-  const espX = to3dX(414);
-  const espZ = to3dZ(514);
+  const espX = to3dX(294);
+  const espZ = to3dZ(584);
   const espGroup = new three.Group();
   espGroup.position.set(espX, fY + 1.0, espZ);
   espGroup.rotation.y = Math.PI / 2;
@@ -127,24 +127,24 @@ export function buildPantryZone(
 
   // Pastel mugs & coffee bean canister on South counter top
   for (const [mx, col] of [
-    [to3dX(466), "#FDE047"],
-    [to3dX(482), "#7DD3FC"],
-    [to3dX(498), "#FB7185"],
+    [to3dX(346), "#FDE047"],
+    [to3dX(362), "#7DD3FC"],
+    [to3dX(378), "#FB7185"],
   ] as const) {
     const mug = new three.Mesh(mugGeo, new three.MeshLambertMaterial({ color: col }));
-    mug.position.set(mx, fY + 1.08, to3dZ(556));
+    mug.position.set(mx, fY + 1.08, to3dZ(626));
     parent.add(mug);
   }
   const beanJar = new three.Mesh(
     new three.CylinderGeometry(0.11, 0.11, 0.24, 10),
     new three.MeshLambertMaterial({ color: "#6F4E37" }),
   );
-  beanJar.position.set(to3dX(526), fY + 1.12, to3dZ(556));
+  beanJar.position.set(to3dX(406), fY + 1.12, to3dZ(626));
   balancedDetailGroup.add(beanJar);
 
-  // Hot/Cold Water Dispenser at right end of Pantry (x: 562..598, y: 559) facing North
-  const coolerX = to3dX(580);
-  const coolerZ = to3dZ(559);
+  // Hot/Cold Water Dispenser at right end of Pantry (x: 442..478, y: 629) facing North
+  const coolerX = to3dX(460);
+  const coolerZ = to3dZ(629);
   const coolerBase = new three.Mesh(
     new three.BoxGeometry(0.7, 0.96, 0.7),
     new three.MeshLambertMaterial({ color: "#FFFDF9" }),
@@ -175,9 +175,9 @@ export function buildPantryZone(
     5.4,
     2.0,
     2.9,
-    to3dX(495),
+    to3dX(375),
     fY + 1.0,
-    to3dZ(532),
+    to3dZ(602),
   );
   parent.add(coffeeProxy);
   interactables.push(coffeeProxy);

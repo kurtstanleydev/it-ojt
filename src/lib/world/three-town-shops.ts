@@ -9,7 +9,10 @@ import {
   type ShopBuildContext,
 } from "@/lib/world/exteriors/shop-exterior-kit";
 import { buildStarsbakExterior } from "@/lib/world/exteriors/starsbak-exterior";
+import { SHOP_CENTERS } from "@/lib/world/layout/layout-anchors";
+import { to3dX, to3dZ } from "@/lib/world/studio/room-types";
 import { createHitProxyKit } from "@/lib/world/three-utils";
+import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 export interface ThreeTownShopsHandles {
   interactables: THREE.Object3D[];
@@ -19,6 +22,7 @@ export interface ThreeTownShopsHandles {
   gymFanBlades: THREE.Object3D[];
   balancedDetailGroup: THREE.Group;
   highDetailGroup: THREE.Group;
+  updateDistanceLod: (playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) => void;
 }
 
 /**
@@ -81,38 +85,66 @@ export function buildThreeTownShops(
     },
   };
 
-  buildJabiliExterior(ctx);
-  buildStarsbakExterior(ctx);
-  buildSevenEvelynExterior(ctx);
-  buildMobyGymExterior(ctx);
-
   const liveRoots = new Set<THREE.Object3D>([
     balancedDetailGroup,
     highDetailGroup,
-    ...mascotBees,
-    ...gymFanBlades,
-    ...interactables,
   ]);
-  const liveMaterials = new Set<THREE.Material>([
-    ...shopWindowMats,
-    ...shopGlowPoolMats,
-  ]);
-  const shopOpt = {
+  const liveMaterials = new Set<THREE.Material>();
+
+  const shopGroups: Array<{ group: THREE.Group; cx: number; cz: number }> = [];
+  const buildMountedShop = (
+    center: { x: number; y: number },
+    builder: (shopCtx: ShopBuildContext) => void,
+  ) => {
+    const group = new three.Group();
+    shopsRoot.add(group);
+    builder({ ...ctx, parent: group });
+    for (const b of mascotBees) liveRoots.add(b);
+    for (const f of gymFanBlades) liveRoots.add(f);
+    for (const i of interactables) liveRoots.add(i);
+    for (const m of shopWindowMats) liveMaterials.add(m);
+    for (const m of shopGlowPoolMats) liveMaterials.add(m);
+    optimizeStaticSubtree(three, group, {
+      liveRoots,
+      liveMaterials,
+      chunkSize: 48,
+      disposeReplaced: true,
+      ownerRootForDispose: group,
+    });
+    shopGroups.push({ group, cx: to3dX(center.x), cz: to3dZ(center.y) });
+  };
+
+  buildMountedShop(SHOP_CENTERS.jabili, buildJabiliExterior);
+  buildMountedShop(SHOP_CENTERS.starsbak, buildStarsbakExterior);
+  buildMountedShop(SHOP_CENTERS["seven-evelyn"], buildSevenEvelynExterior);
+  buildMountedShop(SHOP_CENTERS.gym, buildMobyGymExterior);
+
+  const detailOpt = {
     liveRoots,
     liveMaterials,
     chunkSize: 48,
     disposeReplaced: true,
     ownerRootForDispose: shopsRoot,
+    keepRootDynamic: true,
   };
-  optimizeStaticSubtree(three, shopsRoot, shopOpt);
-  optimizeStaticSubtree(three, balancedDetailGroup, { ...shopOpt, keepRootDynamic: true });
-  optimizeStaticSubtree(three, highDetailGroup, { ...shopOpt, keepRootDynamic: true });
+  optimizeStaticSubtree(three, balancedDetailGroup, detailOpt);
+  optimizeStaticSubtree(three, highDetailGroup, detailOpt);
   // Collapse Jabili mascot bee (~30 parts -> 2-3 draws) & gym rooftop fan blades (2 -> 1 draw) while keeping pivots dynamic!
   for (const bee of mascotBees) {
     optimizeStaticSubtree(three, bee, { keepRootDynamic: true, disposeReplaced: true, ownerRootForDispose: shopsRoot });
   }
   for (const fan of gymFanBlades) {
     optimizeStaticSubtree(three, fan, { keepRootDynamic: true, disposeReplaced: true, ownerRootForDispose: shopsRoot });
+  }
+
+  function updateDistanceLod(playerX3d: number, playerZ3d: number, quality: WorldGraphicsQuality) {
+    const maxDist = quality === "potato" ? 56 : quality === "eco" ? 70 : quality === "balanced" ? 90 : 120;
+    const maxSq = maxDist * maxDist;
+    for (const s of shopGroups) {
+      const dx = playerX3d - s.cx;
+      const dz = playerZ3d - s.cz;
+      s.group.visible = dx * dx + dz * dz <= maxSq;
+    }
   }
 
   return {
@@ -123,5 +155,6 @@ export function buildThreeTownShops(
     gymFanBlades,
     balancedDetailGroup,
     highDetailGroup,
+    updateDistanceLod,
   };
 }

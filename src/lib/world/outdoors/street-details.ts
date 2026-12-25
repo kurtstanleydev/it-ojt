@@ -37,10 +37,10 @@ export function buildStreetDetails(
 
   // Wooden Front Porch
   const porch = new three.Mesh(
-    new three.BoxGeometry(7.1, PORCH_FLOOR_Y, 1.75),
+    new three.BoxGeometry(8.0, PORCH_FLOOR_Y, 1.85),
     new three.MeshLambertMaterial({ color: "#C89362" }),
   );
-  porch.position.set(to3dX(900 + STUDIO_OX), PORCH_FLOOR_Y * 0.5, to3dZ(626 + STUDIO_OY));
+  porch.position.set(to3dX(900 + STUDIO_OX), PORCH_FLOOR_Y * 0.5, to3dZ(696 + STUDIO_OY));
   porch.receiveShadow = true;
   porch.userData.isFloor = true;
   parent.add(porch);
@@ -104,8 +104,8 @@ export function buildStreetDetails(
   parent.add(benchesGroup);
   optimizeStaticSubtree(three, benchesGroup, { disposeReplaced: false });
 
-  const mailboxX = to3dX(1042 + STUDIO_OX);
-  const mailboxZ = to3dZ(634 + STUDIO_OY);
+  const mailboxX = to3dX(1054 + STUDIO_OX);
+  const mailboxZ = to3dZ(704 + STUDIO_OY);
   const mailbox = new three.Group();
   mailbox.position.set(mailboxX, 0, mailboxZ);
   // Sculpted pedestal collar plinth, post, decorative corbel bracket, mail door & pull knob

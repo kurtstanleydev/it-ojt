@@ -71,7 +71,7 @@ export function buildRoomDecor(
   interactables.push(wbProxy);
 
   // West Wall Feature 2: Open Multi-Shelf Wooden Tech Bookcase + Dual-Antenna Wi-Fi 6 Router (y = 374)
-  const shelfX = sX(396);
+  const shelfX = sX(276);
   const shelfZ = sZ(374);
   const shelfBack = new three.Mesh(new three.BoxGeometry(0.06, 1.9, 1.56), darkWoodMat);
   shelfBack.position.set(shelfX - 0.24, fY + 0.95, shelfZ);
@@ -132,26 +132,26 @@ export function buildRoomDecor(
     new three.CylinderGeometry(0.06, 0.075, 1.48, 8),
     woodTrimMat,
   );
-  porchSignPost.position.set(sX(744), 0.74, southZ + 0.52);
+  porchSignPost.position.set(sX(728), 0.74, southZ + 0.52);
   porchSignPost.castShadow = true;
   parent.add(porchSignPost);
   const porchSignBoard = makeBatchableSignBox(
     three, 1.76, 0.66, 0.09, studioSignTex, woodTrimMat, 0.08, true,
   );
-  porchSignBoard.position.set(sX(744), 1.4, southZ + 0.52);
+  porchSignBoard.position.set(sX(728), 1.4, southZ + 0.52);
   parent.add(porchSignBoard);
 
-  // Welcome Doormat + Doorway Umbrella Stand (778, 574) + Sculpted Multi-Frond Studio Potted Plants
+  // Welcome Doormat + Doorway Umbrella Stand (762, 644) + Sculpted Multi-Frond Studio Potted Plants
   const doormat = new three.Mesh(
-    new three.BoxGeometry(2.65, 0.026, 1.05),
+    new three.BoxGeometry(3.2, 0.026, 1.15),
     new three.MeshLambertMaterial({ color: "#C68B59" }),
   );
   doormat.position.set(sX(900), fY + 0.013, southZ - 0.36);
   doormat.receiveShadow = true;
   parent.add(doormat);
 
-  const umbX = sX(778);
-  const umbZ = sZ(574);
+  const umbX = sX(762);
+  const umbZ = sZ(644);
   const umbStand = new three.Mesh(
     new three.CylinderGeometry(0.18, 0.15, 0.56, 12),
     darkWoodMat,
@@ -186,9 +186,9 @@ export function buildRoomDecor(
   const plantBrightMat = new three.MeshLambertMaterial({ color: "#5CC265" });
   const plantDeepMat = new three.MeshLambertMaterial({ color: "#2D7A3B" });
   for (const [px, pz] of [
-    [sX(414), sZ(142)],
-    [sX(1386), sZ(418)],
-    [sX(1184), sZ(562)],
+    [sX(294), sZ(72)],
+    [sX(1516), sZ(488)],
+    [sX(1314), sZ(632)],
   ] as const) {
     const pot = new three.Mesh(potGeo, terracottaMat);
     pot.position.set(px, fY, pz);
@@ -229,9 +229,9 @@ export function buildRoomDecor(
   const sconceBulbGeo = new three.SphereGeometry(0.078, 9, 7);
   const sconceBracketGeo = new three.BoxGeometry(0.08, 0.08, 0.14);
   const studioPoolCenters = [
-    [sX(876), sZ(224)],
-    [sX(699), sZ(365)],
-    [sX(1053), sZ(365)],
+    [sX(876), sZ(206)],
+    [sX(624), sZ(384)],
+    [sX(1128), sZ(384)],
   ] as const;
   const poolCoords = [
     ...studioPoolCenters,
@@ -256,11 +256,11 @@ export function buildRoomDecor(
 
   // Wall-mounted terracotta & brass sconces on North & West walls (100% open diorama sightline!)
   const wallSconces: ReadonlyArray<readonly [number, number, number, number]> = [
-    [sX(612), northZ + 0.12, 0, 0.05],
-    [sX(792), northZ + 0.12, 0, 0.05],
-    [sX(962), northZ + 0.12, 0, 0.05],
-    [sX(1148), northZ + 0.12, 0, 0.05],
-    [westX + 0.14, sZ(162), Math.PI * 0.5, 0],
+    [sX(544), northZ + 0.12, 0, 0.05],
+    [sX(724), northZ + 0.12, 0, 0.05],
+    [sX(1028), northZ + 0.12, 0, 0.05],
+    [sX(1210), northZ + 0.12, 0, 0.05],
+    [westX + 0.14, sZ(140), Math.PI * 0.5, 0],
     [westX + 0.14, sZ(312), Math.PI * 0.5, 0],
   ];
   for (const [sx, sz, rotY, zOut] of wallSconces) {
@@ -357,9 +357,9 @@ export function buildRoomDecor(
   parent.add(expProxy);
   interactables.push(expProxy);
 
-  // 6. Wall Clock mounted cleanly on Pillar 4 above the East Server Rack (x = 1392)
+  // 6. Wall Clock mounted cleanly on Pillar 4 above the East Server Rack (x = 1522)
   const clockGroup = new three.Group();
-  clockGroup.position.set(sX(1392), fY + 2.42, northZ + 0.14);
+  clockGroup.position.set(sX(1522), fY + 2.42, northZ + 0.14);
   const clockRim = new three.Mesh(new three.CylinderGeometry(0.44, 0.44, 0.08, 24), woodTrimMat);
   clockRim.rotation.x = Math.PI / 2;
   clockGroup.add(clockRim);

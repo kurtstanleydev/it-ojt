@@ -283,10 +283,12 @@ export function scoreDeviceGraphicsCapabilities(
   if (score < 36) {
     return {
       quality: "potato",
-      fpsCap: 30,
+      fpsCap: signals.isCompactTouch ? 30 : 60,
       score,
       gpuLabel,
-      reason: "Low-spec hardware detected — Potato Mode for smooth play",
+      reason: signals.isCompactTouch
+        ? "Low-spec mobile detected — Potato Mode for smooth play"
+        : "Low-spec hardware detected — Potato Mode for smooth 60 FPS",
       isSoftwareRenderer: false,
     };
   }

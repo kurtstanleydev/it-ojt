@@ -154,7 +154,7 @@ export function buildTownPlaza(
     { x1: 3075, z1: 190, x2: 3600, z2: 866 },
     { x1: 3010, z1: 866, x2: 3510, z2: ROAD_LANES.northRingTop },
     // Studio Front Entry Walk connecting porch to North City Blvd crosswalk
-    { x1: 1490, z1: 718, x2: 1710, z2: ROAD_LANES.northRingTop },
+    { x1: 1475, z1: 774, x2: 1725, z2: ROAD_LANES.northRingTop },
     // Piso WiFi, Staff Parking, Ilocos Empanada Cart & Aling Nena's Sari-Sari Store cobblestone sidewalk aprons
     { x1: 354, z1: 774, x2: 482, z2: 866 },
     { x1: 690, z1: 720, x2: 870, z2: 866 },

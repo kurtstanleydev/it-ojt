@@ -62,9 +62,9 @@ function initEngineShell(options: StartThreeOfficeEngineOptions) {
   const initDpr = window.devicePixelRatio || 1;
   const initPixelRatio = computeEffectivePixelRatio(initQuality, initDpr, 1.0);
 
-  // Keep crisp hardware MSAA on desktop Balanced/High (even at 125%-150% Windows DPI scaling where pixelRatio is capped to 1.0-1.25x); skip only on Potato/Eco & compact touch.
+  // Keep hardware 4x MSAA on dedicated-GPU High tier only; Balanced/Eco/Potato render crisp native res without 4x fill-rate stalls on iGPUs.
   const renderer = new three.WebGLRenderer({
-    antialias: !initLow && !isCompactDevice,
+    antialias: initQuality === "high" && !isCompactDevice,
     stencil: false,
     powerPreference: initPotato ? "low-power" : "high-performance",
   });
@@ -149,6 +149,7 @@ function finalizeThreeOfficeEngine(
   const initX3 = to3dX(ctx.selfAvatar.x);
   const initZ3 = to3dZ(ctx.selfAvatar.y);
   outdoors.updateInitialLod(initX3, initZ3, initialState.renderSettings.quality);
+  shops.updateDistanceLod(initX3, initZ3, initialState.renderSettings.quality);
   ctx.townNpcs.initVisibility(initX3, initZ3, initialState.renderSettings.quality);
 
   const handle = createWorld3DHandle(ctx);
@@ -314,7 +315,7 @@ function finalizeThreeOfficeEngine(
     }
 
     ctx.frameCounter += 1;
-    if (!isWarming && (!isPotatoQuality(ctx.activeQuality) || ctx.frameCounter % 2 === 0)) {
+    if (!isWarming && (ctx.activeQuality === "high" || ctx.frameCounter % 2 === 0)) {
       ctx.projector.sync(
         ctx.three,
         ctx.camera,

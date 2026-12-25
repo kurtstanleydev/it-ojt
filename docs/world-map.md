@@ -22,7 +22,7 @@
 - `avatar-accessories.ts` (357L) — buildAvatarAccessory
 - `control-settings.ts` (144L) — WORLD_CONTROLS_STORAGE_KEY, DEFAULT_WORLD_CONTROL_SETTINGS, DEFAULT_CONTROL_SLOT_POSITIONS
 - `game-feel.ts` (93L) — triggerWorldHaptic, createInputBuffer
-- `graphics-profile.ts` ([!496L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
+- `graphics-profile.ts` ([!498L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
 - `gym-minigames.ts` (28L)
 - `hitboxes.ts` (329L) — aabbFromRect, aabbFromCenter, circleHitbox
 - `label-projector.ts` (267L) — WorldLabelProjector
@@ -44,7 +44,7 @@
 - `test-helpers.ts` (30L) — stubWorldCanvasDocument, findNonFiniteIndex, countVisibleDrawCalls
 - `three-avatar.ts` (138L) — createThreeAvatarRig
 - `three-desks.ts` (190L) — buildThreeDesks
-- `three-engine.ts` ([!479L]) — startThreeOfficeEngine, startThreeOfficeEngineAsync
+- `three-engine.ts` ([!480L]) — startThreeOfficeEngine, startThreeOfficeEngineAsync
 - `three-graphics.ts` (288L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
 - `three-interior-textures.ts` (19L)
 - `three-outdoors.ts` (327L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
@@ -52,7 +52,7 @@
 - `three-shop-interiors.ts` (133L) — getInteriorStationDistance, preloadShopInterior, loadShopInterior
 - `three-showcase-props.ts` (399L) — buildShowcaseProp
 - `three-textures.ts` (57L)
-- `three-town-shops.ts` (127L) — buildThreeTownShops
+- `three-town-shops.ts` (160L) — buildThreeTownShops
 - `three-utils.ts` (201L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
 - `types.ts` ([!487L]) — t:WorldSkyMood, t:ResolvedSkyPhase
@@ -115,12 +115,12 @@
 - `engine/engine-context.ts` (361L) — createInitialEngineContext
 - `engine/engine-fps-input.ts` (148L) — attachFpsInputs
 - `engine/engine-fps.ts` ([!497L]) — createFpsEngineRuntime, startFpsMatch, stopFpsMatch
-- `engine/engine-frame-avatars.ts` ([!498L]) — stepAvatarsAndAmbient
+- `engine/engine-frame-avatars.ts` ([!499L]) — stepAvatarsAndAmbient
 - `engine/engine-frame-camera.ts` ([!498L]) — stepCamera
 - `engine/engine-frame-sim.ts` ([!497L]) — stepSimulation
 - `engine/engine-handle.ts` ([!499L]) — createWorld3DHandle, updateEngineState, destroyEngine
 - `engine/engine-input.ts` ([!483L]) — isEditableElement, clearTransientInputs, attachEngineInputs
-- `engine/engine-lighting.ts` (396L) — applyRenderQuality, applyInteriorLighting, teardownInterior
+- `engine/engine-lighting.ts` (402L) — applyRenderQuality, applyInteriorLighting, teardownInterior
 - `engine/engine-moto-montage.ts` (261L) — startMotoMontage, stopMotoMontage, toggleMotoMontage
 - `engine/engine-path-trail.ts` (178L) — createPathTrailAndRipple, clearPathTrail, cancelWalkTargets
 - `engine/engine-props.ts` ([!468L]) — getOrCreateRig, endShowcase, clearWorkoutHandProps
@@ -232,7 +232,7 @@
 - `outdoors/district-basketball-fx.ts` ([!469L]) — createCourtTexture, createBasketballTexture, buildBasketballCourtFx
 - `outdoors/district-basketball-team.ts` (426L) — buildBasketballTeamPool
 - `outdoors/district-basketball.ts` ([!478L]) — buildBasketballDistrict
-- `outdoors/district-campus-waterfront.ts` (418L) — buildCampusAndWaterfrontDistrict
+- `outdoors/district-campus-waterfront.ts` (408L) — buildCampusAndWaterfrontDistrict
 - `outdoors/district-jeepney.ts` (312L) — buildJeepneyDistrict
 - `outdoors/district-shared.ts` (86L) — createDistrictMaterials, createMiniSignTexture
 - `outdoors/filipino-acnh-anchors.ts` (115L) — PH_STREET_SIGN_SPECS, SARI_SARI_POS, BAYSIDE_SHED_POS

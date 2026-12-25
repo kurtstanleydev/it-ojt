@@ -55,9 +55,9 @@ export const TAHO_CART_POS = { x: 1262, y: 1378 } as const;
 export const EMPANADA_CART_POS = { x: 2320, y: 794 } as const;
 
 export const PHILIPPINE_BLOSSOM_TREES: readonly TropicalBlossomTreeSpec[] = [
-  // Studio front campus focal blossom accents
-  { x: 1035, y: 756, scale: 0.94, kind: "mango" },
-  { x: 2165, y: 756, scale: 0.94, kind: "narra" },
+  // Studio front campus focal blossom accents (clear of widened front picket fence at y=766!)
+  { x: 995, y: 824, scale: 0.94, kind: "mango" },
+  { x: 2215, y: 824, scale: 0.94, kind: "narra" },
   // Flanking Campfire Park north corners
   { x: 1406, y: 1922, scale: 0.88, kind: "banaba" },
   { x: 1794, y: 1922, scale: 0.88, kind: "narra" },

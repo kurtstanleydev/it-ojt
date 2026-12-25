@@ -454,6 +454,7 @@ export function stepAvatarsAndAmbient(
         updatePandesalSpatialAudioTick(ctx, playerWorldX, playerWorldZ, listenerYaw);
       }
       if (!inCourtMatch) {
+        if (ctx.frameCounter % 10 === 0) shops.updateDistanceLod(playerWorldX, playerWorldZ, ctx.activeQuality);
         ctx.townNpcs.animate(nowSec, dt, wallNowMs, reducedMotion, drama, playerWorldX, playerWorldZ, ctx.activeQuality, ctx.currentSky.phase);
       }
     }

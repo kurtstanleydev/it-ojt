@@ -94,33 +94,33 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
   const bSc = SHOP_EXTERIOR_SCALES.starsbak;
 
   const hitboxes: WorldHitbox[] = [
-    // OJT Studio Cottage exterior walls & wide central south doorway (x: 1500..1700)
-    // + East Studio archway into the attached Playroom Wing (y: 340..465 open!)
+    // OJT Studio Cottage exterior walls & wide central south doorway (x: 1475..1725)
+    // + East Studio archway into the attached Playroom Wing (y: 330..480 open!)
     aabbFromRect(OFFICE_LEFT - 12, OFFICE_TOP - 16, OFFICE_RIGHT - OFFICE_LEFT + 24, 18),
     aabbFromRect(OFFICE_LEFT - 14, OFFICE_TOP, 18, OFFICE_BOTTOM - OFFICE_TOP),
     aabbFromRect(OFFICE_RIGHT - 2, OFFICE_TOP, 16, PLAYROOM_ARCH_NORTH_Y - OFFICE_TOP),
     aabbFromRect(OFFICE_RIGHT - 2, PLAYROOM_ARCH_SOUTH_Y, 16, OFFICE_BOTTOM - PLAYROOM_ARCH_SOUTH_Y),
-    aabbFromRect(OFFICE_LEFT, OFFICE_BOTTOM - 6, 420, 16),
-    aabbFromRect(1000 + ox, OFFICE_BOTTOM - 6, OFFICE_RIGHT - (1000 + ox), 16),
+    aabbFromRect(OFFICE_LEFT, OFFICE_BOTTOM - 6, 775 + ox - OFFICE_LEFT, 16),
+    aabbFromRect(1025 + ox, OFFICE_BOTTOM - 6, OFFICE_RIGHT - (1025 + ox), 16),
     // Attached Playroom Wing 1:1 perimeter walls, UNO/TTT tables + chairs, arcade, beanbag & Studio credenza
     ...buildPlayroomHitboxes(),
     // Interior studio furniture (Server Room, Bookshelf, L-Shaped Pantry, Break Lounge, Plants, Umbrella Stand)
-    aabbFromRect(1224 + ox, 114 + oy, 190, 148),
-    aabbFromRect(384 + ox, 342 + oy, 26, 64),
-    aabbFromRect(384 + ox, 476 + oy, 60, 112),
-    aabbFromRect(444 + ox, 530 + oy, 156, 58),
-    aabbFromRect(1230 + ox, 454 + oy, 148, 38),
-    aabbFromRect(1254 + ox, 540 + oy, 100, 32),
-    circleHitbox(1394 + ox, 468 + oy, 10),
-    circleHitbox(414 + ox, 142 + oy, 12),
-    circleHitbox(1386 + ox, 418 + oy, 12),
-    circleHitbox(1184 + ox, 562 + oy, 12),
-    circleHitbox(778 + ox, 574 + oy, 9),
+    aabbFromRect(1354 + ox, 44 + oy, 190, 148),
+    aabbFromRect(264 + ox, 342 + oy, 26, 64),
+    aabbFromRect(264 + ox, 546 + oy, 60, 112),
+    aabbFromRect(324 + ox, 600 + oy, 156, 58),
+    aabbFromRect(1360 + ox, 524 + oy, 148, 38),
+    aabbFromRect(1384 + ox, 610 + oy, 100, 32),
+    circleHitbox(1524 + ox, 538 + oy, 10),
+    circleHitbox(294 + ox, 72 + oy, 12),
+    circleHitbox(1516 + ox, 488 + oy, 12),
+    circleHitbox(1314 + ox, 632 + oy, 12),
+    circleHitbox(762 + ox, 644 + oy, 9),
     // Studio Porch Signboard, Studio Mailbox & White Garden Picket Fences
-    aabbFromCenter(744 + ox, 615 + oy, 70, 12),
-    circleHitbox(1042 + ox, 634 + oy, 14),
-    aabbFromRect(412 + ox, 630 + oy, 286, 12),
-    aabbFromRect(1102 + ox, 630 + oy, 286, 12),
+    aabbFromCenter(728 + ox, 685 + oy, 70, 12),
+    circleHitbox(1054 + ox, 704 + oy, 14),
+    aabbFromRect(300 + ox, 700 + oy, 380, 12),
+    aabbFromRect(1120 + ox, 700 + oy, 380, 12),
     // Central Grand Plaza Benches, Town Signpost, Circular Wishing Pond & Campfire Pit/Stumps/Log Bench + 4 Lantern Posts
     aabbFromCenter(WISHING_POND_POS.x - 185, WISHING_POND_POS.y, 24, 72),
     aabbFromCenter(WISHING_POND_POS.x + 185, WISHING_POND_POS.y, 24, 72),
@@ -164,8 +164,8 @@ export function buildWorldHitboxes(desks: readonly WorldDeskSlot[]): WorldHitbox
     aabbFromCenter(2810, 718, 34, 20),
     aabbFromCenter(640, 740, 48, 20),
     aabbFromCenter(920, 740, 48, 20),
-    aabbFromCenter(852 + ox, 90 + oy, 34, 18),
-    aabbFromCenter(904 + ox, 90 + oy, 34, 18),
+    aabbFromCenter(852 + ox, 20 + oy, 34, 18),
+    aabbFromCenter(904 + ox, 20 + oy, 34, 18),
     // Roadside Municipal Fire Hydrants & Scenic Campus Grove Trees inside Walkable Perimeter
     circleHitbox(646, 1212, 8),
     circleHitbox(2554, 1212, 8),

@@ -94,49 +94,49 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     id: "corkboard",
     label: "Team Corkboard",
     shortHint: "Team Feed Updates",
-    rect: { x: 628 + STUDIO_OX, y: 18 + STUDIO_OY, w: 148, h: 74 },
-    interactPoint: { x: 702 + STUDIO_OX, y: 146 + STUDIO_OY },
+    rect: { x: 560 + STUDIO_OX, y: -52 + STUDIO_OY, w: 148, h: 74 },
+    interactPoint: { x: 634 + STUDIO_OX, y: 80 + STUDIO_OY },
   },
   {
     id: "whiteboard",
     label: "Standup & Reflection",
     shortHint: "Daily Standup & Weekly Log",
-    rect: { x: 382 + STUDIO_OX, y: 172 + STUDIO_OY, w: 48, h: 130 },
-    interactPoint: { x: 458 + STUDIO_OX, y: 237 + STUDIO_OY },
+    rect: { x: 262 + STUDIO_OX, y: 172 + STUDIO_OY, w: 48, h: 130 },
+    interactPoint: { x: 338 + STUDIO_OX, y: 237 + STUDIO_OY },
   },
   {
     id: "expedition",
     label: "486h Expedition Map",
     shortHint: "Team Journey",
-    rect: { x: 968 + STUDIO_OX, y: 18 + STUDIO_OY, w: 176, h: 74 },
-    interactPoint: { x: 1056 + STUDIO_OX, y: 146 + STUDIO_OY },
+    rect: { x: 1030 + STUDIO_OX, y: -52 + STUDIO_OY, w: 176, h: 74 },
+    interactPoint: { x: 1118 + STUDIO_OX, y: 80 + STUDIO_OY },
   },
   {
     id: "mailbox",
     label: "Studio Mailbox",
     shortHint: "Notifications & Approvals",
-    rect: { x: 1020 + STUDIO_OX, y: 616 + STUDIO_OY, w: 44, h: 36 },
-    interactPoint: { x: 1042 + STUDIO_OX, y: 676 + STUDIO_OY },
+    rect: { x: 1032 + STUDIO_OX, y: 686 + STUDIO_OY, w: 44, h: 36 },
+    interactPoint: { x: 1054 + STUDIO_OX, y: 746 + STUDIO_OY },
   },
   {
     id: "server-rack",
     label: "Server Room",
     shortHint: "Live Telemetry",
-    rect: { x: 1224 + STUDIO_OX, y: 114 + STUDIO_OY, w: 190, h: 148 },
-    interactPoint: { x: 1318 + STUDIO_OX, y: 290 + STUDIO_OY },
+    rect: { x: 1354 + STUDIO_OX, y: 44 + STUDIO_OY, w: 190, h: 148 },
+    interactPoint: { x: 1448 + STUDIO_OX, y: 220 + STUDIO_OY },
   },
   {
     id: "coffee-bar",
     label: "Office Pantry",
     shortHint: "Brew Espresso",
-    rect: { x: 386 + STUDIO_OX, y: 476 + STUDIO_OY, w: 214, h: 112 },
-    interactPoint: { x: 496 + STUDIO_OX, y: 496 + STUDIO_OY },
+    rect: { x: 266 + STUDIO_OX, y: 546 + STUDIO_OY, w: 214, h: 112 },
+    interactPoint: { x: 376 + STUDIO_OX, y: 566 + STUDIO_OY },
   },
   {
     id: "lounge",
     label: "Break Lounge",
     shortHint: "Sit & Chill",
-    rect: { x: 1214 + STUDIO_OX, y: 454 + STUDIO_OY, w: 194, h: 130 },
+    rect: { x: 1344 + STUDIO_OX, y: 524 + STUDIO_OY, w: 194, h: 130 },
     interactPoint: { x: STUDIO_LOUNGE_UNSEAT.x, y: STUDIO_LOUNGE_UNSEAT.y },
   },
   {
@@ -292,25 +292,25 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
   },
 ];
 
-// Organized 7-OJT studio formation (3-desk North Engineering Row + symmetric 2+2 Front Squad
-// Pods flanking a 108px central entrance promenade) plus 5 clean growth slots (#08-#12).
+// Spacious 7-OJT studio formation (wide 3-desk North Engineering Row + symmetric 2+2 Front Squad
+// Pods flanking a 230px central entrance promenade) plus 5 roomy growth slots (#08-#12).
 const DESK_POSITIONS: ReadonlyArray<{ x: number; y: number }> = [
-  // North Engineering Row (3 stations aligned with Corkboard, Center Window & Expedition Map)
-  { x: 651 + STUDIO_OX, y: 196 + STUDIO_OY },
-  { x: 819 + STUDIO_OX, y: 196 + STUDIO_OY },
-  { x: 987 + STUDIO_OX, y: 196 + STUDIO_OY },
+  // North Engineering Row (3 wide stations bilaterally symmetric around studioAxisX = 876 + STUDIO_OX)
+  { x: 599 + STUDIO_OX, y: 178 + STUDIO_OY },
+  { x: 819 + STUDIO_OX, y: 178 + STUDIO_OY },
+  { x: 1039 + STUDIO_OX, y: 178 + STUDIO_OY },
   // Front West Squad Pod (paired stations #04 & #05)
-  { x: 576 + STUDIO_OX, y: 338 + STUDIO_OY },
-  { x: 708 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 487 + STUDIO_OX, y: 356 + STUDIO_OY },
+  { x: 647 + STUDIO_OX, y: 356 + STUDIO_OY },
   // Front East Squad Pod (paired stations #06 & #07)
-  { x: 930 + STUDIO_OX, y: 338 + STUDIO_OY },
-  { x: 1062 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 991 + STUDIO_OX, y: 356 + STUDIO_OY },
+  { x: 1151 + STUDIO_OX, y: 356 + STUDIO_OY },
   // Growth expansion slots (#08-#12) if team exceeds 7 interns
-  { x: 502 + STUDIO_OX, y: 196 + STUDIO_OY },
-  { x: 640 + STUDIO_OX, y: 468 + STUDIO_OY },
-  { x: 1006 + STUDIO_OX, y: 468 + STUDIO_OY },
-  { x: 1212 + STUDIO_OX, y: 338 + STUDIO_OY },
-  { x: 432 + STUDIO_OX, y: 338 + STUDIO_OY },
+  { x: 388 + STUDIO_OX, y: 178 + STUDIO_OY },
+  { x: 580 + STUDIO_OX, y: 526 + STUDIO_OY },
+  { x: 1058 + STUDIO_OX, y: 526 + STUDIO_OY },
+  { x: 1326 + STUDIO_OX, y: 356 + STUDIO_OY },
+  { x: 320 + STUDIO_OX, y: 356 + STUDIO_OY },
 ];
 
 export const DESK_W = 114;

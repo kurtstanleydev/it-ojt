@@ -40,7 +40,7 @@ export function detectWorldSurface(
   if (
     inBox(wx, wy, OFFICE_LEFT, OFFICE_TOP, OFFICE_RIGHT, OFFICE_BOTTOM) ||
     inBox(wx, wy, PLAYROOM_LEFT, PLAYROOM_TOP, PLAYROOM_RIGHT, PLAYROOM_BOTTOM) ||
-    inBox(wx, wy, 750 + STUDIO_OX, 594 + STUDIO_OY, 1050 + STUDIO_OX, 668 + STUDIO_OY)
+    inBox(wx, wy, 740 + STUDIO_OX, 664 + STUDIO_OY, 1060 + STUDIO_OX, 738 + STUDIO_OY)
   ) {
     return "wood";
   }

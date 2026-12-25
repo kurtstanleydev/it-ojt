@@ -16,8 +16,8 @@ import {
 } from "@/lib/world/layout/layout-anchors";
 
 /** Open East Studio archway span connecting the OJT Studio and Playroom Wing. */
-export const PLAYROOM_ARCH_NORTH_Y = 340;
-export const PLAYROOM_ARCH_SOUTH_Y = 465;
+export const PLAYROOM_ARCH_NORTH_Y = 330;
+export const PLAYROOM_ARCH_SOUTH_Y = 480;
 
 /** Perimeter wall dimensions in world pixels (1m = 40px at SCALE_3D = 0.025). */
 export const PLAYROOM_NORTH_WALL_DEPTH = 12;
@@ -56,8 +56,8 @@ export const PLAYROOM_BEANBAG_RADIUS = 19;
 
 /** Relocated Studio IT Print & Supply Credenza tucked north of the Playroom archway. */
 export const STUDIO_CREDENZA_RECT = {
-  x: 1354 + STUDIO_OX,
-  y: 266 + STUDIO_OY,
+  x: 1484 + STUDIO_OX,
+  y: 206 + STUDIO_OY,
   w: 58,
   h: 46,
 } as const;

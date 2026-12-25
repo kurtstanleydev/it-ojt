@@ -49,14 +49,14 @@ export function applyRenderQuality(
     renderer.setPixelRatio(targetRatio);
     renderer.setSize(ctx.viewW, ctx.viewH, false);
   }
-  // Fold subtle rim fill into hemisphere light & keep rimLight off outdoors (eliminates 2nd DirectionalLight pass on every pixel!)
-  const keepLightsHidden = potato && ctx.bootedPotato;
+  // Eliminate 3 per-pixel PointLights across the entire island on Potato/Eco/Balanced (baked light pools already provide warm glow at 0 fragment cost!).
+  const enablePointLights = quality === "high";
   rimLight.visible = false;
   rimLight.intensity = 0;
-  room.studioLight.visible = !keepLightsHidden;
-  room.playroomLight.visible = !keepLightsHidden;
-  outdoors.campfireLight.visible = !keepLightsHidden;
-  if (potato) {
+  room.studioLight.visible = enablePointLights && room.studioLight.intensity > 0.01;
+  room.playroomLight.visible = enablePointLights && room.playroomLight.intensity > 0.01;
+  outdoors.campfireLight.visible = enablePointLights && outdoors.campfireLight.intensity > 0.01;
+  if (!enablePointLights) {
     room.studioLight.intensity = 0;
     room.playroomLight.intensity = 0;
     outdoors.campfireLight.intensity = 0;
@@ -83,9 +83,9 @@ export function applyRenderQuality(
   }
 
   // Match camera far plane tightly to fog horizon so far-side island geometry frustum-culls cleanly.
-  sceneFog.near = potato ? 46 : quality === "eco" ? 54 : quality === "high" ? 70 : 62;
-  sceneFog.far = potato ? 112 : quality === "eco" ? 136 : quality === "high" ? 192 : 162;
-  ctx.camera.far = potato ? 124 : quality === "eco" ? 150 : quality === "high" ? 210 : 178;
+  sceneFog.near = potato ? 40 : quality === "eco" ? 48 : quality === "high" ? 66 : 56;
+  sceneFog.far = potato ? 96 : quality === "eco" ? 116 : quality === "high" ? 184 : 144;
+  ctx.camera.far = potato ? 104 : quality === "eco" ? 126 : quality === "high" ? 198 : 156;
   ctx.camera.updateProjectionMatrix();
   outdoors.skyDome.scale.setScalar(ctx.camera.far * 0.98);
   const showBalancedDetails = !low;
@@ -210,12 +210,12 @@ function applyResolvedSkyPalette(
   sceneFog.color.set(sky.fogColor);
   const potato = isPotatoQuality(ctx.activeQuality);
   const low = isLowQuality(ctx.activeQuality);
-  // Subtle overcast rain & twilight atmospheric fog tuning without obscuring gameplay sightlines
-  const baseFogNear = potato ? 52 : ctx.activeQuality === "eco" ? 58 : ctx.activeQuality === "high" ? 74 : 66;
-  const baseFogFar = potato ? 205 : ctx.activeQuality === "eco" ? 245 : ctx.activeQuality === "high" ? 330 : 285;
+  // Keep fog far locked to camera far plane so distant chunks frustum-cull cleanly behind soft fog
+  const baseFogNear = potato ? 40 : ctx.activeQuality === "eco" ? 48 : ctx.activeQuality === "high" ? 66 : 56;
+  const baseFogFar = potato ? 96 : ctx.activeQuality === "eco" ? 116 : ctx.activeQuality === "high" ? 184 : 144;
   const phaseFogScale = sky.isNight ? 0.92 : sky.phase === "uwian" ? 0.95 : 1;
-  sceneFog.near = baseFogNear * phaseFogScale * (1 - wetness * 0.24);
-  sceneFog.far = baseFogFar * phaseFogScale * (1 - wetness * 0.22);
+  sceneFog.near = baseFogNear * phaseFogScale * (1 - wetness * 0.22);
+  sceneFog.far = baseFogFar * phaseFogScale * (1 - wetness * 0.2);
 
   renderer.toneMappingExposure = sky.exposure;
   ambientLight.color.set(sky.ambientColor);
@@ -233,23 +233,29 @@ function applyResolvedSkyPalette(
   rimLight.position.set(rim.position[0], rim.position[1], rim.position[2]);
   if (rebuildEnvAndShadows) {
     envCache.applyOutdoorSky(sky, !low, deferEnv);
-    sunLight.shadow.radius = ctx.activeQuality === "high" ? 1.5 : 1.0;
+    sunLight.shadow.radius = ctx.activeQuality === "high" ? 1.2 : 1.0;
     sunLight.shadow.bias = -0.0008;
     sunLight.shadow.normalBias = 0.045;
-    const shadowSpan = ctx.activeQuality === "high" ? 42 : 34;
+    const shadowSpan = ctx.activeQuality === "high" ? 36 : 28;
     sunLight.shadow.camera.left = -shadowSpan;
     sunLight.shadow.camera.right = shadowSpan;
     sunLight.shadow.camera.top = shadowSpan;
     sunLight.shadow.camera.bottom = -shadowSpan;
-    sunLight.shadow.camera.far = 148;
+    sunLight.shadow.camera.far = 140;
     sunLight.shadow.camera.updateProjectionMatrix();
   }
 
-  room.studioLight.intensity =
-    potato || sky.phase === "day" ? 0 : Math.max(0.55, sky.pendantIntensity * 2.2);
-  room.playroomLight.intensity =
-    potato || sky.phase === "day" ? 0 : Math.max(0.45, sky.pendantIntensity * 2.05);
-  if (potato) outdoors.campfireLight.intensity = 0;
+  const allowPointLights = ctx.activeQuality === "high" && sky.phase !== "day";
+  room.studioLight.intensity = allowPointLights ? Math.max(0.55, sky.pendantIntensity * 2.2) : 0;
+  room.studioLight.visible = allowPointLights;
+  room.playroomLight.intensity = allowPointLights ? Math.max(0.45, sky.pendantIntensity * 2.05) : 0;
+  room.playroomLight.visible = allowPointLights;
+  if (!allowPointLights) {
+    outdoors.campfireLight.intensity = 0;
+    outdoors.campfireLight.visible = false;
+  } else {
+    outdoors.campfireLight.visible = true;
+  }
   room.pendantPools.visible = sky.phase !== "day";
   room.pendantPools.material.opacity = sky.isNight
     ? (ctx.activeQuality === "high"
@@ -384,8 +390,8 @@ export function updateDynamicSunShadow(
   if (ctx.activeInterior || isLowQuality(ctx.activeQuality)) return;
   const dx = playerX3d - ctx.lastShadowAnchorX;
   const dz = playerZ3d - ctx.lastShadowAnchorZ;
-  if (dx * dx + dz * dz < 400) return;
-  if (nowMs - ctx.lastShadowBakeMs < 750) return;
+  if (dx * dx + dz * dz < 625) return;
+  if (nowMs - ctx.lastShadowBakeMs < 1100) return;
   const snapX = Math.round(playerX3d / 4) * 4;
   const snapZ = Math.round(playerZ3d / 4) * 4;
   ctx.lastShadowAnchorX = snapX;

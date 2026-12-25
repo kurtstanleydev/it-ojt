@@ -241,8 +241,8 @@ export function buildInstancedFoliage(
 
   // 5. Curated Landscaped Flower Beds (14 intentional garden clusters — zero scattered lawn spam!)
   const flowerSpots: ReadonlyArray<[number, number]> = [
-    // Studio Front Picket Garden (4)
-    [1270, 756], [1330, 766], [1870, 766], [1930, 756],
+    // Studio Front Picket Garden (4 — cleanly in front of widened fence at y=766)
+    [1240, 804], [1310, 814], [1890, 814], [1960, 804],
     // Wishing Plaza Corners (4)
     [1420, 1340], [1780, 1340], [1420, 1700], [1780, 1700],
     // Campfire Meadow (4)
@@ -371,8 +371,8 @@ export function buildInstancedFoliage(
 
   // 5b. White ACNH Garden Picket Fences + Coastal Perimeter Shrubs
   const fencePostXs = [
-    415, 455, 495, 535, 575, 615, 655, 695,
-    1105, 1145, 1185, 1225, 1265, 1305, 1345, 1385,
+    305, 352, 399, 446, 493, 540, 587, 634, 675,
+    1125, 1172, 1219, 1266, 1313, 1360, 1407, 1454, 1495,
   ].map((x) => x + STUDIO_OX);
   const whiteFenceMat = new three.MeshLambertMaterial({ color: "#FFFDF9" });
   const fencePostInst = new three.InstancedMesh(
@@ -382,7 +382,7 @@ export function buildInstancedFoliage(
   );
   fencePostInst.castShadow = true;
   fencePostXs.forEach((fx, idx) => {
-    dummy.position.set(to3dX(fx), 0.37, to3dZ(636 + STUDIO_OY));
+    dummy.position.set(to3dX(fx), 0.37, to3dZ(706 + STUDIO_OY));
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
@@ -391,18 +391,18 @@ export function buildInstancedFoliage(
   fencePostInst.instanceMatrix.needsUpdate = true;
 
   const fenceRailInst = new three.InstancedMesh(
-    new three.BoxGeometry(7.1, 0.09, 0.06),
+    new three.BoxGeometry(9.4, 0.09, 0.06),
     whiteFenceMat,
     4,
   );
   const railSpots: ReadonlyArray<[number, number]> = [
-    [to3dX(555 + STUDIO_OX), 0.24],
-    [to3dX(555 + STUDIO_OX), 0.54],
-    [to3dX(1245 + STUDIO_OX), 0.24],
-    [to3dX(1245 + STUDIO_OX), 0.54],
+    [to3dX(490 + STUDIO_OX), 0.24],
+    [to3dX(490 + STUDIO_OX), 0.54],
+    [to3dX(1310 + STUDIO_OX), 0.24],
+    [to3dX(1310 + STUDIO_OX), 0.54],
   ];
   railSpots.forEach(([rx, ry], idx) => {
-    dummy.position.set(rx, ry, to3dZ(636 + STUDIO_OY));
+    dummy.position.set(rx, ry, to3dZ(706 + STUDIO_OY));
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(1);
     dummy.updateMatrix();

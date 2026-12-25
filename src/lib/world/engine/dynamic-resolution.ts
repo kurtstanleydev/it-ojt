@@ -85,8 +85,8 @@ export function stepDrsController(
     return false;
   }
 
-  const lowThreshold = fpsCap <= 30 ? 23 : 42;
-  const highThreshold = fpsCap <= 30 ? 28 : 55;
+  const lowThreshold = fpsCap <= 30 ? 24 : 48;
+  const highThreshold = fpsCap <= 30 ? 29 : 56;
 
   if (fps > 0 && fps < lowThreshold) {
     state.lowStreak += fps < 24 ? 2 : 1;
@@ -94,7 +94,7 @@ export function stepDrsController(
     if (state.lowStreak >= 3 && state.stepIndex < DRS_SCALE_STEPS.length - 1) {
       state.stepIndex += 1;
       state.lowStreak = 0;
-      state.cooldownSec = 2.0;
+      state.cooldownSec = 1.8;
       return true;
     }
   } else if (fps >= highThreshold) {
