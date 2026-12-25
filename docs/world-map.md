@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (321 files)
+## `src/lib/world` (323 files)
 
 ### (root)
 - `avatar-accessories.ts` (357L) — buildAvatarAccessory
@@ -302,6 +302,10 @@
 - `outdoors/vehicle-traffic.ts` ([!495L]) — buildTownTraffic
 - `outdoors/weather-system.ts` (240L) — buildWeatherSystem
 
+### progression
+- `progression/world-progression-service.ts` (273L) — worldGrindPostSchema, parseWorldGrindProfile, getWorldGrindLeaderboard
+- `progression/world-progression.ts` (458L) — WORLD_CROWN_LABELS, SHIFT_BONUS_PESOS, SHIFT_BONUS_XP
+
 ### store
 - `store/catalog-index.ts` (31L) — STORE_CATALOG, getStoreCatalogItem, getCatalogByShop
 - `store/catalog-jabili.ts` (187L) — JABILI_HERO_IMAGE, JABILI_LOGO_IMAGE, JABILI_DRINK_UPGRADES
@@ -373,14 +377,15 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (121 files)
+## `src/components/world` (123 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
 - `use-store-shop-actions.ts` (386L) — useStoreShopActions
-- `use-world-actions.ts` (444L) — useWorldActions
+- `use-world-actions.ts` (453L) — useWorldActions
 - `use-world-control-settings.ts` (80L) — useWorldControlSettings
-- `use-world-extras.ts` (269L) — useWorldExtras
+- `use-world-extras.ts` (278L) — useWorldExtras
+- `use-world-progression.ts` (294L) — useWorldProgression
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
 - `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
@@ -405,8 +410,9 @@
 - `world-expedition-panel.tsx` (239L) — WorldExpeditionPanel
 - `world-game-launcher.tsx` (123L) — GameSettingRow, GameSegmentedControl, GameOpenInviteBanner
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
+- `world-grind-modal.tsx` ([!478L]) — WorldGrindWalletButton, WorldGrindToast, WorldGrindModal
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
-- `world-hud.tsx` ([!486L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
+- `world-hud.tsx` ([!498L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
 - `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
 - `world-jabili-customize-view.tsx` (340L) — JabiliCustomizeView
 - `world-jabili-menu-views.tsx` (278L) — JabiliWelcomeView, JabiliMenuView
@@ -477,7 +483,7 @@
 - `world-vehicle-hud.tsx` (425L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
-- `world-workspace.tsx` ([!495L]) — WorldWorkspace
+- `world-workspace.tsx` ([!498L]) — WorldWorkspace
 
 ### fps
 - `fps/fps-buy-menu.tsx` (366L) — FpsBuyMenu

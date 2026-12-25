@@ -15,6 +15,7 @@ import type { WorldShopActionPayload } from "@/components/world/world-shop-panel
 import type { BasketballMatchResult } from "@/lib/world/basketball/kuroko-types";
 import type { GymMinigameResult } from "@/lib/world/gym-minigames";
 import { isShopZoneId, type NearbyInteractable } from "@/lib/world/layout";
+import type { WorldGrindEventInput } from "@/lib/world/progression/world-progression";
 import {
   playCoffeeBrewSfx,
   playCoinSplashSfx,
@@ -67,6 +68,7 @@ interface UseWorldActionsOptions {
   broadcastCoffeeBrew: () => void;
   broadcastWish: (fortune: string) => void;
   logSelf: (kind: WorldActivityEntry["kind"], text: string) => void;
+  onGrindEvent?: (input: WorldGrindEventInput) => void;
 }
 
 const PH_STREET_INTERACTIONS: Partial<
@@ -177,6 +179,7 @@ export function useWorldActions(options: UseWorldActionsOptions) {
     broadcastCoffeeBrew,
     broadcastWish,
     logSelf,
+    onGrindEvent,
   } = options;
 
   const handleBasketballComplete = useCallback(
@@ -186,8 +189,13 @@ export function useWorldActions(options: UseWorldActionsOptions) {
       broadcastChat(result.speech);
       broadcastShopAction(result.activityText);
       logSelf("shop", result.activityText);
+      onGrindEvent?.({
+        activity: "basketball",
+        won: result.winner === "player",
+        performanceBonus: Math.min(40, result.perfects * 5 + result.makes * 2),
+      });
     },
-    [broadcastChat, broadcastEmote, broadcastShopAction, canvasHandleRef, logSelf],
+    [broadcastChat, broadcastEmote, broadcastShopAction, canvasHandleRef, logSelf, onGrindEvent],
   );
 
   const handleGymMinigameComplete = useCallback(
@@ -197,8 +205,9 @@ export function useWorldActions(options: UseWorldActionsOptions) {
       broadcastChat(result.speech);
       broadcastShopAction(result.activityText);
       logSelf("shop", result.activityText);
+      onGrindEvent?.({ activity: "gym", won: true });
     },
-    [broadcastChat, broadcastEmote, broadcastShopAction, canvasHandleRef, logSelf],
+    [broadcastChat, broadcastEmote, broadcastShopAction, canvasHandleRef, logSelf, onGrindEvent],
   );
 
   const handleTriggerEmote = useCallback(

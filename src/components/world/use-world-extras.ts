@@ -7,6 +7,7 @@ import type { WorldCanvasHandle } from "@/components/world/world-office-canvas";
 import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import { persistUserUiPreferences } from "@/lib/preferences/client";
 import type { RacquetLiveFrame, RacquetSport } from "@/lib/world/games/racquet-sim";
+import type { WorldGrindEventInput } from "@/lib/world/progression/world-progression";
 import { resolveWorldDeskStyle } from "@/lib/world/studio/desk-catalog";
 import type {
   WorldActivePanel,
@@ -38,9 +39,11 @@ interface UseWorldExtrasOptions {
     topic: string,
     handler: (payload: Record<string, unknown>) => void,
   ) => () => void;
+  activeRacquet: RacquetSport | null;
   setActiveRacquet: Dispatch<SetStateAction<RacquetSport | null>>;
   setActiveKartFrame: Dispatch<SetStateAction<KartRaceLiveFrame | null>>;
   logSelf: (kind: WorldActivityEntry["kind"], text: string) => void;
+  onGrindEvent?: (input: WorldGrindEventInput) => void;
 }
 
 export function useWorldExtras({
@@ -59,9 +62,11 @@ export function useWorldExtras({
   setMembers,
   sendWorldEvent,
   subscribeWorldEvent,
+  activeRacquet,
   setActiveRacquet,
   setActiveKartFrame,
   logSelf,
+  onGrindEvent,
 }: UseWorldExtrasOptions) {
   const [kartPaused, setKartPaused] = useState(false);
   const [kartSetupOpen, setKartSetupOpen] = useState(false);
@@ -189,8 +194,12 @@ export function useWorldExtras({
     (summary: string) => {
       logSelf("shop", summary);
       canvasHandleRef.current?.emote("cheer");
+      onGrindEvent?.({
+        activity: activeRacquet ?? "badminton",
+        won: /\b(won|beat|victory|champ|defeated)\b/i.test(summary),
+      });
     },
-    [canvasHandleRef, logSelf],
+    [activeRacquet, canvasHandleRef, logSelf, onGrindEvent],
   );
 
   const handleExitRacquet = useCallback(() => {

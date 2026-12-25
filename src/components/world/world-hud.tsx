@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 import { WorldAudioVolumeSliders, useWorldAudioSettings } from "@/components/world/world-audio-controls";
+import { WorldGrindWalletButton } from "@/components/world/world-grind-modal";
 import type { WorldCameraMode, WorldEmoteId, WorldSkyMood, WorldSoundscape } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +63,8 @@ interface WorldFloatingTopHudProps {
   onOpenMap?: () => void;
   onOpenTeam: () => void;
   onToggleDrawer: () => void;
+  grindSummary?: { pesos: number; level: number; winStreak: number; readyCount: number };
+  onOpenGrind?: () => void;
 }
 
 export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
@@ -88,6 +91,8 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
   onOpenMap,
   onOpenTeam,
   onToggleDrawer,
+  grindSummary,
+  onOpenGrind,
 }: WorldFloatingTopHudProps) {
   const [openMenu, setOpenMenu] = useState<"view" | "audio" | null>(null);
   const viewOpen = openMenu === "view";
@@ -158,6 +163,13 @@ export const WorldFloatingTopHud = memo(function WorldFloatingTopHud({
             <MapIcon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden min-[420px]:inline">Map</span>
           </button>
+        ) : null}
+
+        {grindSummary && onOpenGrind ? (
+          <>
+            <span aria-hidden="true" className="h-3.5 w-px bg-border/70" />
+            <WorldGrindWalletButton {...grindSummary} onClick={onOpenGrind} />
+          </>
         ) : null}
 
         {fpsReadout !== null ? (

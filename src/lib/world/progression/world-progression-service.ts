@@ -1,0 +1,273 @@
+import "server-only";
+import { z } from "zod";
+import { createDistributedRateLimiter } from "@/lib/api/rate-limit";
+import { resolveAvatarUrl } from "@/lib/photos/avatar-resolver";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getTodayInManila } from "@/lib/time/manila";
+import {
+  applyClaimDailyShiftBonus,
+  applyClaimWorldBounty,
+  applyWorldGrindEvent,
+  assignIslandCrowns,
+  buildDailyBountiesForDate,
+  computeGrindLevelState,
+  createInitialWorldGrindProfile,
+  ensureFreshDailyBounties,
+  VALID_GRIND_ACTIVITIES,
+  type WorldDailyBounty,
+  type WorldGrindActivityId,
+  type WorldGrindLeaderboardEntry,
+  type WorldGrindProfile,
+} from "@/lib/world/progression/world-progression";
+import type { WorldAvatarStyle } from "@/lib/world/types";
+import type { Json } from "@/types/database.types";
+
+const grindPostLimiter = createDistributedRateLimiter({
+  namespace: "world-grind-post",
+  windowSeconds: 60,
+  maxAttempts: 45,
+});
+
+export const worldGrindPostSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("event"),
+      activity: z.enum([
+        "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc",
+      ]),
+      won: z.boolean(),
+      placement: z.number().int().min(1).max(12).optional(),
+      performanceBonus: z.number().min(0).max(80).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("claim_bounty"),
+      bountyId: z.string().min(1).max(40),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("claim_shift_bonus"),
+    })
+    .strict(),
+]);
+
+export type WorldGrindPostPayload = z.infer<typeof worldGrindPostSchema>;
+
+function safeInt(v: unknown, max = 10_000_000): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(max, Math.floor(v)));
+}
+
+export function parseWorldGrindProfile(
+  rawUiPrefs: unknown,
+  todayManila = getTodayInManila(),
+): WorldGrindProfile {
+  if (!rawUiPrefs || typeof rawUiPrefs !== "object") {
+    return createInitialWorldGrindProfile(todayManila);
+  }
+  const raw = (rawUiPrefs as Record<string, unknown>).worldGrind;
+  if (!raw || typeof raw !== "object") {
+    return createInitialWorldGrindProfile(todayManila);
+  }
+  const o = raw as Record<string, unknown>;
+  const dailyDate = typeof o.dailyDate === "string" ? o.dailyDate : todayManila;
+  const template = buildDailyBountiesForDate(dailyDate);
+  const rawBounties = Array.isArray(o.bounties) ? o.bounties : [];
+  const rawById = new Map<string, Record<string, unknown>>();
+  for (const item of rawBounties) {
+    if (item && typeof item === "object" && typeof (item as Record<string, unknown>).id === "string") {
+      rawById.set((item as Record<string, unknown>).id as string, item as Record<string, unknown>);
+    }
+  }
+  const bounties: WorldDailyBounty[] = template.map((tpl) => {
+    const saved = rawById.get(tpl.id);
+    if (!saved) return tpl;
+    return {
+      ...tpl,
+      progress: Math.min(tpl.target, safeInt(saved.progress, tpl.target)),
+      claimed: Boolean(saved.claimed),
+    };
+  });
+
+  const winsByGame: Partial<Record<WorldGrindActivityId, number>> = {};
+  if (o.winsByGame && typeof o.winsByGame === "object") {
+    const rec = o.winsByGame as Record<string, unknown>;
+    for (const act of VALID_GRIND_ACTIVITIES) {
+      const n = safeInt(rec[act], 100_000);
+      if (n > 0) winsByGame[act] = n;
+    }
+  }
+
+  const pesos = safeInt(o.pesos);
+  const parsed: WorldGrindProfile = {
+    pesos,
+    lifetimePesos: Math.max(pesos, safeInt(o.lifetimePesos)),
+    xp: safeInt(o.xp),
+    winStreak: safeInt(o.winStreak, 999),
+    bestStreak: safeInt(o.bestStreak, 999),
+    totalGames: safeInt(o.totalGames, 100_000),
+    totalWins: safeInt(o.totalWins, 100_000),
+    winsByGame,
+    dailyDate,
+    bounties,
+    shiftBonusClaimedDate:
+      typeof o.shiftBonusClaimedDate === "string" ? o.shiftBonusClaimedDate : null,
+    updatedAt: typeof o.updatedAt === "string" ? o.updatedAt : new Date().toISOString(),
+  };
+
+  return ensureFreshDailyBounties(parsed, todayManila);
+}
+
+function parseWorldAvatarStyle(rawUiPrefs: unknown): WorldAvatarStyle | null {
+  if (!rawUiPrefs || typeof rawUiPrefs !== "object") return null;
+  const raw = (rawUiPrefs as Record<string, unknown>).worldStyle;
+  return raw && typeof raw === "object" ? (raw as WorldAvatarStyle) : null;
+}
+
+async function hasTodayManilaShiftLog(userId: string, todayManila: string): Promise<boolean> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("daily_logs")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("log_date", todayManila)
+    .maybeSingle();
+  if (error && error.code !== "42703") {
+    console.error("Failed checking today's shift log for world bonus:", error.message);
+  }
+  return Boolean(data?.id);
+}
+
+async function persistGrindProfile(
+  userId: string,
+  rawCurrentPreferences: unknown,
+  nextProfile: WorldGrindProfile,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const patch = { worldGrind: nextProfile };
+  const supabase = await createServerSupabaseClient();
+  const { error: rpcError } = await supabase.rpc("merge_user_ui_preferences", {
+    p_patch: patch as unknown as Json,
+  });
+
+  if (rpcError) {
+    const mergedObj =
+      rawCurrentPreferences && typeof rawCurrentPreferences === "object"
+        ? { ...(rawCurrentPreferences as Record<string, unknown>), ...patch }
+        : patch;
+    const { error: updError } = await supabase
+      .from("profiles")
+      .update({ ui_preferences: mergedObj as unknown as Json })
+      .eq("id", userId);
+    if (updError && updError.code !== "42703") {
+      console.error("Failed saving world progression:", updError.message);
+      return { ok: false, error: "Unable to save world progression." };
+    }
+  }
+  return { ok: true };
+}
+
+export async function getWorldGrindLeaderboard(
+  todayManila = getTodayInManila(),
+): Promise<WorldGrindLeaderboardEntry[]> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, avatar_url, ui_preferences");
+  if (error || !data) {
+    if (error && error.code !== "42703") {
+      console.error("Failed reading world progression leaderboard:", error.message);
+    }
+    return [];
+  }
+
+  const rawEntries = await Promise.all(
+    data.map(async (row) => {
+      const grind = parseWorldGrindProfile(row.ui_preferences, todayManila);
+      const lvl = computeGrindLevelState(grind.xp);
+      const avatarUrl = row.avatar_url
+        ? await resolveAvatarUrl(row.avatar_url).catch(() => null)
+        : null;
+      return {
+        userId: row.id,
+        name: row.full_name || "OJT Intern",
+        avatarUrl,
+        avatarStyle: parseWorldAvatarStyle(row.ui_preferences),
+        level: lvl.level,
+        title: lvl.title,
+        xp: grind.xp,
+        pesos: grind.pesos,
+        lifetimePesos: grind.lifetimePesos,
+        totalWins: grind.totalWins,
+        bestStreak: grind.bestStreak,
+        winStreak: grind.winStreak,
+      };
+    }),
+  );
+
+  return assignIslandCrowns(rawEntries);
+}
+
+export async function getWorldGrindSnapshot(userId: string, rawUiPrefs: unknown) {
+  const todayManila = getTodayInManila();
+  const [leaderboard, hasTodayShiftLog] = await Promise.all([
+    getWorldGrindLeaderboard(todayManila),
+    hasTodayManilaShiftLog(userId, todayManila),
+  ]);
+  const profile = parseWorldGrindProfile(rawUiPrefs, todayManila);
+  return { profile, leaderboard, hasTodayShiftLog, currentUserId: userId };
+}
+
+export async function handleWorldGrindMutation(
+  userId: string,
+  rawCurrentPreferences: unknown,
+  payload: WorldGrindPostPayload,
+): Promise<
+  | {
+      ok: true;
+      profile: WorldGrindProfile;
+      leaderboard: WorldGrindLeaderboardEntry[];
+      hasTodayShiftLog: boolean;
+      reward?: unknown;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const retryAfter = await grindPostLimiter.checkAndRecord(userId);
+  if (retryAfter !== null) {
+    return { ok: false, status: 429, error: "Too many reward requests. Try again shortly." };
+  }
+
+  const todayManila = getTodayInManila();
+  const prev = parseWorldGrindProfile(rawCurrentPreferences, todayManila);
+  const hasTodayShiftLog = await hasTodayManilaShiftLog(userId, todayManila);
+
+  let nextProfile = prev;
+  let reward: unknown = null;
+
+  if (payload.kind === "event") {
+    const res = applyWorldGrindEvent(prev, payload, todayManila);
+    nextProfile = res.nextProfile;
+    reward = res.reward;
+  } else if (payload.kind === "claim_bounty") {
+    const res = applyClaimWorldBounty(prev, payload.bountyId, todayManila);
+    if (!res.claimed) {
+      return { ok: false, status: 400, error: "Bounty is not ready or already claimed." };
+    }
+    nextProfile = res.nextProfile;
+    reward = res.claimed;
+  } else if (payload.kind === "claim_shift_bonus") {
+    const res = applyClaimDailyShiftBonus(prev, hasTodayShiftLog, todayManila);
+    if (!res.claimed) {
+      return { ok: false, status: 400, error: "Log today's OJT shift first or bonus already claimed." };
+    }
+    nextProfile = res.nextProfile;
+    reward = res.claimed;
+  }
+
+  const saved = await persistGrindProfile(userId, rawCurrentPreferences, nextProfile);
+  if (!saved.ok) return { ok: false, status: 500, error: saved.error };
+
+  const leaderboard = await getWorldGrindLeaderboard(todayManila);
+  return { ok: true, profile: nextProfile, leaderboard, hasTodayShiftLog, reward };
+}
