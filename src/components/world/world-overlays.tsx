@@ -84,6 +84,7 @@ const PANEL_ZONES = new Set([
   "jeepney-stop",
   "playroom-uno",
   "playroom-ttt",
+  "perya",
   "gym",
   "starsbak",
   "jabili",

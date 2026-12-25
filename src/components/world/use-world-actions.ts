@@ -205,7 +205,11 @@ export function useWorldActions(options: UseWorldActionsOptions) {
       broadcastChat(result.speech);
       broadcastShopAction(result.activityText);
       logSelf("shop", result.activityText);
-      onGrindEvent?.({ activity: "gym", won: true });
+      onGrindEvent?.({
+        activity: "gym",
+        won: true,
+        gymScore: Math.max(1, Math.round(result.scorePercent)),
+      });
     },
     [broadcastChat, broadcastEmote, broadcastShopAction, canvasHandleRef, logSelf, onGrindEvent],
   );

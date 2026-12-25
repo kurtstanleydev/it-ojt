@@ -30,6 +30,7 @@ import { buildTerrainHangouts } from "@/lib/world/outdoors/terrain-hangouts";
 import { buildTownDistricts, buildTownDistrictsAsync } from "@/lib/world/outdoors/town-districts";
 import { buildTownPlaza } from "@/lib/world/outdoors/town-plaza";
 import { buildWeatherSystem } from "@/lib/world/outdoors/weather-system";
+import { buildWorldGrindProps } from "@/lib/world/outdoors/world-grind-props";
 import type { SkyPalette } from "@/lib/world/sky";
 import { createBarkTexture } from "@/lib/world/three-textures";
 import { createHitProxyKit } from "@/lib/world/three-utils";
@@ -102,16 +103,18 @@ function assembleThreeIslandOutdoors(parts: {
   hangouts: ReturnType<typeof buildTerrainHangouts>;
   atmosphere: ReturnType<typeof buildTerrainAtmosphere>;
   weather: ReturnType<typeof buildWeatherSystem>;
+  grindProps: ReturnType<typeof buildWorldGrindProps>;
 }): ThreeOutdoorsHandles {
   const {
     isCompactDevice, balancedGroup, highGroup, shaderUniforms, coastal, plaza,
-    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather,
+    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather, grindProps,
   } = parts;
   const interactables: THREE.Object3D[] = [
     ...districts.interactables,
     ...street.interactables,
     ...village.interactables,
     ...hangouts.interactables,
+    ...grindProps.interactables,
   ];
   weather.registerWetMaterial({ material: plaza.asphaltMat, dryRoughness: 0.88, wetRoughness: 0.24, dryMetalness: 0.04, wetMetalness: 0.14 });
   weather.registerWetMaterial({ material: plaza.cobbleMat, dryRoughness: 0.84, wetRoughness: 0.32, dryMetalness: 0.04, wetMetalness: 0.1 });
@@ -202,6 +205,7 @@ function assembleThreeIslandOutdoors(parts: {
 
     atmosphere.animate(nowSec, dt, isNight, activeQuality, reducedMotion);
     village.animate(nowSec, activeQuality, reducedMotion);
+    grindProps.animate(nowSec, isNight, reducedMotion);
     if (!isPotatoQuality(activeQuality)) {
       street.animate(nowSec, reducedMotion);
     }
@@ -269,9 +273,10 @@ export function buildThreeIslandOutdoors(
   const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
   const atmosphere = buildTerrainAtmosphere(three, parent, dummy, isCompactDevice);
   const weather = buildWeatherSystem(three, parent, shaderUniforms);
+  const grindProps = buildWorldGrindProps(three, parent, proxyKit);
   return assembleThreeIslandOutdoors({
     isCompactDevice, balancedGroup, highGroup, shaderUniforms, coastal, plaza,
-    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather,
+    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather, grindProps,
   });
 }
 
@@ -314,8 +319,9 @@ export async function buildThreeIslandOutdoorsAsync(
   const hangouts = buildTerrainHangouts(three, parent, balancedGroup, dummy, proxyKit);
   const atmosphere = buildTerrainAtmosphere(three, parent, dummy, isCompactDevice);
   const weather = buildWeatherSystem(three, parent, shaderUniforms);
+  const grindProps = buildWorldGrindProps(three, parent, proxyKit);
   return assembleThreeIslandOutdoors({
     isCompactDevice, balancedGroup, highGroup, shaderUniforms, coastal, plaza,
-    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather,
+    districts, street, foliage, village, contactAo, hangouts, atmosphere, weather, grindProps,
   });
 }

@@ -16,7 +16,7 @@
 | Layout, hitboxes, pathfinding, realtime helpers | `src/lib/world/world.test.ts` |
 | Visual WebGL2 + DOM HUD | `npm run verify:visual -- --presets=badm,kart,island` |
 
-## `src/lib/world` (326 files)
+## `src/lib/world` (332 files)
 
 ### (root)
 - `avatar-accessories.ts` (357L) — buildAvatarAccessory
@@ -25,7 +25,7 @@
 - `graphics-profile.ts` ([!496L]) — WORLD_QUALITY_TIERS, isLowQuality, isPotatoQuality
 - `gym-minigames.ts` (28L)
 - `hitboxes.ts` (329L) — aabbFromRect, aabbFromCenter, circleHitbox
-- `label-projector.ts` (234L) — WorldLabelProjector
+- `label-projector.ts` (267L) — WorldLabelProjector
 - `layout.ts` (99L)
 - `member-state-helpers.ts` (109L) — createFallbackWorldMember, applyShiftUpdateToMembers, deriveWorldStats
 - `model-geometry.ts` (39L) — softBox, turnedProfile
@@ -43,11 +43,11 @@
 - `store-experience.ts` (78L)
 - `test-helpers.ts` (30L) — stubWorldCanvasDocument, findNonFiniteIndex, countVisibleDrawCalls
 - `three-avatar.ts` (138L) — createThreeAvatarRig
-- `three-desks.ts` (187L) — buildThreeDesks
+- `three-desks.ts` (190L) — buildThreeDesks
 - `three-engine.ts` ([!479L]) — startThreeOfficeEngine, startThreeOfficeEngineAsync
 - `three-graphics.ts` (288L) — getRimLightParams, createProceduralEnvCache, createWaterBumpTexture
 - `three-interior-textures.ts` (19L)
-- `three-outdoors.ts` (321L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
+- `three-outdoors.ts` (327L) — buildThreeIslandOutdoors, buildThreeIslandOutdoorsAsync
 - `three-room.ts` (160L) — buildThreeOfficeRoom
 - `three-shop-interiors.ts` (133L) — getInteriorStationDistance, preloadShopInterior, loadShopInterior
 - `three-showcase-props.ts` (399L) — buildShowcaseProp
@@ -55,7 +55,7 @@
 - `three-town-shops.ts` (127L) — buildThreeTownShops
 - `three-utils.ts` (201L) — createHitProxyKit, makeHitProxy, makeFaceBox
 - `three-vfx.ts` (399L) — createWorldVfxSystem
-- `types.ts` ([!485L]) — t:WorldSkyMood, t:ResolvedSkyPhase
+- `types.ts` ([!487L]) — t:WorldSkyMood, t:ResolvedSkyPhase
 - `world-queries.ts` (373L) — getWorldInitialData
 
 ### audio
@@ -128,7 +128,7 @@
 - `engine/engine-stations.ts` ([!476L]) — setSitting, unseatInteriorPlayer, unseatOutdoorPlayer
 - `engine/engine-types.ts` ([!499L]) — MAX_TRAIL_PIPS
 - `engine/engine-vehicle-hud.ts` (224L) — buildVehicleHudState, emitVehicleHudState, setActiveMotorcycleDriveMode
-- `engine/engine-vehicles.ts` ([!487L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
+- `engine/engine-vehicles.ts` ([!491L]) — mountMotorcycle, boardJeepney, setJeepneyDestination
 - `engine/scene-optimizer.ts` ([!482L]) — optimizeStaticSubtree
 - `engine/world-shaders.ts` (333L) — createWorldShaderUniforms, syncWorldShaderSkyUniforms, attachFoliageWindShader
 
@@ -205,7 +205,7 @@
 ### layout
 - `layout/layout-anchors.ts` (418L) — SHOP_ZONE_IDS, isShopZoneId, SHOP_INTERIOR_BOUNDS
 - `layout/layout-colliders.ts` (294L) — resolveInteriorMovement, buildWorldHitboxes, buildWorldHitboxGrid
-- `layout/layout-stations.ts` (455L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
+- `layout/layout-stations.ts` (463L) — EXPEDITION_MILESTONES, DESK_TIER_LABELS, OJT_FORTUNES
 - `layout/layout-street-anchors.ts` (182L) — POSTE_COORDS, VINTAGE_LAMP_COORDS, TRAFFIC_SIGNAL_COORDS
 
 ### npc
@@ -265,6 +265,7 @@
 - `outdoors/karting-gp-textures.ts` (378L) — makeGpGroundTex, makeGpAsphaltTex, makeGpCheckeredTex
 - `outdoors/karting-models.ts` (424L) — makeBoostPadTexture, buildSculptedGoKartMesh, poseSculptedGoKartRig
 - `outdoors/karting-track.ts` ([!472L]) — KARTING_TRACK_POS, KARTING_PIT_POS, KARTING_TRACK_HALF_WIDTH
+- `outdoors/moto-underglow.ts` (110L) — syncActiveMotoUnderglow, hideMotoUnderglow, stepMotorcycleGrindExtras
 - `outdoors/motorcycle-parts.ts` (409L) — createCurvedWindscreenGeometry, buildSculptedMotoWheel, buildFrontSteeringAssembly
 - `outdoors/motorcycle-profiles.ts` (447L) — createSculptedProfileGeometry, buildModelSculptedBody
 - `outdoors/motorcycle-specs.ts` (394L) — MOTORCYCLE_MODEL_SPECS, createShowcaseMotorcycleSpec, generateRandomMotorcycleFleet
@@ -301,13 +302,17 @@
 - `outdoors/traffic-fleet.ts` ([!466L]) — buildRoamingMotoFleet, syncRoamingMotoPose, syncRoamingMotoVisibility
 - `outdoors/vehicle-traffic.ts` ([!495L]) — buildTownTraffic
 - `outdoors/weather-system.ts` (240L) — buildWeatherSystem
+- `outdoors/world-grind-props.ts` (228L) — buildWorldGrindProps
 
 ### progression
 - `progression/world-delivery.ts` (195L) — DELIVERY_PICKUP_RADIUS_WX, DELIVERY_DROPOFF_RADIUS_WX, getDeliveryComboMultiplier
-- `progression/world-progression-service.ts` (350L) — worldGrindPostSchema, parseWorldGrindProfile, getWorldGrindLeaderboard
-- `progression/world-progression.ts` ([!489L]) — WORLD_CROWN_LABELS, SHIFT_BONUS_PESOS, SHIFT_BONUS_XP
-- `progression/world-shop-actions.ts` (205L) — applyBuyShopItem, applyEquipShopItem, applyOpenSupplyCrate
-- `progression/world-shop-catalog.ts` (240L) — SUPPLY_CRATE_PRICE_PESOS, SUPPLY_CRATE_DUPLICATE_REFUND, WORLD_SHOP_ITEMS
+- `progression/world-grind-visual-bridge.ts` (129L) — getWorldGrindVisualState, setDeliveryWaypointVisual, subscribeDeliveryWaypointVisual
+- `progression/world-perya.ts` (55L) — PERYA_COLORS, PERYA_COLOR_BY_ID, PERYA_STAKES
+- `progression/world-progression-service.ts` (383L) — worldGrindPostSchema, parseWorldGrindProfile, getWorldGrindLeaderboard
+- `progression/world-progression.ts` (447L) — SHIFT_BONUS_PESOS, SHIFT_BONUS_XP, VALID_GRIND_ACTIVITIES
+- `progression/world-shop-actions.ts` (376L) — WORLD_CROWN_LABELS, assignIslandCrowns, applyBuyShopItem
+- `progression/world-shop-catalog.ts` (276L) — SUPPLY_CRATE_PRICE_PESOS, SUPPLY_CRATE_DUPLICATE_REFUND, WORLD_SHOP_ITEMS
+- `progression/world-speed-traps.ts` (81L) — SPEED_TRAP_COOLDOWN_MS, WORLD_SPEED_TRAPS, checkSpeedTrapCrossing
 
 ### store
 - `store/catalog-index.ts` (31L) — STORE_CATALOG, getStoreCatalogItem, getCatalogByShop
@@ -323,6 +328,7 @@
 - `studio/desk-batches.ts` (73L) — batchDeskFurniture, deskContactShadows
 - `studio/desk-catalog.ts` (218L) — DESK_WOOD_OPTIONS, DESK_WOOD_BY_ID, DESK_WALLPAPER_OPTIONS
 - `studio/desk-custom-props.ts` (285L) — createDeskWallpaperTexture, buildDeskCompanionProp, buildDeskLampProp
+- `studio/desk-grind-upgrades.ts` (180L) — buildDeskGrindUpgrades
 - `studio/desk-kit.ts` (391L) — createDeskSharedKit, getDeskScreenMaterial, getDeskStatusMaterial
 - `studio/desk-showcase-camera.ts` (86L) — createDeskShowcaseCameraOut, computeDeskShowcaseCameraInto
 - `studio/desk-workstation.ts` ([!467L]) — buildDeskWorkstation
@@ -380,20 +386,21 @@
 - `vehicles/speed-hump-physics.ts` (126L) — createHumpSuspensionState, stepVehicleHumpSuspension
 - `vehicles/vehicle-hitboxes.ts` (382L) — MOTO_CAPSULE_HALF_LEN, MOTO_CAPSULE_RADIUS, TRICYCLE_SIDECAR_OFFSET_X
 
-## `src/components/world` (128 files)
+## `src/components/world` (133 files)
 
 ### (root)
 - `use-store-experience.ts` (339L) — useStoreExperience
 - `use-store-shop-actions.ts` (386L) — useStoreShopActions
-- `use-world-actions.ts` (453L) — useWorldActions
+- `use-world-actions.ts` (457L) — useWorldActions
+- `use-world-challenges.ts` (146L) — CHALLENGE_GAME_LABELS, useWorldChallenges
 - `use-world-control-settings.ts` (80L) — useWorldControlSettings
 - `use-world-delivery.ts` (176L) — useWorldDelivery
 - `use-world-extras.ts` (278L) — useWorldExtras
-- `use-world-progression.ts` (378L) — useWorldProgression
+- `use-world-progression.ts` ([!495L]) — useWorldProgression
 - `use-world-realtime.ts` ([!476L]) — useWorldRealtime
 - `use-world-session.ts` ([!493L]) — useWorldSessionEffects
 - `use-world-viewport.ts` (262L) — useWorldOnboarding, useWorldViewport
-- `world-active-modal.tsx` (347L) — WorldActiveModal
+- `world-active-modal.tsx` (366L) — WorldActiveModal
 - `world-audio-controls.tsx` (134L) — useWorldAudioSettings, WorldAudioVolumeSliders
 - `world-avatar-preview-3d.tsx` (357L) — WorldAvatarPreview3D
 - `world-avatar-style-controls.tsx` (212L) — AvatarSwatchGrid, AvatarOptionChips, AvatarPresetCard
@@ -406,7 +413,8 @@
 - `world-boxing-controls.tsx` (342L) — BoxingActiveHud
 - `world-boxing-hud.tsx` ([!488L]) — WorldBoxingHud
 - `world-boxing-setup.tsx` (327L) — BoxingPreMatchSetup
-- `world-city-map-svg.tsx` (265L) — WorldCityMapSvg
+- `world-challenge-toast.tsx` (72L) — WorldChallengeToast
+- `world-city-map-svg.tsx` (310L) — WorldCityMapSvg
 - `world-controls-editor.tsx` (396L) — WorldControlsEditor
 - `world-corkboard-panel.tsx` (303L) — WorldCorkboardPanel
 - `world-delivery-hud.tsx` (185L) — WorldDeliveryHud
@@ -416,8 +424,9 @@
 - `world-game-launcher.tsx` (123L) — GameSettingRow, GameSegmentedControl, GameOpenInviteBanner
 - `world-game-themes.tsx` (266L) — GAME_THEME_SPECS, GameThemeHeaderArt
 - `world-grind-delivery-tab.tsx` (143L) — WorldGrindDeliveryTab
-- `world-grind-modal.tsx` ([!490L]) — WorldGrindWalletButton, WorldGrindToast, WorldGrindModal
-- `world-grind-shop-tab.tsx` (306L) — WorldGrindShopTab
+- `world-grind-modal.tsx` (457L) — WorldGrindWalletButton, WorldGrindToast, WorldGrindModal
+- `world-grind-ranks-tab.tsx` (222L) — WorldGrindRanksTab
+- `world-grind-shop-tab.tsx` (392L) — WorldGrindShopTab
 - `world-gym-minigame-hud.tsx` (442L) — WorldGymMinigameHud
 - `world-hud.tsx` ([!494L]) — WORLD_EMOTES, WorldFloatingTopHud, WorldFloatingBottomHud
 - `world-jabili-checkout-views.tsx` (439L) — JabiliReviewView, JabiliPaymentView, JabiliReceiptView
@@ -439,7 +448,7 @@
 - `world-menu-map-tab.tsx` (349L) — WorldMenuMapTab
 - `world-menu-shortcuts-section.tsx` (62L) — WorldMenuShortcutsSection
 - `world-menu-style-tab.tsx` (454L) — WorldMenuStyleTab
-- `world-menu-team-tab.tsx` (183L) — WorldMenuTeamTab
+- `world-menu-team-tab.tsx` (230L) — WorldMenuTeamTab
 - `world-minigame-pause.tsx` (204L) — MinigameMatchMenu
 - `world-minigame-setup.tsx` (5L)
 - `world-minigame-tutorial.tsx` ([!484L]) — useMinigamePractice, MinigameTutorialButton, WorldMinigamePracticeBanner
@@ -454,7 +463,8 @@
 - `world-npc-card.tsx` (137L) — WorldNpcCard
 - `world-office-canvas.tsx` (361L) — WorldOfficeCanvas
 - `world-onboarding-overlay.tsx` (303L) — WorldOnboardingOverlay
-- `world-overlays.tsx` (455L) — resolveInteractPanel, WorldViewportControls
+- `world-overlays.tsx` (456L) — resolveInteractPanel, WorldViewportControls
+- `world-perya-modal.tsx` (226L) — WorldPeryaModal
 - `world-peso-mark.tsx` (46L) — PesoMark, PesoAmount
 - `world-racquet-desktop-hud.tsx` (344L) — WorldRacquetDesktopHud
 - `world-racquet-hotbar.tsx` (392L) — WorldRacquetHotbar
@@ -477,8 +487,9 @@
 - `world-starsbak-customize-view.tsx` (446L) — StarsbakCustomizeView
 - `world-starsbak-modal.tsx` ([!482L]) — WorldStarsbakModal
 - `world-station-panels.tsx` (223L) — WorldOutdoorStationPanel
+- `world-store-grind-strip.tsx` (91L) — WorldStoreGrindStrip
 - `world-store-hud.tsx` (335L) — WorldStoreHud
-- `world-store-overlay.tsx` (135L) — WorldStoreOverlay
+- `world-store-overlay.tsx` (158L) — WorldStoreOverlay
 - `world-store-ui.tsx` (274L) — StoreModalShell, KioskStepBar, StoreProductImage
 - `world-telemetry-panel.tsx` (243L) — WorldTelemetryPanel
 - `world-town-pulse-tab.tsx` (234L) — WorldTownPulseTab
@@ -491,7 +502,7 @@
 - `world-vehicle-hud.tsx` (425L) — WorldVehicleHud
 - `world-whiteboard-panel.tsx` (278L) — WorldWhiteboardPanel
 - `world-win-celebration.tsx` (394L) — UnoWinHero, TttWinLineOverlay, TttWinBanner
-- `world-workspace.tsx` ([!492L]) — WorldWorkspace
+- `world-workspace.tsx` ([!494L]) — WorldWorkspace
 
 ### fps
 - `fps/fps-buy-menu.tsx` (366L) — FpsBuyMenu

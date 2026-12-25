@@ -1,5 +1,6 @@
 import { getTodayInManila } from "@/lib/time/manila";
 import type {
+  DeskUpgradeId,
   MotoExhaustUpgradeId,
   MotoUnderglowId,
   WorldActiveBuff,
@@ -17,7 +18,8 @@ export type WorldGrindActivityId =
   | "ttt"
   | "gym"
   | "npc"
-  | "delivery";
+  | "delivery"
+  | "speed_trap";
 
 export type WorldBountyMetric =
   | "any_match"
@@ -60,6 +62,9 @@ export interface WorldGrindProfile {
   readonly activeBuff: WorldActiveBuff | null;
   readonly deliveriesCompleted: number;
   readonly bestDeliveryCombo: number;
+  readonly bestSpeedKph: number;
+  readonly bestKartLapMs: number | null;
+  readonly bestGymScore: number;
   readonly updatedAt: string;
 }
 
@@ -69,6 +74,9 @@ export interface WorldGrindEventInput {
   readonly placement?: number;
   readonly performanceBonus?: number;
   readonly deliveryCombo?: number;
+  readonly speedKph?: number;
+  readonly kartLapMs?: number;
+  readonly gymScore?: number;
 }
 
 export interface WorldGrindRewardSummary {
@@ -99,14 +107,33 @@ export interface WorldGrindLeaderboardEntry {
   readonly totalWins: number;
   readonly bestStreak: number;
   readonly winStreak: number;
+  readonly bestSpeedKph: number;
+  readonly bestKartLapMs: number | null;
+  readonly bestGymScore: number;
+  readonly bestDeliveryCombo: number;
+  readonly deskUpgrades: readonly DeskUpgradeId[];
   readonly crowns: readonly WorldIslandCrownId[];
 }
 
-export const WORLD_CROWN_LABELS: Record<WorldIslandCrownId, string> = {
-  "top-grinder": "Island Legend",
-  richest: "Richest Intern",
-  "streak-king": "Streak King",
-};
+export interface WorldIslandRecordHolder {
+  readonly userId: string;
+  readonly name: string;
+  readonly value: number;
+}
+
+export interface WorldIslandRecords {
+  readonly topSpeedKph: WorldIslandRecordHolder | null;
+  readonly fastestKartLapMs: WorldIslandRecordHolder | null;
+  readonly topGymScore: WorldIslandRecordHolder | null;
+  readonly topDeliveryCombo: WorldIslandRecordHolder | null;
+}
+
+export {
+  applyClaimDailyShiftBonus,
+  applyClaimWorldBounty,
+  assignIslandCrowns,
+  WORLD_CROWN_LABELS,
+} from "@/lib/world/progression/world-shop-actions";
 
 export const SHIFT_BONUS_PESOS = 150;
 export const SHIFT_BONUS_XP = 80;
@@ -122,7 +149,7 @@ const STREET_TITLES: ReadonlyArray<{ readonly minLevel: number; readonly label: 
 ];
 
 export const VALID_GRIND_ACTIVITIES: readonly WorldGrindActivityId[] = [
-  "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc", "delivery",
+  "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc", "delivery", "speed_trap",
 ];
 
 const COMPETITIVE_ACTIVITIES = new Set<WorldGrindActivityId>([
@@ -144,6 +171,7 @@ const BASE_PAYOUTS: Record<
   gym: { winPesos: 80, losePesos: 45, winXp: 55, loseXp: 25 },
   npc: { winPesos: 25, losePesos: 25, winXp: 20, loseXp: 20 },
   delivery: { winPesos: 130, losePesos: 35, winXp: 80, loseXp: 20 },
+  speed_trap: { winPesos: 55, losePesos: 30, winXp: 35, loseXp: 15 },
 };
 
 const BOUNTY_POOL: ReadonlyArray<Omit<WorldDailyBounty, "progress" | "claimed">> = [
@@ -250,6 +278,9 @@ export function createInitialWorldGrindProfile(dateKey = getTodayInManila()): Wo
     activeBuff: null,
     deliveriesCompleted: 0,
     bestDeliveryCombo: 0,
+    bestSpeedKph: 0,
+    bestKartLapMs: null,
+    bestGymScore: 0,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -375,6 +406,20 @@ export function applyWorldGrindEvent(
       input.activity === "delivery" && input.won
         ? Math.max(prev.bestDeliveryCombo, Math.max(1, Math.round(input.deliveryCombo ?? 1)))
         : prev.bestDeliveryCombo,
+    bestSpeedKph:
+      typeof input.speedKph === "number" && input.speedKph > prev.bestSpeedKph
+        ? Math.round(input.speedKph)
+        : prev.bestSpeedKph,
+    bestKartLapMs:
+      typeof input.kartLapMs === "number" &&
+      input.kartLapMs >= 5000 &&
+      (prev.bestKartLapMs === null || input.kartLapMs < prev.bestKartLapMs)
+        ? Math.round(input.kartLapMs)
+        : prev.bestKartLapMs,
+    bestGymScore:
+      typeof input.gymScore === "number" && input.gymScore > prev.bestGymScore
+        ? Math.round(input.gymScore)
+        : prev.bestGymScore,
     updatedAt: new Date().toISOString(),
   };
 
@@ -395,95 +440,8 @@ export function applyWorldGrindEvent(
   };
 }
 
-export function applyClaimWorldBounty(
-  prevRaw: WorldGrindProfile,
-  bountyId: string,
-  todayManila = getTodayInManila(),
-): {
-  nextProfile: WorldGrindProfile;
-  claimed: { title: string; pesos: number; xp: number; leveledUp: boolean; newLevel: number } | null;
-} {
-  const prev = ensureFreshDailyBounties(prevRaw, todayManila);
-  const target = prev.bounties.find((b) => b.id === bountyId);
-  if (!target || target.claimed || target.progress < target.target) {
-    return { nextProfile: prev, claimed: null };
-  }
-  const prevLvl = computeGrindLevelState(prev.xp);
-  const nextXp = prev.xp + target.rewardXp;
-  const nextLvl = computeGrindLevelState(nextXp);
-  const nextProfile: WorldGrindProfile = {
-    ...prev,
-    pesos: prev.pesos + target.rewardPesos,
-    lifetimePesos: prev.lifetimePesos + target.rewardPesos,
-    xp: nextXp,
-    bounties: prev.bounties.map((b) => (b.id === bountyId ? { ...b, claimed: true } : b)),
-    updatedAt: new Date().toISOString(),
-  };
-  return {
-    nextProfile,
-    claimed: {
-      title: target.title,
-      pesos: target.rewardPesos,
-      xp: target.rewardXp,
-      leveledUp: nextLvl.level > prevLvl.level,
-      newLevel: nextLvl.level,
-    },
-  };
-}
-
-export function applyClaimDailyShiftBonus(
-  prevRaw: WorldGrindProfile,
-  hasTodayShiftLog: boolean,
-  todayManila = getTodayInManila(),
-): {
-  nextProfile: WorldGrindProfile;
-  claimed: { pesos: number; xp: number; leveledUp: boolean; newLevel: number } | null;
-} {
-  const prev = ensureFreshDailyBounties(prevRaw, todayManila);
-  if (!hasTodayShiftLog || prev.shiftBonusClaimedDate === todayManila) {
-    return { nextProfile: prev, claimed: null };
-  }
-  const prevLvl = computeGrindLevelState(prev.xp);
-  const nextXp = prev.xp + SHIFT_BONUS_XP;
-  const nextLvl = computeGrindLevelState(nextXp);
-  return {
-    nextProfile: {
-      ...prev,
-      pesos: prev.pesos + SHIFT_BONUS_PESOS,
-      lifetimePesos: prev.lifetimePesos + SHIFT_BONUS_PESOS,
-      xp: nextXp,
-      shiftBonusClaimedDate: todayManila,
-      updatedAt: new Date().toISOString(),
-    },
-    claimed: {
-      pesos: SHIFT_BONUS_PESOS,
-      xp: SHIFT_BONUS_XP,
-      leveledUp: nextLvl.level > prevLvl.level,
-      newLevel: nextLvl.level,
-    },
-  };
-}
-
 export function countReadyBounties(profile: WorldGrindProfile, hasTodayShiftLog = false): number {
   const bountyCount = profile.bounties.filter((b) => !b.claimed && b.progress >= b.target).length;
   const shiftReady = hasTodayShiftLog && profile.shiftBonusClaimedDate !== profile.dailyDate ? 1 : 0;
   return bountyCount + shiftReady;
-}
-
-export function assignIslandCrowns(
-  entries: readonly Omit<WorldGrindLeaderboardEntry, "crowns">[],
-): WorldGrindLeaderboardEntry[] {
-  if (entries.length === 0) return [];
-  const topXp = Math.max(...entries.map((e) => e.xp));
-  const topPesos = Math.max(...entries.map((e) => e.lifetimePesos));
-  const topStreak = Math.max(...entries.map((e) => e.bestStreak));
-  return entries
-    .map((e) => {
-      const crowns: WorldIslandCrownId[] = [];
-      if (topXp > 0 && e.xp === topXp) crowns.push("top-grinder");
-      if (topPesos > 0 && e.lifetimePesos === topPesos) crowns.push("richest");
-      if (topStreak >= 2 && e.bestStreak === topStreak) crowns.push("streak-king");
-      return { ...e, crowns };
-    })
-    .sort((a, b) => b.xp - a.xp || b.lifetimePesos - a.lifetimePesos || b.totalWins - a.totalWins);
 }

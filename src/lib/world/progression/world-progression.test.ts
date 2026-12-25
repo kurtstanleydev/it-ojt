@@ -25,11 +25,19 @@ import {
   applyBuyShopItem,
   applyEquipShopItem,
   applyOpenSupplyCrate,
+  applyPeryaColorBet,
+  buildIslandRecords,
+  extractOwnedDeskUpgrades,
 } from "@/lib/world/progression/world-shop-actions";
 import {
   SUPPLY_CRATE_DUPLICATE_REFUND,
   SUPPLY_CRATE_PRICE_PESOS,
 } from "@/lib/world/progression/world-shop-catalog";
+import {
+  checkSpeedTrapCrossing,
+  WORLD_SPEED_TRAPS,
+} from "@/lib/world/progression/world-speed-traps";
+import { rollPeryaColorGame } from "@/lib/world/progression/world-perya";
 
 describe("world Phase 1-3 grind progression, delivery & prestige shop engine", () => {
   it("scales win-streak multipliers up to 2.0x and resets streak on competitive loss", () => {
@@ -100,13 +108,19 @@ describe("world Phase 1-3 grind progression, delivery & prestige shop engine", (
     expect(computeGrindLevelState(1000).level).toBeGreaterThan(2);
 
     const ranked = assignIslandCrowns([
-      { userId: "u1", name: "Alice", avatarUrl: null, avatarStyle: null, level: 4, title: "Tambayan Regular", xp: 900, pesos: 500, lifetimePesos: 800, totalWins: 6, bestStreak: 4, winStreak: 2 },
-      { userId: "u2", name: "Bob", avatarUrl: null, avatarStyle: null, level: 3, title: "Tambayan Regular", xp: 600, pesos: 1200, lifetimePesos: 1500, totalWins: 4, bestStreak: 2, winStreak: 0 },
+      { userId: "u1", name: "Alice", avatarUrl: null, avatarStyle: null, level: 4, title: "Tambayan Regular", xp: 900, pesos: 500, lifetimePesos: 800, totalWins: 6, bestStreak: 4, winStreak: 2, bestSpeedKph: 142, bestKartLapMs: 36500, bestGymScore: 95, bestDeliveryCombo: 4, deskUpgrades: ["ultrawide"] },
+      { userId: "u2", name: "Bob", avatarUrl: null, avatarStyle: null, level: 3, title: "Tambayan Regular", xp: 600, pesos: 1200, lifetimePesos: 1500, totalWins: 4, bestStreak: 2, winStreak: 0, bestSpeedKph: 118, bestKartLapMs: 34200, bestGymScore: 120, bestDeliveryCombo: 2, deskUpgrades: [] },
     ]);
     expect(ranked[0]?.userId).toBe("u1");
     expect(ranked[0]?.crowns).toContain("top-grinder");
     expect(ranked[0]?.crowns).toContain("streak-king");
     expect(ranked[1]?.crowns).toContain("richest");
+
+    const records = buildIslandRecords(ranked);
+    expect(records.topSpeedKph).toEqual({ userId: "u1", name: "Alice", value: 142 });
+    expect(records.fastestKartLapMs).toEqual({ userId: "u2", name: "Bob", value: 34200 });
+    expect(records.topGymScore).toEqual({ userId: "u2", name: "Bob", value: 120 });
+    expect(records.topDeliveryCombo).toEqual({ userId: "u1", name: "Alice", value: 4 });
   });
 
   it("generates Phase 2 Express Delivery runs with compass navigation, speed tips, and combo payouts", () => {
@@ -206,5 +220,57 @@ describe("world Phase 1-3 grind progression, delivery & prestige shop engine", (
     expect(crate2.nextProfile.pesos).toBe(
       crate1.nextProfile.pesos - SUPPLY_CRATE_PRICE_PESOS + SUPPLY_CRATE_DUPLICATE_REFUND,
     );
+  });
+
+  it("triggers Expressway Speed Traps, resolves Perya Color Game bets, and tracks permanent Studio Desk upgrades", () => {
+    const trap = WORLD_SPEED_TRAPS[0]!;
+    const cooldowns = new Map<string, number>();
+    // Below minimum speed -> ignored
+    expect(
+      checkSpeedTrapCrossing(trap.triggerWx - 40, trap.triggerWy, trap.triggerWx + 40, trap.triggerWy, 60, cooldowns, 50_000),
+    ).toBeNull();
+    // Above minimum speed crossing gate -> triggers with speed bonus
+    const hit = checkSpeedTrapCrossing(
+      trap.triggerWx - 40,
+      trap.triggerWy,
+      trap.triggerWx + 40,
+      trap.triggerWy,
+      145,
+      cooldowns,
+      50_000,
+    );
+    expect(hit).not.toBeNull();
+    expect(hit?.speedKph).toBe(145);
+    expect(hit?.performanceBonus).toBeGreaterThan(20);
+    // Cooldown prevents instant re-trigger
+    cooldowns.set(trap.id, 50_000);
+    expect(
+      checkSpeedTrapCrossing(trap.triggerWx - 40, trap.triggerWy, trap.triggerWx + 40, trap.triggerWy, 145, cooldowns, 55_000),
+    ).toBeNull();
+
+    // Perya Color Game: 3x match pays +3x stake (rng 0.0 -> index 0 "red" x3)
+    const winRoll = rollPeryaColorGame("red", 50, () => 0.0);
+    expect(winRoll.matches).toBe(3);
+    expect(winRoll.netDelta).toBe(150);
+
+    const rich = { ...createInitialWorldGrindProfile("2026-12-25"), pesos: 1200, lifetimePesos: 1200 };
+    const peryaWin = applyPeryaColorBet(rich, "red", 50, () => 0.0);
+    expect(peryaWin.ok).toBe(true);
+    if (!peryaWin.ok) return;
+    expect(peryaWin.nextProfile.pesos).toBe(1350);
+
+    // Buying permanent 3D OJT Studio Desk upgrades extracts cleanly for the 3D scene
+    const boughtDesk = applyBuyShopItem(peryaWin.nextProfile, "desk-ultrawide");
+    expect(boughtDesk.ok).toBe(true);
+    if (!boughtDesk.ok) return;
+    expect(extractOwnedDeskUpgrades(boughtDesk.nextProfile.ownedItemIds)).toContain("ultrawide");
+
+    // Recording speed_trap & kart lap updates personal records
+    const afterSpeed = applyWorldGrindEvent(
+      boughtDesk.nextProfile,
+      { activity: "speed_trap", won: true, speedKph: 145, performanceBonus: 40 },
+      "2026-12-25",
+    );
+    expect(afterSpeed.nextProfile.bestSpeedKph).toBe(145);
   });
 });

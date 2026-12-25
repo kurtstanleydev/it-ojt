@@ -7,6 +7,7 @@ import { useStoreExperience } from "@/components/world/use-store-experience";
 import { useWorldActions } from "@/components/world/use-world-actions";
 import { useWorldControlSettings } from "@/components/world/use-world-control-settings";
 import { useWorldExtras } from "@/components/world/use-world-extras";
+import { useWorldChallenges, type ChallengeGameId } from "@/components/world/use-world-challenges";
 import { useWorldProgression } from "@/components/world/use-world-progression";
 import { WorldGrindLayer } from "@/components/world/world-grind-modal";
 import { useWorldRealtime, type WorldShiftBroadcast } from "@/components/world/use-world-realtime";
@@ -157,7 +158,8 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   const handleCycleCamera = useCallback(() => setCameraMode((prev) => CAMERA_ORDER[(CAMERA_ORDER.indexOf(prev) + 1) % CAMERA_ORDER.length]!), []);
   const handleCycleSoundscape = useCallback(() => setSoundscape((prev) => SOUND_ORDER[(SOUND_ORDER.indexOf(prev) + 1) % SOUND_ORDER.length]!), []);
   const handleAvatarSay = useCallback((text: string) => { canvasHandleRef.current?.say(text); }, []);
-  const progression = useWorldProgression({ currentUserId: currentUser.id, hasLocalShiftToday: currentUser.shiftStatus === "clocked_in" || currentUser.shiftStatus === "completed", initialPos: initialSpawn, activeKartFrame, activeFpsFrame, onAvatarSay: handleAvatarSay });
+  const handleSpeedTrapLog = useCallback((text: string) => { logSelf("shop", text); }, [logSelf]);
+  const progression = useWorldProgression({ currentUserId: currentUser.id, hasLocalShiftToday: currentUser.shiftStatus === "clocked_in" || currentUser.shiftStatus === "completed", initialPos: initialSpawn, activeKartFrame, activeFpsFrame, onAvatarSay: handleAvatarSay, onSpeedTrapLog: handleSpeedTrapLog });
   useEffect(() => { deliveryPosRef.current = progression.delivery.handlePlayerPos; }, [progression.delivery.handlePlayerPos]);
   const handlePlayroomWin = useCallback((game: "uno" | "ttt") => { logSelf("shop", `won a Playroom ${game === "uno" ? "UNO" : "Tic-Tac-Toe"} match`); canvasHandleRef.current?.emote("cheer"); progression.recordActivity({ activity: game, won: true }); }, [logSelf, progression]);
   const handleFocusComplete = useCallback(() => { canvasHandleRef.current?.emote("cheer"); canvasHandleRef.current?.say("Focus sprint complete!"); }, []);
@@ -241,6 +243,9 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
   });
 
   useEffect(() => { emoteBridgeRef.current = actions.handleTriggerEmote; }, [actions.handleTriggerEmote]);
+  const handleLaunchChallengeGame = useCallback((game: ChallengeGameId) => { setDrawerOpen(false); progression.setModalOpen(false); setActivePanel(null); if (game === "badminton") extras.handleStartRacquet("badminton"); else if (game === "kart") extras.handleStartKarting(); else if (game === "basketball") handleStartBasketball(); else if (game === "boxing") { if (activeShopRef.current?.shopId === "gym") handleStartBoxing(); else enterShopWithTransition("gym", () => { void canvasHandleRef.current?.enterShop("gym"); }); } }, [enterShopWithTransition, extras, handleStartBasketball, handleStartBoxing, progression]);
+  const challenges = useWorldChallenges({ currentUserId: currentUser.id, currentUserName: currentUser.firstName, sendWorldEvent: realtime.sendWorldEvent, subscribeWorldEvent: realtime.subscribeWorldEvent, onLaunchGame: handleLaunchChallengeGame, onLogSelf: logSelf });
+  const handleDispatchStoreDelivery = useCallback((vendorId: "jabili" | "starsbak" | "seven-evelyn" | "gym") => { handleRequestExitShop(); progression.delivery.startDelivery(vendorId); }, [handleRequestExitShop, progression.delivery]);
 
   const runOutdoors = useCallback((action: (h: WorldCanvasHandle) => void) => {
     if (activeShopRef.current) { exitShopWithTransition(() => { const h = canvasHandleRef.current; if (h) { h.exitShop(); action(h); } }); return; }
@@ -308,11 +313,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
     >
       {viewport.showRotateHint || session.autoDowngradeNotice ? (
         <div className="pointer-events-none absolute top-14 right-3 left-3 z-40 flex justify-center">
-          <button
-            type="button"
-            onClick={session.autoDowngradeNotice ? session.dismissAutoDowngradeNotice : viewport.dismissRotateHint}
-            className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-primary/40 bg-surface/96 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)]"
-          >
+          <button type="button" onClick={session.autoDowngradeNotice ? session.dismissAutoDowngradeNotice : viewport.dismissRotateHint} className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-primary/40 bg-surface/96 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-foreground shadow-[var(--shadow-popover)]">
             <span>{session.autoDowngradeNotice ?? "Rotate device sideways for full landscape view"}</span>
             <span className="text-muted-foreground">×</span>
           </button>
@@ -339,12 +340,12 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         <WorldShopInteriorHud activeShop={activeShop} shopMateNames={shopMateNames} graphicsQuality={session.renderSettings.quality} transitionPhase={session.shopTransition.phase} transitionTarget={session.shopTransition.targetId} transitionLabel={session.shopTransition.label} onOpenCounter={actions.handleOpenCounter} onExitShop={handleRequestExitShop} />
       ) : null}
 
-      <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} graphicsQuality={session.renderSettings.quality} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
+      <WorldStoreOverlay store={storeExp} firstName={currentUser.firstName} graphicsQuality={session.renderSettings.quality} pesos={progression.profile.pesos} activeBuff={progression.profile.activeBuff} busyAction={progression.busyAction} onBuyStoreBuff={progression.buyItem} onDispatchStoreDelivery={handleDispatchStoreDelivery} onWalkToStation={handleWalkInterior} onStandUp={handleToggleSit} />
 
       {!activeBasketball && !activeBoxing && !activeRacquet && !isKartRacing && !isFpsActive && !extras.kartSetupOpen && !isMontageActive ? (
         <WorldFloatingTopHud onlineCount={realtime.onlineCount} fpsReadout={session.renderSettings.showFps ? fpsReadout : null} skyMood={skyMood} cameraMode={cameraMode} soundscape={soundscape} focusSecondsLeft={session.focusSecondsLeft} drawerOpen={drawerOpen} isInShop={activeShop !== null} hasUnreadActivity={hasUnreadActivity || notifications.unreadCount > 0 || (initialData.isAdmin && stats.pendingReviewCount > 0)} isFullView={viewport.isFullView} isLandscapeMode={viewport.isLandscapeMode} isCompactLandscape={viewport.isCompactLandscape} onCycleSkyMood={handleCycleSkyMood} onCycleCamera={handleCycleCamera} onResetCamera={() => canvasHandleRef.current?.resetCamera()} onCycleSoundscape={handleCycleSoundscape} onSelectSoundscape={setSoundscape} onToggleFocusTimer={actions.handleToggleFocusTimer} onToggleFullView={viewport.toggleFullView} onToggleLandscapeView={viewport.toggleLandscapeView} onOpenMap={handleOpenMapTab} onOpenTeam={handleOpenTeamTab} onToggleDrawer={handleToggleDrawer} grindSummary={{ pesos: progression.profile.pesos, level: progression.levelState.level, winStreak: progression.profile.winStreak, readyCount: progression.readyBountiesCount }} onOpenGrind={() => progression.setModalOpen(true)} />
       ) : null}
-      <WorldGrindLayer progression={progression} hideDeliveryHud={activeShop !== null || anyOverlayOpen || isMontageActive || isKartRacing || isFpsActive || activeBasketball || activeBoxing || activeRacquet !== null} />
+      <WorldGrindLayer progression={progression} challenges={challenges} onlineUserIds={realtime.onlineUserIds} hideDeliveryHud={activeShop !== null || anyOverlayOpen || isMontageActive || isKartRacing || isFpsActive || activeBasketball || activeBoxing || activeRacquet !== null} />
 
       <WorldViewportControls
         nearby={storeExp.isSeated || storeExp.isPhotoOpMode || activePanel?.kind === "npc" ? null : nearby} playerPos={playerPos} avatarMarkers={extras.avatarMarkers} onlineChatMembers={extras.onlineChatMembers} isInShop={activeShop !== null}
@@ -481,6 +482,7 @@ export function WorldWorkspace({ initialData }: WorldWorkspaceProps) {
         onReflectionSaved={(next) => { setWeeklyReflection(next); logSelf("note", "saved weekly reflection"); playWorldChime(740); }}
         onNotificationsUpdated={setNotifications} onBrewCoffee={actions.handleBrewCoffee}
         onBrewMatcha={actions.handleBrewMatcha} onPlayroomWin={handlePlayroomWin}
+        peryaPesos={progression.profile.pesos} onPlayPeryaBet={progression.playPeryaBet}
         sendWorldEvent={realtime.sendWorldEvent} subscribeWorldEvent={realtime.subscribeWorldEvent}
         onClose={closePanel}
       />

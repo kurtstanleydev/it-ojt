@@ -5,16 +5,18 @@ import {
   Coins,
   Flame,
   Gift,
+  Monitor,
   PackageOpen,
   Sparkles,
   Volume2,
   X,
   Zap,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PesoAmount } from "@/components/world/world-peso-mark";
 import type { WorldGrindProfile } from "@/lib/world/progression/world-progression";
 import {
+  BARANGAY_CRATE_TABLE,
   BUYABLE_SHOP_ITEMS,
   SUPPLY_CRATE_PRICE_PESOS,
   WORLD_SHOP_ITEMS,
@@ -23,6 +25,7 @@ import {
   type WorldShopCategory,
   type WorldShopItem,
 } from "@/lib/world/progression/world-shop-catalog";
+import { playWorldChime } from "@/lib/world/sfx";
 import { cn } from "@/lib/utils";
 
 const CATEGORIES: ReadonlyArray<{ readonly id: "all" | WorldShopCategory; readonly label: string }> = [
@@ -30,6 +33,7 @@ const CATEGORIES: ReadonlyArray<{ readonly id: "all" | WorldShopCategory; readon
   { id: "buff", label: "Food Buffs" },
   { id: "exhaust", label: "Exhaust" },
   { id: "underglow", label: "Underglow" },
+  { id: "desk", label: "Studio Desk" },
   { id: "title", label: "Titles" },
 ];
 
@@ -47,7 +51,7 @@ interface WorldGrindShopTabProps {
   shopNotice: string | null;
   onBuyItem: (itemId: string) => void;
   onEquipItem: (slot: "exhaust" | "underglow" | "title", itemId: string | null) => void;
-  onOpenCrate: () => void;
+  onOpenCrate: () => Promise<WorldCrateLootOutcome | null>;
   onClearCrateOutcome: () => void;
 }
 
@@ -69,6 +73,13 @@ export function WorldGrindShopTab({
   onClearCrateOutcome,
 }: WorldGrindShopTabProps) {
   const [cat, setCat] = useState<"all" | WorldShopCategory>("all");
+  const [rollingIndex, setRollingIndex] = useState<number | null>(null);
+  const rollTimersRef = useRef<number[]>([]);
+
+  useEffect(() => () => {
+    for (const id of rollTimersRef.current) window.clearTimeout(id);
+    rollTimersRef.current = [];
+  }, []);
 
   const visibleItems = useMemo(() => {
     const ownedExclusives = WORLD_SHOP_ITEMS.filter(
@@ -79,6 +90,47 @@ export function WorldGrindShopTab({
   }, [cat, profile.ownedItemIds]);
 
   const canAffordCrate = profile.pesos >= SUPPLY_CRATE_PRICE_PESOS;
+  const isRolling = rollingIndex !== null;
+
+  const handleOpenCrateAnimated = async () => {
+    if (!canAffordCrate || isRolling || busyAction === "open-crate") return;
+    onClearCrateOutcome();
+    for (const id of rollTimersRef.current) window.clearTimeout(id);
+    rollTimersRef.current = [];
+
+    // 1.5s decelerating slot-tick reveal while awaiting server roll
+    const delays = [0, 75, 155, 240, 330, 430, 540, 660, 790, 935, 1090, 1260, 1420];
+    delays.forEach((ms, step) => {
+      const id = window.setTimeout(() => {
+        setRollingIndex(step % BARANGAY_CRATE_TABLE.length);
+        playWorldChime(460 + step * 28);
+      }, ms);
+      rollTimersRef.current.push(id);
+    });
+
+    const [outcome] = await Promise.all([
+      onOpenCrate(),
+      new Promise<void>((resolve) => {
+        const id = window.setTimeout(resolve, 1520);
+        rollTimersRef.current.push(id);
+      }),
+    ]);
+
+    setRollingIndex(null);
+    if (outcome) {
+      const freq =
+        outcome.rarity === "mythic"
+          ? 988
+          : outcome.rarity === "epic"
+            ? 880
+            : outcome.rarity === "rare"
+              ? 784
+              : 660;
+      playWorldChime(freq);
+    }
+  };
+
+  const rollingDrop = rollingIndex !== null ? BARANGAY_CRATE_TABLE[rollingIndex] : null;
 
   return (
     <div className="space-y-4">
@@ -106,7 +158,7 @@ export function WorldGrindShopTab({
         </div>
       </div>
 
-      {/* Barangay Supply Crate Spotlight */}
+      {/* Barangay Supply Crate Spotlight + 1.5s Rolling Reveal */}
       <div className="rounded-xl border border-amber-400/35 bg-[#121725] p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -122,14 +174,14 @@ export function WorldGrindShopTab({
           </div>
           <button
             type="button"
-            disabled={!canAffordCrate || busyAction === "open-crate"}
-            onClick={onOpenCrate}
+            disabled={!canAffordCrate || isRolling || busyAction === "open-crate"}
+            onClick={handleOpenCrateAnimated}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 font-mono text-[11px] font-bold text-zinc-950 transition-colors hover:bg-amber-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Gift className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {busyAction === "open-crate" ? (
-                "Opening..."
+              {isRolling || busyAction === "open-crate" ? (
+                "Rolling..."
               ) : (
                 <span className="inline-flex items-baseline gap-1">
                   Open Crate · <PesoAmount value={SUPPLY_CRATE_PRICE_PESOS} />
@@ -139,7 +191,29 @@ export function WorldGrindShopTab({
           </button>
         </div>
 
-        {lastCrateOutcome ? (
+        {rollingDrop ? (
+          <div
+            className={cn(
+              "mt-3 flex items-center justify-between gap-2.5 rounded-lg border px-3 py-2 transition-colors duration-75",
+              RARITY_STYLES[rollingDrop.rarity].border,
+            )}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase",
+                    RARITY_STYLES[rollingDrop.rarity].badge,
+                  )}
+                >
+                  {RARITY_STYLES[rollingDrop.rarity].label}
+                </span>
+                <span className="truncate text-xs font-bold text-white">{rollingDrop.label}</span>
+              </div>
+              <p className="mt-0.5 font-mono text-[10px] text-zinc-300">Spinning Barangay Crate...</p>
+            </div>
+          </div>
+        ) : lastCrateOutcome ? (
           <div
             className={cn(
               "mt-3 flex items-center justify-between gap-2.5 rounded-lg border px-3 py-2",
@@ -208,6 +282,15 @@ export function WorldGrindShopTab({
               Stock Pipe
             </button>
           ) : null}
+          {profile.equippedUnderglow !== "none" ? (
+            <button
+              type="button"
+              onClick={() => onEquipItem("underglow", null)}
+              className="rounded border border-white/12 px-2 py-0.5 text-zinc-300 hover:bg-white/10"
+            >
+              Glow Off
+            </button>
+          ) : null}
           {profile.equippedTitle ? (
             <button
               type="button"
@@ -224,8 +307,9 @@ export function WorldGrindShopTab({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {visibleItems.map((item) => {
           const isBuff = item.category === "buff";
+          const isDesk = item.category === "desk";
           const owned = !isBuff && profile.ownedItemIds.includes(item.id);
-          const equipped = !isBuff && isItemEquipped(profile, item);
+          const equipped = !isBuff && (isDesk ? owned : isItemEquipped(profile, item));
           const affordable = profile.pesos >= item.pricePesos;
           const busy = busyAction === item.id || busyAction === `${item.category}:${item.id}`;
           return (
@@ -244,6 +328,8 @@ export function WorldGrindShopTab({
                     <Flame className="h-3.5 w-3.5 shrink-0 text-orange-400" aria-hidden="true" />
                   ) : item.category === "buff" ? (
                     <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  ) : isDesk ? (
+                    <Monitor className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
                   ) : (
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
                   )}
@@ -274,7 +360,7 @@ export function WorldGrindShopTab({
               ) : equipped ? (
                 <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-bold text-emerald-300">
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Equipped
+                  {isDesk ? "Installed" : "Equipped"}
                 </span>
               ) : owned ? (
                 <button

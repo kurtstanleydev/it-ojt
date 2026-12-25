@@ -1,11 +1,19 @@
 "use client";
 
-import { ArrowUpRight, MapPin, Paintbrush } from "lucide-react";
+import { ArrowUpRight, MapPin, Paintbrush, Swords } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import {
+  CHALLENGE_GAME_LABELS,
+  type ChallengeGameId,
+} from "@/components/world/use-world-challenges";
 import { buildMemberProfileHref } from "@/lib/profile/profile-links";
+import { triggerTeammateChallenge } from "@/lib/world/progression/world-grind-visual-bridge";
 import type { WorldMemberSnapshot } from "@/lib/world/types";
 import { cn } from "@/lib/utils";
+
+const TEAM_CHALLENGE_GAMES: readonly ChallengeGameId[] = ["badminton", "kart", "boxing", "basketball"];
 
 interface WorldMenuTeamTabProps {
   members: readonly WorldMemberSnapshot[];
@@ -24,6 +32,7 @@ export function WorldMenuTeamTab({
   onCustomizeOwnDesk,
   onClose,
 }: WorldMenuTeamTabProps) {
+  const [challengeOpenFor, setChallengeOpenFor] = useState<string | null>(null);
   const onlineSet = new Set(onlineUserIds);
 
   const sortedMembers = [...members].sort((a, b) => {
@@ -78,11 +87,13 @@ export function WorldMenuTeamTab({
                 ? `Done · ${member.todayRenderedHours.toFixed(1)}h`
                 : "Offline";
 
+          const isChallengeOpen = challengeOpenFor === member.id;
           return (
             <div
               key={member.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-border/85 bg-canvas px-3.5 py-3"
+              className="rounded-xl border border-border/85 bg-canvas px-3.5 py-3"
             >
+              <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="relative shrink-0">
                   <SettingsAvatar
@@ -139,6 +150,22 @@ export function WorldMenuTeamTab({
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                {!isSelf && isOnline ? (
+                  <button
+                    type="button"
+                    onClick={() => setChallengeOpenFor(isChallengeOpen ? null : member.id)}
+                    title={`Challenge ${member.firstName}`}
+                    aria-label={`Challenge ${member.firstName} to a match`}
+                    className={cn(
+                      "inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isChallengeOpen
+                        ? "border-primary/50 bg-primary/15 text-primary"
+                        : "border-border bg-surface text-muted-foreground hover:bg-subtle hover:text-foreground",
+                    )}
+                  >
+                    <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
                 {isSelf && onCustomizeOwnDesk ? (
                   <button
                     type="button"
@@ -174,6 +201,26 @@ export function WorldMenuTeamTab({
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
+              </div>
+              {isChallengeOpen ? (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-2">
+                  <span className="font-mono text-[10px] text-muted-foreground">Duel:</span>
+                  {TEAM_CHALLENGE_GAMES.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        triggerTeammateChallenge(member.id, member.firstName, g);
+                        setChallengeOpenFor(null);
+                        onClose();
+                      }}
+                      className="rounded-md border border-border bg-surface px-2 py-1 font-mono text-[10px] font-semibold text-foreground transition-colors hover:border-primary/50 hover:bg-subtle"
+                    >
+                      {CHALLENGE_GAME_LABELS[g]}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           );
         })}

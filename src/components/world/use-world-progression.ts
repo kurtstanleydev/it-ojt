@@ -5,6 +5,13 @@ import { useWorldDelivery } from "@/components/world/use-world-delivery";
 import { setMotoExhaustUpgrade } from "@/lib/world/audio/moto-audio-engine";
 import type { FpsLiveFrame } from "@/lib/world/fps/fps-types";
 import {
+  setDeliveryWaypointVisual,
+  setEquippedMotoUnderglowVisual,
+  setSpeedTrapTriggerHandler,
+  syncWorldGrindBadgesAndDesks,
+} from "@/lib/world/progression/world-grind-visual-bridge";
+import type { PeryaColorId, PeryaColorOutcome, PeryaStake } from "@/lib/world/progression/world-perya";
+import {
   applyClaimDailyShiftBonus,
   applyClaimWorldBounty,
   applyWorldGrindEvent,
@@ -14,8 +21,13 @@ import {
   type WorldGrindEventInput,
   type WorldGrindLeaderboardEntry,
   type WorldGrindProfile,
+  type WorldIslandRecords,
 } from "@/lib/world/progression/world-progression";
-import { applyBuyShopItem, applyEquipShopItem } from "@/lib/world/progression/world-shop-actions";
+import {
+  applyBuyShopItem,
+  applyEquipShopItem,
+  extractOwnedDeskUpgrades,
+} from "@/lib/world/progression/world-shop-actions";
 import {
   SUPPLY_CRATE_PRICE_PESOS,
   type WorldCrateLootOutcome,
@@ -34,6 +46,13 @@ export interface WorldGrindToastState {
   readonly bountyReady?: string;
 }
 
+const EMPTY_RECORDS: WorldIslandRecords = {
+  topSpeedKph: null,
+  fastestKartLapMs: null,
+  topGymScore: null,
+  topDeliveryCombo: null,
+};
+
 const ACTIVITY_LABELS: Record<WorldGrindEventInput["activity"], string> = {
   kart: "Karting GP",
   badminton: "Badminton",
@@ -46,6 +65,7 @@ const ACTIVITY_LABELS: Record<WorldGrindEventInput["activity"], string> = {
   gym: "Moby Gym",
   npc: "Town Bond",
   delivery: "Express Delivery",
+  speed_trap: "Speed Trap",
 };
 
 interface UseWorldProgressionOptions {
@@ -55,6 +75,7 @@ interface UseWorldProgressionOptions {
   activeKartFrame: KartRaceLiveFrame | null;
   activeFpsFrame: FpsLiveFrame | null;
   onAvatarSay?: (text: string) => void;
+  onSpeedTrapLog?: (text: string) => void;
 }
 
 export function useWorldProgression({
@@ -64,9 +85,11 @@ export function useWorldProgression({
   activeKartFrame,
   activeFpsFrame,
   onAvatarSay,
+  onSpeedTrapLog,
 }: UseWorldProgressionOptions) {
   const [profile, setProfile] = useState<WorldGrindProfile>(() => createInitialWorldGrindProfile());
   const [leaderboard, setLeaderboard] = useState<readonly WorldGrindLeaderboardEntry[]>([]);
+  const [records, setRecords] = useState<WorldIslandRecords>(EMPTY_RECORDS);
   const [serverHasShiftLog, setServerHasShiftLog] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -81,15 +104,59 @@ export function useWorldProgression({
   const lastKartFinishSeqRef = useRef(false);
   const lastFpsFinishSeqRef = useRef(false);
   const lastNpcRewardMsRef = useRef(0);
+  const onSayRef = useRef(onAvatarSay);
+  const onSpeedTrapLogRef = useRef(onSpeedTrapLog);
 
   useEffect(() => {
     profileRef.current = profile;
   }, [profile]);
 
-  // Live audio binding: equipped Daeng/Akrapovic pipe audibly upgrades motorcycle & Bomba synth
+  useEffect(() => {
+    onSayRef.current = onAvatarSay;
+    onSpeedTrapLogRef.current = onSpeedTrapLog;
+  }, [onAvatarSay, onSpeedTrapLog]);
+
+  // Live audio + 3D motorcycle underglow binding
   useEffect(() => {
     setMotoExhaustUpgrade(profile.equippedExhaust);
-  }, [profile.equippedExhaust]);
+    setEquippedMotoUnderglowVisual(profile.equippedUnderglow);
+  }, [profile.equippedExhaust, profile.equippedUnderglow]);
+
+  // Sync overhead Prestige Titles / Crowns & 3D OJT Studio Desk Upgrades into the 3D scene
+  useEffect(() => {
+    const byId = new Map<
+      string,
+      {
+        userId: string;
+        level: number;
+        title: string | null;
+        winStreak: number;
+        hasCrown: boolean;
+        deskUpgrades: ReturnType<typeof extractOwnedDeskUpgrades>;
+      }
+    >();
+    for (const e of leaderboard) {
+      byId.set(e.userId, {
+        userId: e.userId,
+        level: e.level,
+        title: e.title,
+        winStreak: e.winStreak,
+        hasCrown: e.crowns.length > 0,
+        deskUpgrades: [...e.deskUpgrades],
+      });
+    }
+    const selfLvl = computeGrindLevelState(profile.xp);
+    const existingSelf = byId.get(currentUserId);
+    byId.set(currentUserId, {
+      userId: currentUserId,
+      level: selfLvl.level,
+      title: profile.equippedTitle,
+      winStreak: profile.winStreak,
+      hasCrown: existingSelf?.hasCrown ?? false,
+      deskUpgrades: extractOwnedDeskUpgrades(profile.ownedItemIds),
+    });
+    syncWorldGrindBadgesAndDesks([...byId.values()]);
+  }, [currentUserId, leaderboard, profile]);
 
   const showToast = useCallback((next: Omit<WorldGrindToastState, "id">) => {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -108,10 +175,12 @@ export function useWorldProgression({
     (data: {
       profile?: WorldGrindProfile;
       leaderboard?: WorldGrindLeaderboardEntry[];
+      records?: WorldIslandRecords;
       hasTodayShiftLog?: boolean;
     }) => {
       if (data.profile) setProfile(data.profile);
       if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
+      if (data.records) setRecords(data.records);
       if (typeof data.hasTodayShiftLog === "boolean") setServerHasShiftLog(data.hasTodayShiftLog);
     },
     [],
@@ -161,9 +230,11 @@ export function useWorldProgression({
         headline:
           input.activity === "delivery"
             ? `Delivery Complete${(input.deliveryCombo ?? 1) >= 2 ? ` (${input.deliveryCombo}× Combo)` : ""}`
-            : reward.won
-              ? `${ACTIVITY_LABELS[input.activity]} Win`
-              : `${ACTIVITY_LABELS[input.activity]} Complete`,
+            : input.activity === "speed_trap" && input.speedKph
+              ? `Speed Trap · ${Math.round(input.speedKph)} km/h`
+              : reward.won
+                ? `${ACTIVITY_LABELS[input.activity]} Win`
+                : `${ACTIVITY_LABELS[input.activity]} Complete`,
         pesos: reward.pesos,
         xp: reward.xp,
         streakMult: reward.streakMultiplier > 1 ? reward.streakMultiplier : undefined,
@@ -185,13 +256,44 @@ export function useWorldProgression({
     [showToast, syncFromPayload],
   );
 
+  // Expressway Speed Camera handler
+  useEffect(() => {
+    setSpeedTrapTriggerHandler((res) => {
+      recordActivity({
+        activity: "speed_trap",
+        won: true,
+        performanceBonus: res.performanceBonus,
+        speedKph: res.speedKph,
+      });
+      onSayRef.current?.(`Flashed ${res.speedKph} km/h on ${res.trap.roadLabel}!`);
+      onSpeedTrapLogRef.current?.(`clocked ${res.speedKph} km/h on ${res.trap.roadLabel}`);
+    });
+    return () => setSpeedTrapTriggerHandler(null);
+  }, [recordActivity]);
+
   const delivery = useWorldDelivery({
     initialPos,
     onRecordDelivery: recordActivity,
     onAvatarSay,
   });
 
-  // Auto-payout when Karting GP race finishes
+  // Sync active delivery waypoint into the 3D beacon & Minimap pin
+  useEffect(() => {
+    if (!delivery.activeRun || !delivery.navMetrics) {
+      setDeliveryWaypointVisual(null);
+      return;
+    }
+    setDeliveryWaypointVisual({
+      wx: delivery.navMetrics.target.wx,
+      wy: delivery.navMetrics.target.wy,
+      phase: delivery.activeRun.phase,
+      label: delivery.navMetrics.target.label,
+    });
+  }, [delivery.activeRun, delivery.navMetrics]);
+
+  useEffect(() => () => setDeliveryWaypointVisual(null), []);
+
+  // Auto-payout + Fastest Lap record when Karting GP race finishes
   const kartStatus = activeKartFrame?.status ?? null;
   useEffect(() => {
     if (kartStatus !== "finished" || !activeKartFrame) {
@@ -203,12 +305,17 @@ export function useWorldProgression({
     const isTimeTrial = activeKartFrame.mode === "time-trial";
     const pos = activeKartFrame.position;
     const coins = activeKartFrame.items.coins;
+    const bestLapMs =
+      typeof activeKartFrame.bestLapSec === "number" && activeKartFrame.bestLapSec >= 5
+        ? Math.round(activeKartFrame.bestLapSec * 1000)
+        : undefined;
     const timer = window.setTimeout(() => {
       recordActivity({
         activity: "kart",
         won: isTimeTrial ? true : pos === 1,
         placement: isTimeTrial ? 2 : pos,
         performanceBonus: Math.min(40, coins * 3),
+        kartLapMs: bestLapMs,
       });
     }, 0);
     return () => window.clearTimeout(timer);
@@ -252,6 +359,7 @@ export function useWorldProgression({
           error?: string;
           profile?: WorldGrindProfile;
           leaderboard?: WorldGrindLeaderboardEntry[];
+          records?: WorldIslandRecords;
           hasTodayShiftLog?: boolean;
           reward?: unknown;
         };
@@ -330,19 +438,26 @@ export function useWorldProgression({
     [postMutation],
   );
 
-  const openCrate = useCallback(async () => {
+  const openCrate = useCallback(async (): Promise<WorldCrateLootOutcome | null> => {
     if (profileRef.current.pesos < SUPPLY_CRATE_PRICE_PESOS) {
       setShopNotice(`Need ₱${SUPPLY_CRATE_PRICE_PESOS} to open a Barangay Supply Crate.`);
-      return;
+      return null;
     }
     const data = await postMutation("open-crate", { kind: "open_crate" });
-    if (!data?.reward || typeof data.reward !== "object") return;
+    if (!data?.reward || typeof data.reward !== "object") return null;
     const outcome = data.reward as WorldCrateLootOutcome;
     setLastCrateOutcome(outcome);
-    const freq =
-      outcome.rarity === "mythic" ? 988 : outcome.rarity === "epic" ? 880 : outcome.rarity === "rare" ? 784 : 660;
-    playWorldChime(freq);
+    return outcome;
   }, [postMutation]);
+
+  const playPeryaBet = useCallback(
+    async (betColor: PeryaColorId, betPesos: PeryaStake): Promise<PeryaColorOutcome | null> => {
+      const data = await postMutation("perya-bet", { kind: "perya_bet", betColor, betPesos });
+      if (!data?.reward || typeof data.reward !== "object") return null;
+      return data.reward as PeryaColorOutcome;
+    },
+    [postMutation],
+  );
 
   const levelState = useMemo(() => computeGrindLevelState(profile.xp), [profile.xp]);
   const readyBountiesCount = useMemo(
@@ -355,6 +470,7 @@ export function useWorldProgression({
     profile,
     levelState,
     leaderboard,
+    records,
     hasTodayShiftLog,
     readyBountiesCount,
     loading,
@@ -373,6 +489,7 @@ export function useWorldProgression({
     buyItem,
     equipItem,
     openCrate,
+    playPeryaBet,
     refresh,
   };
 }

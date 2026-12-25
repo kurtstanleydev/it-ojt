@@ -1,11 +1,52 @@
+import { getTodayInManila } from "@/lib/time/manila";
+import {
+  rollPeryaColorGame,
+  type PeryaColorId,
+  type PeryaColorOutcome,
+  type PeryaStake,
+} from "@/lib/world/progression/world-perya";
+import {
+  computeGrindLevelState,
+  ensureFreshDailyBounties,
+  SHIFT_BONUS_PESOS,
+  SHIFT_BONUS_XP,
+  type WorldGrindLeaderboardEntry,
+  type WorldGrindProfile,
+  type WorldIslandCrownId,
+  type WorldIslandRecords,
+} from "@/lib/world/progression/world-progression";
 import {
   rollBarangaySupplyCrate,
   SUPPLY_CRATE_DUPLICATE_REFUND,
   SUPPLY_CRATE_PRICE_PESOS,
   WORLD_SHOP_ITEM_BY_ID,
+  type DeskUpgradeId,
   type WorldCrateLootOutcome,
 } from "@/lib/world/progression/world-shop-catalog";
-import type { WorldGrindProfile } from "@/lib/world/progression/world-progression";
+
+export const WORLD_CROWN_LABELS: Record<WorldIslandCrownId, string> = {
+  "top-grinder": "Island Legend",
+  richest: "Richest Intern",
+  "streak-king": "Streak King",
+};
+
+export function assignIslandCrowns(
+  entries: readonly Omit<WorldGrindLeaderboardEntry, "crowns">[],
+): WorldGrindLeaderboardEntry[] {
+  if (entries.length === 0) return [];
+  const topXp = Math.max(...entries.map((e) => e.xp));
+  const topPesos = Math.max(...entries.map((e) => e.lifetimePesos));
+  const topStreak = Math.max(...entries.map((e) => e.bestStreak));
+  return entries
+    .map((e) => {
+      const crowns: WorldIslandCrownId[] = [];
+      if (topXp > 0 && e.xp === topXp) crowns.push("top-grinder");
+      if (topPesos > 0 && e.lifetimePesos === topPesos) crowns.push("richest");
+      if (topStreak >= 2 && e.bestStreak === topStreak) crowns.push("streak-king");
+      return { ...e, crowns };
+    })
+    .sort((a, b) => b.xp - a.xp || b.lifetimePesos - a.lifetimePesos || b.totalWins - a.totalWins);
+}
 
 export function applyBuyShopItem(
   prev: WorldGrindProfile,
@@ -201,5 +242,135 @@ export function applyOpenSupplyCrate(
       bonusXp: 60,
       isDuplicateRefund: false,
     },
+  };
+}
+
+export function applyPeryaColorBet(
+  prev: WorldGrindProfile,
+  betColor: PeryaColorId,
+  betPesos: PeryaStake,
+  rng: () => number = Math.random,
+): { ok: true; nextProfile: WorldGrindProfile; outcome: PeryaColorOutcome } | { ok: false; error: string } {
+  if (prev.pesos < betPesos) {
+    return { ok: false, error: `Need ₱${betPesos} to place this Perya bet.` };
+  }
+  const outcome = rollPeryaColorGame(betColor, betPesos, rng);
+  const nextPesos = Math.max(0, prev.pesos + outcome.netDelta);
+  return {
+    ok: true,
+    nextProfile: {
+      ...prev,
+      pesos: nextPesos,
+      lifetimePesos: prev.lifetimePesos + Math.max(0, outcome.netDelta),
+      xp: prev.xp + outcome.xpAwarded,
+      updatedAt: new Date().toISOString(),
+    },
+    outcome,
+  };
+}
+
+export function extractOwnedDeskUpgrades(ownedItemIds: readonly string[]): DeskUpgradeId[] {
+  const out: DeskUpgradeId[] = [];
+  for (const id of ownedItemIds) {
+    const item = WORLD_SHOP_ITEM_BY_ID.get(id);
+    if (item?.deskUpgradeId) out.push(item.deskUpgradeId);
+  }
+  return out;
+}
+
+export function applyClaimWorldBounty(
+  prevRaw: WorldGrindProfile,
+  bountyId: string,
+  todayManila = getTodayInManila(),
+): {
+  nextProfile: WorldGrindProfile;
+  claimed: { title: string; pesos: number; xp: number; leveledUp: boolean; newLevel: number } | null;
+} {
+  const prev = ensureFreshDailyBounties(prevRaw, todayManila);
+  const target = prev.bounties.find((b) => b.id === bountyId);
+  if (!target || target.claimed || target.progress < target.target) {
+    return { nextProfile: prev, claimed: null };
+  }
+  const prevLvl = computeGrindLevelState(prev.xp);
+  const nextXp = prev.xp + target.rewardXp;
+  const nextLvl = computeGrindLevelState(nextXp);
+  const nextProfile: WorldGrindProfile = {
+    ...prev,
+    pesos: prev.pesos + target.rewardPesos,
+    lifetimePesos: prev.lifetimePesos + target.rewardPesos,
+    xp: nextXp,
+    bounties: prev.bounties.map((b) => (b.id === bountyId ? { ...b, claimed: true } : b)),
+    updatedAt: new Date().toISOString(),
+  };
+  return {
+    nextProfile,
+    claimed: {
+      title: target.title,
+      pesos: target.rewardPesos,
+      xp: target.rewardXp,
+      leveledUp: nextLvl.level > prevLvl.level,
+      newLevel: nextLvl.level,
+    },
+  };
+}
+
+export function applyClaimDailyShiftBonus(
+  prevRaw: WorldGrindProfile,
+  hasTodayShiftLog: boolean,
+  todayManila = getTodayInManila(),
+): {
+  nextProfile: WorldGrindProfile;
+  claimed: { pesos: number; xp: number; leveledUp: boolean; newLevel: number } | null;
+} {
+  const prev = ensureFreshDailyBounties(prevRaw, todayManila);
+  if (!hasTodayShiftLog || prev.shiftBonusClaimedDate === todayManila) {
+    return { nextProfile: prev, claimed: null };
+  }
+  const prevLvl = computeGrindLevelState(prev.xp);
+  const nextXp = prev.xp + SHIFT_BONUS_XP;
+  const nextLvl = computeGrindLevelState(nextXp);
+  return {
+    nextProfile: {
+      ...prev,
+      pesos: prev.pesos + SHIFT_BONUS_PESOS,
+      lifetimePesos: prev.lifetimePesos + SHIFT_BONUS_PESOS,
+      xp: nextXp,
+      shiftBonusClaimedDate: todayManila,
+      updatedAt: new Date().toISOString(),
+    },
+    claimed: {
+      pesos: SHIFT_BONUS_PESOS,
+      xp: SHIFT_BONUS_XP,
+      leveledUp: nextLvl.level > prevLvl.level,
+      newLevel: nextLvl.level,
+    },
+  };
+}
+
+export function buildIslandRecords(entries: readonly WorldGrindLeaderboardEntry[]): WorldIslandRecords {
+  let topSpeed: WorldIslandRecords["topSpeedKph"] = null;
+  let fastestLap: WorldIslandRecords["fastestKartLapMs"] = null;
+  let topGym: WorldIslandRecords["topGymScore"] = null;
+  let topCombo: WorldIslandRecords["topDeliveryCombo"] = null;
+
+  for (const e of entries) {
+    if (e.bestSpeedKph > 0 && (!topSpeed || e.bestSpeedKph > topSpeed.value)) {
+      topSpeed = { userId: e.userId, name: e.name, value: e.bestSpeedKph };
+    }
+    if (e.bestKartLapMs !== null && e.bestKartLapMs >= 5000 && (!fastestLap || e.bestKartLapMs < fastestLap.value)) {
+      fastestLap = { userId: e.userId, name: e.name, value: e.bestKartLapMs };
+    }
+    if (e.bestGymScore > 0 && (!topGym || e.bestGymScore > topGym.value)) {
+      topGym = { userId: e.userId, name: e.name, value: e.bestGymScore };
+    }
+    if (e.bestDeliveryCombo > 0 && (!topCombo || e.bestDeliveryCombo > topCombo.value)) {
+      topCombo = { userId: e.userId, name: e.name, value: e.bestDeliveryCombo };
+    }
+  }
+  return {
+    topSpeedKph: topSpeed,
+    fastestKartLapMs: fastestLap,
+    topGymScore: topGym,
+    topDeliveryCombo: topCombo,
   };
 }

@@ -1,6 +1,7 @@
-export type WorldShopCategory = "buff" | "exhaust" | "underglow" | "title";
+export type WorldShopCategory = "buff" | "exhaust" | "underglow" | "title" | "desk";
 export type MotoExhaustUpgradeId = "stock" | "daeng" | "akra";
 export type MotoUnderglowId = "none" | "cyan" | "gold" | "rose";
+export type DeskUpgradeId = "ultrawide" | "rgb-mech" | "iced-coffee" | "trophy-shelf";
 export type WorldCrateRarity = "common" | "rare" | "epic" | "mythic";
 
 export interface WorldShopItem {
@@ -11,6 +12,7 @@ export interface WorldShopItem {
   readonly pricePesos: number;
   readonly exhaustId?: MotoExhaustUpgradeId;
   readonly underglowId?: MotoUnderglowId;
+  readonly deskUpgradeId?: DeskUpgradeId;
   readonly titleText?: string;
   readonly buffEffect?: "pesos_30" | "xp_25" | "streak_shield";
   readonly buffUses?: number;
@@ -144,6 +146,40 @@ export const WORLD_SHOP_ITEMS: readonly WorldShopItem[] = [
     summary: "Ultimate OJT flex title for dedicated island legends",
     pricePesos: 2000,
     titleText: "486h Grandmaster",
+  },
+
+  // 4b. Permanent OJT Studio 3D Desk Upgrades (visible in-world on your Studio workstation!)
+  {
+    id: "desk-iced-coffee",
+    category: "desk",
+    name: "Iced Coffee & Mini Bonsai",
+    summary: "Permanent Starsbak tumbler & potted bonsai on your 3D OJT Studio desk",
+    pricePesos: 250,
+    deskUpgradeId: "iced-coffee",
+  },
+  {
+    id: "desk-rgb-mech",
+    category: "desk",
+    name: "RGB Mechanical Keyboard",
+    summary: "Custom tactile mechanical keyboard & glowing RGB strip on your 3D desk",
+    pricePesos: 350,
+    deskUpgradeId: "rgb-mech",
+  },
+  {
+    id: "desk-ultrawide",
+    category: "desk",
+    name: "Curved Ultrawide Display",
+    summary: "Sleek panoramic ultrawide monitor upgrade for your 3D Studio workstation",
+    pricePesos: 550,
+    deskUpgradeId: "ultrawide",
+  },
+  {
+    id: "desk-trophy-shelf",
+    category: "desk",
+    name: "Island Crown Trophy Pedestal",
+    summary: "Golden floating trophy display on your 3D desk that gleams with Island Crowns",
+    pricePesos: 900,
+    deskUpgradeId: "trophy-shelf",
   },
 
   // 5. Exclusive Barangay Supply Crate Drops (not directly purchasable!)

@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Coins,
-  Crown,
   Flame,
   Gift,
   Trophy,
@@ -12,10 +11,12 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { SettingsAvatar } from "@/components/settings/settings-avatar";
+import type { ChallengeGameId, useWorldChallenges } from "@/components/world/use-world-challenges";
 import type { useWorldProgression, WorldGrindToastState } from "@/components/world/use-world-progression";
+import { WorldChallengeToast } from "@/components/world/world-challenge-toast";
 import { WorldDeliveryHud } from "@/components/world/world-delivery-hud";
 import { WorldGrindDeliveryTab } from "@/components/world/world-grind-delivery-tab";
+import { WorldGrindRanksTab } from "@/components/world/world-grind-ranks-tab";
 import { WorldGrindShopTab } from "@/components/world/world-grind-shop-tab";
 import { PesoAmount } from "@/components/world/world-peso-mark";
 import type { DeliveryContract } from "@/lib/world/progression/world-delivery";
@@ -24,7 +25,6 @@ import {
   getWinStreakMultiplier,
   SHIFT_BONUS_PESOS,
   SHIFT_BONUS_XP,
-  WORLD_CROWN_LABELS,
 } from "@/lib/world/progression/world-progression";
 import { cn } from "@/lib/utils";
 
@@ -135,16 +135,21 @@ export function WorldGrindToast({
 }
 
 type ProgressionState = ReturnType<typeof useWorldProgression>;
+type ChallengesState = ReturnType<typeof useWorldChallenges>;
 
 export function WorldGrindModal({
   progression,
+  onlineUserIds,
+  onChallenge,
   onClose,
 }: {
   progression: ProgressionState;
+  onlineUserIds: readonly string[];
+  onChallenge?: (userId: string, name: string, game: ChallengeGameId) => void;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<GrindTabId>("bounties");
-  const { profile, leaderboard, hasTodayShiftLog, busyAction, currentUserId, delivery, refresh } = progression;
+  const { profile, leaderboard, records, hasTodayShiftLog, busyAction, currentUserId, delivery, refresh } = progression;
   const lvl = computeGrindLevelState(profile.xp);
   const mult = getWinStreakMultiplier(profile.winStreak);
   const shiftClaimed = profile.shiftBonusClaimedDate === profile.dailyDate;
@@ -386,64 +391,13 @@ export function WorldGrindModal({
               onClearCrateOutcome={progression.clearCrateOutcome}
             />
           ) : (
-            <div className="space-y-2.5">
-              {leaderboard.length === 0 ? (
-                <p className="py-10 text-center font-mono text-xs text-zinc-400">
-                  Play any mini-game or finish a delivery to claim #1 on the island!
-                </p>
-              ) : (
-                leaderboard.map((entry, idx) => {
-                  const isSelf = entry.userId === currentUserId;
-                  return (
-                    <div
-                      key={entry.userId}
-                      className={cn(
-                        "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5",
-                        isSelf ? "border-amber-400/45 bg-amber-400/[0.08]" : "border-white/10 bg-[#111622]",
-                      )}
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={cn(
-                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-black tabular-nums",
-                            idx === 0 ? "bg-amber-400 text-zinc-950" : idx === 1 ? "bg-zinc-300 text-zinc-950" : idx === 2 ? "bg-amber-700 text-white" : "bg-white/[0.06] text-zinc-400",
-                          )}
-                        >
-                          {idx + 1}
-                        </span>
-                        <SettingsAvatar name={entry.name} seed={entry.userId} avatarUrl={entry.avatarUrl} size="sm" />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-xs font-semibold text-white">{entry.name}</span>
-                            {isSelf ? (
-                              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-zinc-200">
-                                You
-                              </span>
-                            ) : null}
-                            {entry.crowns.map((c) => (
-                              <span
-                                key={c}
-                                className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300"
-                              >
-                                <Crown className="h-2.5 w-2.5" aria-hidden="true" />
-                                {WORLD_CROWN_LABELS[c]}
-                              </span>
-                            ))}
-                          </div>
-                          <p className="mt-0.5 font-mono text-[10px] text-zinc-400 tabular-nums">
-                            Lv.{entry.level} {entry.title} · {entry.totalWins}W · Best {entry.bestStreak}W streak
-                          </p>
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right font-mono tabular-nums">
-                        <p className="text-xs font-bold text-amber-300"><PesoAmount value={entry.pesos} /></p>
-                        <p className="text-[10px] text-sky-300">{entry.xp.toLocaleString()} XP</p>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
+            <WorldGrindRanksTab
+              currentUserId={currentUserId}
+              leaderboard={leaderboard}
+              records={records}
+              onlineUserIds={onlineUserIds}
+              onChallenge={onChallenge}
+            />
           )}
         </main>
       </div>
@@ -453,13 +407,24 @@ export function WorldGrindModal({
 
 export function WorldGrindLayer({
   progression,
+  challenges,
+  onlineUserIds,
   hideDeliveryHud,
 }: {
   progression: ProgressionState;
+  challenges: ChallengesState;
+  onlineUserIds: readonly string[];
   hideDeliveryHud: boolean;
 }) {
   return (
     <>
+      <WorldChallengeToast
+        incoming={challenges.incoming}
+        notice={challenges.notice}
+        onAccept={challenges.acceptChallenge}
+        onDecline={challenges.declineChallenge}
+        onDismissNotice={challenges.dismissNotice}
+      />
       {progression.toast ? (
         <WorldGrindToast
           toast={progression.toast}
@@ -482,6 +447,8 @@ export function WorldGrindLayer({
       {progression.modalOpen ? (
         <WorldGrindModal
           progression={progression}
+          onlineUserIds={onlineUserIds}
+          onChallenge={challenges.sendChallenge}
           onClose={() => progression.setModalOpen(false)}
         />
       ) : null}

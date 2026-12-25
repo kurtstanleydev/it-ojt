@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { getWorldGrindVisualState } from "@/lib/world/progression/world-grind-visual-bridge";
 import type { WorldEmoteId } from "@/lib/world/types";
 
 export interface LabelAnchorData {
@@ -31,9 +32,11 @@ interface ManagedLabelNode {
   root: HTMLDivElement;
   chatEl: HTMLDivElement;
   emoteEl: HTMLDivElement;
+  badgeEl: HTMLDivElement;
   dotEl: HTMLSpanElement;
   lastChat: string | null;
   lastEmote: WorldEmoteId | null;
+  lastBadgeKey: string;
   lastStatusKey: string;
   lastIsNpc: boolean;
   lastVisible: boolean;
@@ -71,6 +74,10 @@ export class WorldLabelProjector {
     emoteEl.className =
       "hidden rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-sm";
 
+    const badgeEl = document.createElement("div");
+    badgeEl.className =
+      "hidden items-center gap-1 rounded-full border border-amber-400/35 bg-[#0B0F18]/92 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wide text-amber-200 shadow-sm";
+
     const pill = document.createElement("div");
     pill.className =
       "flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/92 px-2 py-0.5 text-[10.5px] font-semibold text-foreground shadow-sm";
@@ -98,15 +105,18 @@ export class WorldLabelProjector {
     root.appendChild(chatEl);
     root.appendChild(emoteEl);
     root.appendChild(pill);
+    root.appendChild(badgeEl);
     this.host.appendChild(root);
 
     const node: ManagedLabelNode = {
       root,
       chatEl,
       emoteEl,
+      badgeEl,
       dotEl,
       lastChat: null,
       lastEmote: null,
+      lastBadgeKey: "",
       lastStatusKey: "",
       lastIsNpc: Boolean(anchor.isNpc),
       lastVisible: true,
@@ -212,6 +222,29 @@ export class WorldLabelProjector {
           node.emoteEl.classList.remove("hidden");
         } else {
           node.emoteEl.classList.add("hidden");
+        }
+      }
+
+      const grindBadge = !isNpc
+        ? getWorldGrindVisualState().badgesByUserId.get(anchor.id)
+        : undefined;
+      const badgeKey = grindBadge
+        ? `${grindBadge.level}|${grindBadge.title ?? ""}|${grindBadge.winStreak}|${grindBadge.hasCrown ? 1 : 0}`
+        : "";
+      if (node.lastBadgeKey !== badgeKey) {
+        node.lastBadgeKey = badgeKey;
+        if (grindBadge && (grindBadge.title || grindBadge.level >= 2 || grindBadge.winStreak >= 2 || grindBadge.hasCrown)) {
+          const parts: string[] = [];
+          if (grindBadge.hasCrown) parts.push("CROWN");
+          if (grindBadge.title) parts.push(grindBadge.title);
+          else parts.push(`LV ${grindBadge.level}`);
+          if (grindBadge.winStreak >= 2) parts.push(`${grindBadge.winStreak}W`);
+          node.badgeEl.textContent = parts.join(" · ");
+          node.badgeEl.classList.remove("hidden");
+          node.badgeEl.classList.add("inline-flex");
+        } else {
+          node.badgeEl.classList.add("hidden");
+          node.badgeEl.classList.remove("inline-flex");
         }
       }
     }

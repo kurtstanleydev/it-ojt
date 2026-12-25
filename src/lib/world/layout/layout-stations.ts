@@ -18,6 +18,7 @@ import {
   PICKLEBALL_COURT_POS,
   PICKLEBALL_INTERACT_POS,
 } from "@/lib/world/outdoors/sports-courts";
+import { PERYA_CORNER_POS } from "@/lib/world/progression/world-perya";
 import {
   BASKETBALL_COURT_POS,
   CAMPFIRE_POS,
@@ -183,6 +184,13 @@ export const WORLD_ZONES: readonly WorldInteractZone[] = [
     rect: { x: BASKETBALL_COURT_POS.x - 172, y: BASKETBALL_COURT_POS.y - 176, w: 344, h: 488 },
     interactPoint: { x: BASKETBALL_COURT_POS.x, y: BASKETBALL_COURT_POS.y + 56 },
     interactPadding: 96,
+  },
+  {
+    id: "perya",
+    label: "Perya Color Game",
+    shortHint: "Fiesta Dice · Win up to 3×",
+    rect: { x: PERYA_CORNER_POS.x - 68, y: PERYA_CORNER_POS.y - 54, w: 136, h: 108 },
+    interactPoint: { x: PERYA_CORNER_POS.x, y: PERYA_CORNER_POS.y + 74 },
   },
   // 4 Widened Iconic Neighborhood Landmarks (scaled to fit the expanded 3200 x 2200 island!)
   {

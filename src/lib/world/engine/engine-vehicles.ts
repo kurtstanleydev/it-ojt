@@ -8,6 +8,7 @@ import type { ActiveVehicleState, EngineContext } from "@/lib/world/engine/engin
 import { cycleActiveJeepneyLivery, emitVehicleHudState, setActiveMotorcycleDriveMode, shiftActiveMotorcycleGear, syncActiveMotorcycleAudio, toggleActiveMotorcycleFeature, toggleActiveMotorcycleHighBeam, toggleActiveMotorcycleShiftAssist, toggleActiveMotorcycleSignal } from "@/lib/world/engine/engine-vehicle-hud";
 import { AVATAR_RADIUS, PETRO_STATION_POS, resolveAvatarMovement, type JeepneyRouteStop, type NearbyInteractable } from "@/lib/world/layout";
 import { MOTORCYCLE_MODEL_SPECS } from "@/lib/world/outdoors/street-motorcycles";
+import { hideMotoUnderglow, stepMotorcycleGrindExtras } from "@/lib/world/outdoors/moto-underglow";
 import { triggerWorldHaptic } from "@/lib/world/game-feel";
 import { playVehicleHornSfx, playWorldChime } from "@/lib/world/sfx";
 import { from3dX, from3dZ, SCALE_3D, to3dX, to3dZ } from "@/lib/world/three-room";
@@ -144,6 +145,7 @@ export function dismountVehicle(
     ctx.selfAvatar.isMoving = false;
     ctx.selfAvatar.chatText = `Parked ${v.entry.displayName}`;
     ctx.selfAvatar.chatExpiresAt = Date.now() + 2800;
+    hideMotoUnderglow(v.entry.rig.group);
     ctx.activeVehicle = null;
     playWorldChime(560);
     spawnDust(ctx, safe.x, safe.y, 4);
@@ -291,6 +293,7 @@ export function stepActiveVehicleSim(
 
   const d = v.drivetrain;
   const prevX = selfAvatar.x;
+  const prevY = selfAvatar.y;
   const stepRes = stepMotoDrivetrain(d, { throttle, brake, driftBrake, bomba, steer, dt, nowMs, yawDeltaRad: 0 });
   if (bomba > 0.1) {
     ctx.sprintDustAcc += dt;
@@ -464,6 +467,7 @@ export function stepActiveVehicleSim(
   const rightLit = (d.turnSignal === "right" || d.turnSignal === "hazard") && d.signalBlinkOn;
   rig.leftSignalMat.emissiveIntensity = leftLit ? 3.2 : 0.1;
   rig.rightSignalMat.emissiveIntensity = rightLit ? 3.2 : 0.1;
+  stepMotorcycleGrindExtras(ctx.three, rig.group, ctx.currentSky.isNight, prevX, prevY, selfAvatar.x, selfAvatar.y, d.speedKph, nowMs);
 
   syncActiveMotorcycleAudio(ctx, stepRes);
 

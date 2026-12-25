@@ -5,6 +5,9 @@ import type { useStoreExperience } from "@/components/world/use-store-experience
 import type { JabiliModalMode } from "@/components/world/world-jabili-modal";
 import type { SevenModalMode } from "@/components/world/world-seven-modal";
 import type { StarsbakModalMode } from "@/components/world/world-starsbak-modal";
+import { WorldStoreGrindStrip } from "@/components/world/world-store-grind-strip";
+import type { DeliveryContract } from "@/lib/world/progression/world-delivery";
+import type { WorldActiveBuff } from "@/lib/world/progression/world-shop-catalog";
 import type { WorldGraphicsQuality } from "@/lib/world/types";
 
 const WorldStoreHud = dynamic(
@@ -45,6 +48,11 @@ interface WorldStoreOverlayProps {
   store: ReturnType<typeof useStoreExperience>;
   firstName: string;
   graphicsQuality?: WorldGraphicsQuality;
+  pesos?: number;
+  activeBuff?: WorldActiveBuff | null;
+  busyAction?: string | null;
+  onBuyStoreBuff?: (itemId: string) => void;
+  onDispatchStoreDelivery?: (vendorId: DeliveryContract["vendorId"]) => void;
   onWalkToStation: (stationId: string) => void;
   onStandUp: () => void;
 }
@@ -53,6 +61,11 @@ export function WorldStoreOverlay({
   store,
   firstName,
   graphicsQuality = "balanced",
+  pesos = 0,
+  activeBuff = null,
+  busyAction = null,
+  onBuyStoreBuff,
+  onDispatchStoreDelivery,
   onWalkToStation,
   onStandUp,
 }: WorldStoreOverlayProps) {
@@ -65,6 +78,16 @@ export function WorldStoreOverlay({
 
   return (
     <>
+      {!activeModal && !store.isPhotoOpMode && onBuyStoreBuff && onDispatchStoreDelivery ? (
+        <WorldStoreGrindStrip
+          shopId={session.shopId}
+          pesos={pesos}
+          activeBuff={activeBuff}
+          busyAction={busyAction}
+          onBuyBuff={onBuyStoreBuff}
+          onDispatchDelivery={onDispatchStoreDelivery}
+        />
+      ) : null}
       <WorldStoreHud
         session={session}
         isOrderReady={store.isOrderReady}

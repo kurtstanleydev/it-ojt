@@ -9,6 +9,7 @@ import {
 } from "@/lib/world/studio/desk-animations";
 import { batchDeskFurniture, deskContactShadows } from "@/lib/world/studio/desk-batches";
 import { createDeskSharedKit } from "@/lib/world/studio/desk-kit";
+import { buildDeskGrindUpgrades } from "@/lib/world/studio/desk-grind-upgrades";
 import {
   buildDeskWorkstation,
   type DeskCustomController,
@@ -58,6 +59,7 @@ export function buildThreeDesks(
   const balancedDetailGroup = new three.Group();
   const highDetailGroup = new three.Group();
   parent.add(balancedDetailGroup, highDetailGroup);
+  const grindUpgrades = buildDeskGrindUpgrades(three, parent, desks);
 
   const kit = createDeskSharedKit(three);
   const furniture = new three.Group();
@@ -169,6 +171,7 @@ export function buildThreeDesks(
     activeShowcaseMemberId: string | null,
   ) {
     stepDeskAnimRigs(animRigs, nowSec, dt, reducedMotion, potato, activeShowcaseMemberId);
+    grindUpgrades.syncAndAnimate(nowSec, reducedMotion);
   }
 
   return {

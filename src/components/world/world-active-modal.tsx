@@ -8,6 +8,7 @@ import type { SavedWorldDeskStyle } from "@/lib/preferences/constants";
 import type { DeskShowcasePreset } from "@/lib/world/studio/desk-showcase-camera";
 import type { NpcBondActionKind } from "@/lib/world/npc/town-npc-relationships";
 import type { NpcInteractionResult, NpcLiveSnapshot } from "@/lib/world/npc/town-npcs";
+import type { PeryaColorId, PeryaColorOutcome, PeryaStake } from "@/lib/world/progression/world-perya";
 import { getManilaDecimalHour, resolveSkyPhaseFromHour } from "@/lib/world/sky";
 import type {
   WorldActivePanel,
@@ -67,6 +68,10 @@ const WorldTttModal = dynamic(
   () => import("@/components/world/world-ttt-modal").then((m) => m.WorldTttModal),
   { ssr: false },
 );
+const WorldPeryaModal = dynamic(
+  () => import("@/components/world/world-perya-modal").then((m) => m.WorldPeryaModal),
+  { ssr: false },
+);
 
 interface WorldActiveModalProps {
   activePanel: WorldActivePanel;
@@ -111,6 +116,8 @@ interface WorldActiveModalProps {
   onBrewCoffee: () => void;
   onBrewMatcha?: () => void;
   onPlayroomWin?: (game: "uno" | "ttt") => void;
+  peryaPesos?: number;
+  onPlayPeryaBet?: (color: PeryaColorId, stake: PeryaStake) => Promise<PeryaColorOutcome | null>;
   sendWorldEvent: (topic: string, data: Record<string, unknown>, allowSolo?: boolean) => void;
   subscribeWorldEvent: (
     topic: string,
@@ -162,6 +169,8 @@ export function WorldActiveModal({
   onBrewCoffee,
   onBrewMatcha,
   onPlayroomWin,
+  peryaPesos = 0,
+  onPlayPeryaBet,
   sendWorldEvent,
   subscribeWorldEvent,
   onClose,
@@ -312,6 +321,16 @@ export function WorldActiveModal({
         onClose={onClose}
       />
     );
+  }
+
+  if (activePanel.kind === "perya") {
+    return onPlayPeryaBet ? (
+      <WorldPeryaModal
+        pesos={peryaPesos}
+        onPlayBet={onPlayPeryaBet}
+        onClose={onClose}
+      />
+    ) : null;
   }
 
   if (

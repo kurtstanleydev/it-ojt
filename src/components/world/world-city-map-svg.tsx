@@ -1,10 +1,15 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { useSyncExternalStore, type MouseEvent } from "react";
 import {
   WorldCityMapAvatarPins,
   type MinimapAvatarMarker,
 } from "@/components/world/world-minimap-avatars";
+import {
+  getWorldGrindVisualState,
+  subscribeDeliveryWaypointVisual,
+} from "@/lib/world/progression/world-grind-visual-bridge";
+import { PERYA_CORNER_POS } from "@/lib/world/progression/world-perya";
 import {
   BASKETBALL_COURT_POS,
   CAMPFIRE_POS,
@@ -45,6 +50,8 @@ interface WorldCityMapSvgProps {
 }
 
 const KART_MAP_PATH = `${KARTING_SPLINE_WAYPOINTS.map((p, i) => `${i === 0 ? "M" : "L"}${p.wx.toFixed(0)},${p.wy.toFixed(0)}`).join(" ")} Z`;
+const getWaypointSnapshot = () => getWorldGrindVisualState().deliveryWaypoint;
+const getServerWaypointSnapshot = () => null;
 
 export function WorldCityMapSvg({
   playerPos,
@@ -53,6 +60,11 @@ export function WorldCityMapSvg({
   detailed = false,
   className,
 }: WorldCityMapSvgProps) {
+  const deliveryWp = useSyncExternalStore(
+    subscribeDeliveryWaypointVisual,
+    getWaypointSnapshot,
+    getServerWaypointSnapshot,
+  );
   const gym = SHOP_CENTERS.gym;
   const sev = SHOP_CENTERS["seven-evelyn"];
   const jab = SHOP_CENTERS.jabili;
@@ -229,6 +241,39 @@ export function WorldCityMapSvg({
       <rect x={BASKETBALL_COURT_POS.x - 172} y={BASKETBALL_COURT_POS.y - 180} width="344" height="480" rx="30" className="fill-[#D6B08E] stroke-[#B78962] dark:fill-[#493626] dark:stroke-[#73543A]" strokeWidth="18" />
       <circle cx={WISHING_POND_POS.x} cy={WISHING_POND_POS.y} r="94" className="fill-[#8AC2DC] stroke-white/75 dark:fill-[#2B5D75] dark:stroke-white/25" strokeWidth="18" />
       <circle cx={CAMPFIRE_POS.x} cy={CAMPFIRE_POS.y} r="68" className="fill-[#DF9E74] dark:fill-[#7A4B2E]" />
+      <rect x={PERYA_CORNER_POS.x - 68} y={PERYA_CORNER_POS.y - 54} width="136" height="108" rx="18" className="fill-[#F59E0B] stroke-[#DC2626]" strokeWidth="16" />
+
+      {/* Live Delivery Waypoint Route & Pulsing Beacon Pin */}
+      {deliveryWp ? (
+        <g className="pointer-events-none">
+          <line
+            x1={playerPos.x}
+            y1={playerPos.y}
+            x2={deliveryWp.wx}
+            y2={deliveryWp.wy}
+            stroke={deliveryWp.phase === "pickup" ? "#F59E0B" : "#10B981"}
+            strokeWidth="42"
+            strokeDasharray="110 80"
+            strokeLinecap="round"
+            opacity="0.78"
+          />
+          <circle
+            cx={deliveryWp.wx}
+            cy={deliveryWp.wy}
+            r="155"
+            fill={deliveryWp.phase === "pickup" ? "#F59E0B" : "#10B981"}
+            opacity="0.32"
+          />
+          <circle
+            cx={deliveryWp.wx}
+            cy={deliveryWp.wy}
+            r="84"
+            fill={deliveryWp.phase === "pickup" ? "#F59E0B" : "#10B981"}
+            stroke="#FFFFFF"
+            strokeWidth="26"
+          />
+        </g>
+      ) : null}
 
       {/* Architectural Labels — Detailed Explore Map Only (Zero Text Soup on Compact Mini-Map) */}
       {detailed ? (

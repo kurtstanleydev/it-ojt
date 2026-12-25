@@ -23,7 +23,11 @@ import {
   applyBuyShopItem,
   applyEquipShopItem,
   applyOpenSupplyCrate,
+  applyPeryaColorBet,
+  buildIslandRecords,
+  extractOwnedDeskUpgrades,
 } from "@/lib/world/progression/world-shop-actions";
+import type { WorldIslandRecords } from "@/lib/world/progression/world-progression";
 import {
   WORLD_SHOP_ITEM_BY_ID,
   type MotoExhaustUpgradeId,
@@ -44,12 +48,15 @@ export const worldGrindPostSchema = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("event"),
       activity: z.enum([
-        "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc", "delivery",
+        "kart", "badminton", "pickleball", "basketball", "boxing", "fps", "uno", "ttt", "gym", "npc", "delivery", "speed_trap",
       ]),
       won: z.boolean(),
       placement: z.number().int().min(1).max(12).optional(),
       performanceBonus: z.number().min(0).max(80).optional(),
       deliveryCombo: z.number().int().min(1).max(99).optional(),
+      speedKph: z.number().min(1).max(320).optional(),
+      kartLapMs: z.number().int().min(5000).max(600_000).optional(),
+      gymScore: z.number().int().min(1).max(100_000).optional(),
     })
     .strict(),
   z
@@ -79,6 +86,13 @@ export const worldGrindPostSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("open_crate"),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("perya_bet"),
+      betColor: z.enum(["red", "blue", "yellow", "green", "white", "pink"]),
+      betPesos: z.union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)]),
     })
     .strict(),
 ]);
@@ -176,6 +190,12 @@ export function parseWorldGrindProfile(
     activeBuff,
     deliveriesCompleted: safeInt(o.deliveriesCompleted, 100_000),
     bestDeliveryCombo: safeInt(o.bestDeliveryCombo, 999),
+    bestSpeedKph: safeInt(o.bestSpeedKph, 320),
+    bestKartLapMs:
+      typeof o.bestKartLapMs === "number" && Number.isFinite(o.bestKartLapMs) && o.bestKartLapMs >= 5000
+        ? Math.min(600_000, Math.floor(o.bestKartLapMs))
+        : null,
+    bestGymScore: safeInt(o.bestGymScore, 100_000),
     updatedAt: typeof o.updatedAt === "string" ? o.updatedAt : new Date().toISOString(),
   };
 
@@ -264,6 +284,11 @@ export async function getWorldGrindLeaderboard(
         totalWins: grind.totalWins,
         bestStreak: grind.bestStreak,
         winStreak: grind.winStreak,
+        bestSpeedKph: grind.bestSpeedKph,
+        bestKartLapMs: grind.bestKartLapMs,
+        bestGymScore: grind.bestGymScore,
+        bestDeliveryCombo: grind.bestDeliveryCombo,
+        deskUpgrades: extractOwnedDeskUpgrades(grind.ownedItemIds),
       };
     }),
   );
@@ -278,7 +303,8 @@ export async function getWorldGrindSnapshot(userId: string, rawUiPrefs: unknown)
     hasTodayManilaShiftLog(userId, todayManila),
   ]);
   const profile = parseWorldGrindProfile(rawUiPrefs, todayManila);
-  return { profile, leaderboard, hasTodayShiftLog, currentUserId: userId };
+  const records = buildIslandRecords(leaderboard);
+  return { profile, leaderboard, records, hasTodayShiftLog, currentUserId: userId };
 }
 
 export async function handleWorldGrindMutation(
@@ -290,6 +316,7 @@ export async function handleWorldGrindMutation(
       ok: true;
       profile: WorldGrindProfile;
       leaderboard: WorldGrindLeaderboardEntry[];
+      records: WorldIslandRecords;
       hasTodayShiftLog: boolean;
       reward?: unknown;
     }
@@ -340,11 +367,17 @@ export async function handleWorldGrindMutation(
     if (!res.ok) return { ok: false, status: 400, error: res.error };
     nextProfile = res.nextProfile;
     reward = res.outcome;
+  } else if (payload.kind === "perya_bet") {
+    const res = applyPeryaColorBet(prev, payload.betColor, payload.betPesos);
+    if (!res.ok) return { ok: false, status: 400, error: res.error };
+    nextProfile = res.nextProfile;
+    reward = res.outcome;
   }
 
   const saved = await persistGrindProfile(userId, rawCurrentPreferences, nextProfile);
   if (!saved.ok) return { ok: false, status: 500, error: saved.error };
 
   const leaderboard = await getWorldGrindLeaderboard(todayManila);
-  return { ok: true, profile: nextProfile, leaderboard, hasTodayShiftLog, reward };
+  const records = buildIslandRecords(leaderboard);
+  return { ok: true, profile: nextProfile, leaderboard, records, hasTodayShiftLog, reward };
 }

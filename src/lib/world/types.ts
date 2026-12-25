@@ -192,6 +192,7 @@ export type WorldZoneId =
   | "pickleball-court"
   | "karting-court"
   | "fps-arena"
+  | "perya"
   | WorldShopZoneId;
 
 export interface WorldMemberSnapshot {
@@ -481,5 +482,6 @@ export type WorldActivePanel =
   | { kind: "jeepney-stop" }
   | { kind: "playroom-uno" }
   | { kind: "playroom-ttt" }
+  | { kind: "perya" }
   | { kind: WorldShopZoneId }
   | null;
