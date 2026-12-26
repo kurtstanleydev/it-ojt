@@ -13,9 +13,33 @@ const TSC_BIN = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
 const ESLINT_BIN = path.join(ROOT, "node_modules", "eslint", "bin", "eslint.js");
 const VITEST_BIN = path.join(ROOT, "node_modules", "vitest", "vitest.mjs");
 
-function runNode(label, scriptPath, args) {
+function killProcessTree(child) {
+  if (!child.pid) return;
+  if (isWin) {
+    try {
+      spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+    } catch {
+      try {
+        child.kill();
+      } catch {}
+    }
+    return;
+  }
+  try {
+    child.kill("SIGTERM");
+  } catch {}
+}
+
+function runNode(label, scriptPath, args, signal) {
   const t0 = performance.now();
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ label, ok: false, aborted: true, code: 1, ms: 0, out: "", err: "" });
+      return;
+    }
     const child = spawn(process.execPath, [scriptPath, ...args], {
       cwd: ROOT,
       shell: false,
@@ -24,6 +48,12 @@ function runNode(label, scriptPath, args) {
     });
     let out = "";
     let err = "";
+    let aborted = false;
+    const onAbort = () => {
+      aborted = true;
+      killProcessTree(child);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout.on("data", (d) => {
       out += d.toString("utf8");
     });
@@ -31,9 +61,11 @@ function runNode(label, scriptPath, args) {
       err += d.toString("utf8");
     });
     child.on("close", (code) => {
+      signal?.removeEventListener("abort", onAbort);
       resolve({
         label,
-        ok: code === 0,
+        ok: !aborted && code === 0,
+        aborted,
         code: code ?? 1,
         ms: Math.round(performance.now() - t0),
         out: out.trim(),
@@ -133,27 +165,43 @@ const lintArgs = [
   "--cache",
   "--cache-location",
   "node_modules/.cache/eslint/",
-  ...(useScopedLint ? lintableChanged : ["--concurrency=auto"]),
+  "--concurrency=2",
+  ...(useScopedLint ? lintableChanged : []),
 ];
 
+const bailArgs = isFast ? ["--bail=1"] : [];
 const testArgs = useScopedTests
-  ? ["related", "--run", "--maxWorkers=50%", "--passWithNoTests", ...srcChanged]
-  : ["run", "--maxWorkers=50%"];
+  ? ["related", "--run", "--maxWorkers=2", "--passWithNoTests", ...bailArgs, ...srcChanged]
+  : ["run", "--maxWorkers=2", ...bailArgs];
 
-const phase1Jobs = [
-  runNode("audit", path.join(ROOT, "scripts", "audit.mjs"), isFast ? ["--no-chunks"] : []),
-  runNode("typecheck", TSC_BIN, ["--noEmit"]),
-  runNode(useScopedLint ? `lint(${lintableChanged.length})` : "lint(all)", ESLINT_BIN, lintArgs),
-  runNode(useScopedTests ? `vitest(related:${srcChanged.length})` : "vitest(all)", VITEST_BIN, testArgs),
-];
+const phase1Controller = new AbortController();
+const runFailFast = (label, scriptPath, args) =>
+  runNode(label, scriptPath, args, phase1Controller.signal).then((res) => {
+    if (!res.ok && !res.aborted && !phase1Controller.signal.aborted) {
+      phase1Controller.abort();
+    }
+    return res;
+  });
 
-const phase1Results = await Promise.all(phase1Jobs);
-const phase1Failed = phase1Results.filter((r) => !r.ok);
+// Stagger Phase 1 into 2 bounded pairs (<=6 V8 threads total on 16 GB / 8-core host)
+const phase1aResults = await Promise.all([
+  runFailFast("audit", path.join(ROOT, "scripts", "audit.mjs"), isFast ? ["--no-chunks"] : []),
+  runFailFast("typecheck", TSC_BIN, ["--noEmit"]),
+]);
+const phase1bResults = phase1Controller.signal.aborted
+  ? []
+  : await Promise.all([
+      runFailFast(useScopedLint ? `lint(${lintableChanged.length})` : "lint(all)", ESLINT_BIN, lintArgs),
+      runFailFast(useScopedTests ? `vitest(related:${srcChanged.length})` : "vitest(all)", VITEST_BIN, testArgs),
+    ]);
+
+const phase1Results = [...phase1aResults, ...phase1bResults];
+const phase1Failed = phase1Results.filter((r) => !r.ok && !r.aborted);
 
 if (phase1Failed.length > 0) {
   for (const res of phase1Failed) printFailure(res);
   const summary = phase1Results
-    .map((r) => `${r.label}:${r.ok ? "ok" : "FAIL"}(${(r.ms / 1000).toFixed(1)}s)`)
+    .map((r) => `${r.label}:${r.ok ? "ok" : r.aborted ? "aborted" : "FAIL"}(${(r.ms / 1000).toFixed(1)}s)`)
     .join(" | ");
   console.error(
     `\nVERIFY_${isShip ? "SHIP" : "FAST"}_FAIL (${((performance.now() - wallStart) / 1000).toFixed(2)}s) — ${summary}`,

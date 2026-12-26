@@ -52,6 +52,8 @@ function parseArgs() {
   let presetTokens = ["quick"];
   let outDir = path.join(CACHE_DIR, "out");
   let makeSheet = true;
+  let useGpu = process.env.VISUAL_VERIFY_GPU === "1";
+  let workers = null;
   for (const arg of argv) {
     if (arg.startsWith("--presets=")) {
       presetTokens = arg.slice("--presets=".length).split(",").map((s) => s.trim()).filter(Boolean);
@@ -59,6 +61,16 @@ function parseArgs() {
       outDir = path.resolve(ROOT, arg.slice("--out=".length));
     } else if (arg === "--no-sheet") {
       makeSheet = false;
+    } else if (arg === "--gpu") {
+      useGpu = true;
+    } else if (arg === "--swiftshader") {
+      useGpu = false;
+    } else if (arg.startsWith("--workers=")) {
+      const parsed = Number.parseInt(arg.slice("--workers=".length), 10);
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        throw new Error(`Invalid --workers value "${arg}". Must be a positive integer.`);
+      }
+      workers = Math.min(4, parsed);
     }
   }
   const resolved = [];
@@ -74,7 +86,7 @@ function parseArgs() {
       resolved.push(id);
     }
   }
-  return { presets: resolved, outDir, makeSheet };
+  return { presets: resolved, outDir, makeSheet, useGpu, workers: workers ?? (useGpu ? 2 : 1) };
 }
 
 function findBrowserExecutable() {
@@ -322,7 +334,7 @@ async function analyzeScreenshotsAndBuildSheets(browser, results, outDir, makeSh
 }
 
 const t0 = performance.now();
-const { presets, outDir, makeSheet } = parseArgs();
+const { presets, outDir, makeSheet, useGpu, workers } = parseArgs();
 fs.mkdirSync(outDir, { recursive: true });
 
 const [cssContent, bundleJs] = await Promise.all([compileCssCached(), bundleHarness()]);
@@ -359,16 +371,20 @@ const server = http.createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
+const glArgs = useGpu
+  ? ["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--no-sandbox"]
+  : [
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+      "--ignore-gpu-blocklist",
+      "--no-sandbox",
+    ];
+
 const browser = await chromium.launch({
   executablePath: findBrowserExecutable(),
   headless: true,
-  args: [
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--ignore-gpu-blocklist",
-    "--no-sandbox",
-  ],
+  args: glArgs,
 });
 
 const pools = new Map();
@@ -389,7 +405,7 @@ const hardErrors = [];
 
 try {
   const poolList = [...pools.values()];
-  const maxPoolConcurrency = 2;
+  const maxPoolConcurrency = workers;
   let cursor = 0;
 
   async function runWorker() {

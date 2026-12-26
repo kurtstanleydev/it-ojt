@@ -30,15 +30,15 @@ Private, mobile-first Next.js workspace on **Vercel (`sin1`)** + **Netlify** mir
 ## 4. Fast Verification, Tooling & Auto-Ship Workflow
 
 - **Execution & Token Discipline:** Prefer surgical localized diffs over full rewrites; for ambiguous multi-file layout/UI/architecture changes (never trivial 1–3 file fixes), align on a concrete before/after visual (`html_render`) or change table first. Subtract/consolidate clutter before adding new elements. Test structural invariants derived from single-source anchors rather than brittle hardcoded counts/coords. Run cheapest targeted checks first (`vitest <file>` -> `verify:fast` -> `verify:visual` -> `verify:ship`), and use a fresh thread or `/compact` per shipped epic.
-- **Fast Iteration Gate (parallel `audit` + `tsc` + scoped `eslint` + related `vitest`):**
+- **Fast Iteration Gate (staggered `audit` + `tsc`, then scoped `eslint --concurrency=2` + related `vitest --maxWorkers=2`):**
   ```powershell
   npm run verify:fast
   ```
-- **Visual WebGL2 + DOM HUD Verification (cached CSS, parallel pools, auto-assertions, contact sheets):**
+- **Visual WebGL2 + DOM HUD Verification (cached CSS, `--workers=1` default on SwiftShader or `--gpu` for D3D11 ANGLE, auto-assertions, contact sheets):**
   ```powershell
-  npm run verify:visual -- --presets=quick   # or badm | kart | island | potato | all | zone:<id>
+  npm run verify:visual -- --presets=quick   # or badm | kart | island | potato | all | zone:<id> [--workers=1] [--gpu]
   ```
-- **Pre-Push Release Gate (parallel full `audit` + `tsc` + `eslint` + `vitest` -> `next build` -> chunk leak audit):**
+- **Pre-Push Release Gate (reserve strictly for pre-commit / final verification — staggered full `audit` + `tsc` + `eslint` + `vitest` -> `next build` -> chunk leak audit):**
   ```powershell
   npm run map; if ($LASTEXITCODE -eq 0) { npm run verify:ship }
   ```
