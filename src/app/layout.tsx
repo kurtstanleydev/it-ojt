@@ -2,10 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AuthTransitionOverlay } from "@/components/auth/auth-transition-overlay";
+import { AppIntroOverlay } from "@/components/layout/app-intro-overlay";
 import { ServiceWorkerRegister } from "@/components/layout/sw-register";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { Toaster } from "@/components/ui/toaster";
+import { APP_INTRO_BOOTSTRAP_SCRIPT } from "@/lib/ui/app-intro";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -67,22 +69,29 @@ export default function RootLayout({ children }: RootLayoutProps) {
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
-      {supabaseOrigin ? (
-        <head>
-          <link
-            rel="preconnect"
-            href={supabaseOrigin}
-            crossOrigin="anonymous"
-          />
-          <link rel="dns-prefetch" href={supabaseOrigin} />
-        </head>
-      ) : null}
+      <head>
+        <script
+          id="app-intro-bootstrap"
+          dangerouslySetInnerHTML={{ __html: APP_INTRO_BOOTSTRAP_SCRIPT }}
+        />
+        {supabaseOrigin ? (
+          <>
+            <link
+              rel="preconnect"
+              href={supabaseOrigin}
+              crossOrigin="anonymous"
+            />
+            <link rel="dns-prefetch" href={supabaseOrigin} />
+          </>
+        ) : null}
+      </head>
       <body className="min-h-dvh bg-background text-foreground antialiased selection:bg-primary/15 selection:text-foreground">
         <ThemeProvider>
           {children}
           <Toaster />
           <ConfirmDialogHost />
           <AuthTransitionOverlay />
+          <AppIntroOverlay />
           <ServiceWorkerRegister />
         </ThemeProvider>
       </body>

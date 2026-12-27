@@ -1586,3 +1586,277 @@
     animation: none;
   }
 }
+
+/* Unskippable app-open splash intro (Frame-0 pre-paint + GPU compositor-only) */
+html[data-app-intro="active"],
+html[data-app-intro="active"] body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+.app-intro-overlay {
+  display: none;
+}
+
+html[data-app-intro="active"] .app-intro-overlay,
+html[data-app-intro="exiting"] .app-intro-overlay {
+  display: flex;
+}
+
+html[data-app-intro="exiting"] .app-intro-overlay {
+  opacity: 0;
+  transform: scale(1.014);
+  pointer-events: none;
+  transition:
+    opacity 420ms var(--ease-drawer),
+    transform 420ms var(--ease-drawer);
+}
+
+html[data-app-intro="exiting"] .app-intro-stage {
+  opacity: 0;
+  transform: translate3d(0, -10px, 0) scale(0.985);
+  filter: blur(3px);
+  transition:
+    opacity 260ms var(--ease-out),
+    transform 280ms var(--ease-out),
+    filter 260ms ease;
+}
+
+.app-intro-axis-h {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--border-hairline) 28%,
+    var(--border-hairline) 72%,
+    transparent 100%
+  );
+  opacity: 0.45;
+}
+
+.app-intro-axis-v {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--border-hairline) 28%,
+    var(--border-hairline) 72%,
+    transparent 100%
+  );
+  opacity: 0.45;
+}
+
+@keyframes app-intro-reticle-in {
+  0% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes app-intro-frame-lock {
+  0% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes app-intro-tile-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes app-intro-bracket-tl {
+  0% {
+    opacity: 0;
+    transform: translate3d(-22px, -22px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes app-intro-bracket-br {
+  0% {
+    opacity: 0;
+    transform: translate3d(22px, 22px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes app-intro-lens-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes app-intro-pulse-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  18% {
+    opacity: 0.44;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+@keyframes app-intro-sheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-40%, 0, 0) skewX(-12deg);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(380%, 0, 0) skewX(-12deg);
+  }
+}
+
+@keyframes app-intro-mask-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 108%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes app-intro-track-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes app-intro-track-fill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.app-intro-reticle {
+  animation: app-intro-reticle-in 2150ms var(--ease-out) both;
+}
+
+.app-intro-frame {
+  animation: app-intro-frame-lock 520ms var(--ease-out) 40ms both;
+}
+
+.app-intro-tile {
+  animation: app-intro-tile-in 440ms var(--ease-out) 40ms both;
+}
+
+.app-intro-bracket-tl {
+  animation: app-intro-bracket-tl 480ms var(--ease-out) 120ms both;
+}
+
+.app-intro-bracket-br {
+  animation: app-intro-bracket-br 480ms var(--ease-out) 120ms both;
+}
+
+.app-intro-lens {
+  animation: app-intro-lens-bloom 380ms var(--ease-out) 340ms both;
+}
+
+.app-intro-pulse {
+  animation: app-intro-pulse-ring 620ms var(--ease-out) 540ms both;
+}
+
+.app-intro-sheen {
+  animation: app-intro-sheen 540ms var(--ease-out) 1180ms both;
+}
+
+.app-intro-title {
+  animation: app-intro-mask-rise 420ms var(--ease-out) 560ms both;
+}
+
+.app-intro-subtitle {
+  animation: app-intro-mask-rise 420ms var(--ease-out) 640ms both;
+}
+
+.app-intro-track-shell {
+  animation: app-intro-track-in 260ms var(--ease-out) 360ms both;
+}
+
+.app-intro-track-fill {
+  transform-origin: left center;
+  animation: app-intro-track-fill 1760ms cubic-bezier(0.22, 0.82, 0.36, 1) 380ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-intro-reticle,
+  .app-intro-frame,
+  .app-intro-tile,
+  .app-intro-bracket-tl,
+  .app-intro-bracket-br,
+  .app-intro-lens,
+  .app-intro-pulse,
+  .app-intro-sheen,
+  .app-intro-title,
+  .app-intro-subtitle,
+  .app-intro-track-shell {
+    animation: app-intro-track-in 220ms ease both;
+  }
+
+  .app-intro-pulse,
+  .app-intro-sheen {
+    opacity: 0;
+    animation: none;
+  }
+
+  .app-intro-track-fill {
+    animation: app-intro-track-fill 1760ms linear 300ms both;
+  }
+
+  html[data-app-intro="exiting"] .app-intro-overlay {
+    transform: none;
+    transition: opacity 300ms ease;
+  }
+
+  html[data-app-intro="exiting"] .app-intro-stage {
+    transform: none;
+    filter: none;
+    transition: opacity 220ms ease;
+  }
+}

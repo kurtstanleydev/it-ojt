@@ -45,7 +45,12 @@ export function WorkspaceTourHost({
     let timerId = 0;
 
     const tryAutoOpen = () => {
-      if (document.querySelector('[data-auth-transition="active"]')) {
+      const introState = document.documentElement.dataset.appIntro;
+      if (
+        introState === "active" ||
+        introState === "exiting" ||
+        document.querySelector('[data-auth-transition="active"]')
+      ) {
         timerId = window.setTimeout(tryAutoOpen, 250);
         return;
       }
