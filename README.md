@@ -4,114 +4,96 @@
 
 <h1>IT OJT Workspace &amp; 3D Philippine Island</h1>
 
-<p><strong>A private mobile-first practicum documentation platform paired with a lazy-loaded multiplayer Three.js Philippine city.</strong></p>
+<p><em>Quiet Swiss practicum documentation from 8 AM to 5 PM. A multiplayer Three.js Philippine streetscape the second you clock out.</em></p>
 
 <p>
-  <a href="https://it-ojt.vercel.app"><strong>Live App</strong></a>
+  <a href="https://it-ojt.vercel.app"><strong>Launch Workspace</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="#part-i--ojt-documentation-workspace">Workspace Modules</a>
+  <a href="#0800-am--the-ojt-workspace">The Day Shift</a>
   &nbsp;&middot;&nbsp;
-  <a href="#part-ii--world-multiplayer-3d-philippine-island">3D Island</a>
+  <a href="#0501-pm--welcome-to-the-island-world">The 3D Island</a>
   &nbsp;&middot;&nbsp;
-  <a href="#architecture--security">Architecture</a>
+  <a href="#architecture--invariants">Architecture</a>
   &nbsp;&middot;&nbsp;
-  <a href="#development--verification">Verification</a>
+  <a href="#run--verify">Verify &amp; Run</a>
 </p>
 
 </div>
 
 ---
 
-`it-ojt` solves two real internship problems in one fast PWA: keeping daily practicum logs, photo proofs, and DTR reports airtight for school supervisors — and giving the intern team a shared multiplayer 3D island to unwind between shifts.
+Internships usually mean chasing teammates for shift photos in group chats, wrestling with DTR spreadsheets at 11 PM, and having nowhere fun to hang out as a cohort. **`it-ojt`** packs both halves into a single **Next.js 16 + Supabase + Three.js** PWA — keeping the 3D engine completely lazy-loaded so the daily logbook stays razor-fast.
 
-## Part I — OJT Documentation Workspace
+## 08:00 AM — The OJT Workspace
 
-Built with a quiet Swiss aesthetic (light/dark + 5 accent themes, `Plus Jakarta Sans`, `JetBrains Mono` tabular numerals) and strict **`Asia/Manila` (`UTC+08:00`)** date/hour invariants so serverless UTC timestamps never misfile a shift.
+Engineered with a calm Swiss-grid UI (light/dark + 5 accent presets, `Plus Jakarta Sans`, `JetBrains Mono` tabular numerals) and strict **`Asia/Manila` (`UTC+08:00`)** date math so serverless UTC servers never misfile a shift across midnight.
 
-| Route | Purpose |
+| Route | What Happens Here |
 | :--- | :--- |
-| `/` & `/day/[date]` | Daily shift logs, rendered-hours progress bar, shift timeline, manual override + one-tap recalculate, and teammate log snapshots |
-| `/upload` | Direct-to-storage WebP batch photo uploads (client-side `@jsquash/webp` compression + EXIF capture parsing via `exifr`, concurrency-bounded signed PUTs) |
-| `/review` | Admin photo approval queue with inspector pane, bulk actions, rejection sheet, and undo toast |
-| `/feed` | Isolated internal team feed with media grids, reaction trays, threaded comments, and live online presence |
-| `/reports` | Printable DTR & narrative report studio, weekly reflection editor, OJT PDF document vault, and client-side ZIP bundle export (`fflate`) |
-| `/share/[token]` | Read-only, revocable supervisor links displaying DTR tables and approved galleries with zero `anon` database policies |
-| `/settings` & `/profile/[id]` | Invite-code rotation, role/module access controls, workspace announcements, storage pruning, and team progress tracking |
+| `/` & `/day/[date]` | Daily shift logs, rendered-hours progress bar, shift timeline, manual hour override with 1-tap recalculate, and teammate daily snapshots |
+| `/upload` | Client-side WebP compression (`@jsquash/webp`) + EXIF timestamp extraction (`exifr`) + direct-to-bucket signed PUT uploads (concurrency 3) |
+| `/review` | Admin photo approval gate with side-by-side inspector, bulk approve/reject, rejection reason sheet, and undo toast |
+| `/feed` | Private team feed with media grids, reaction trays, threaded comments, and live online presence |
+| `/reports` | Printable DTR & weekly narrative studio, OJT PDF vault, and client-side ZIP export (`fflate`) |
+| `/share/[token]` | Revocable read-only links for school supervisors — zero `anon` database policies |
+| `/settings` | Invite-code rotation, per-member module toggles, workspace announcements, and feed storage pruning |
 
-## Part II — `/world` Multiplayer 3D Philippine Island
+## 05:01 PM — Welcome to the Island (`/world`)
 
-Dynamically imported (`three ^0.187.0`) so zero 3D bytes ever bloat the core documentation routes. Runs a `210m x 145m` Philippine streetscape with silent GPU tier detection (`potato | eco | balanced | high`) and zero-GC physics loops:
+Hit `/world` and the app dynamically imports a `210m x 145m` multiplayer Philippine city built in **Three.js (`^0.187.0`)** with zero-GC physics loops and silent 4-tier GPU scaling:
 
-- **OJT Studio & Districts** — Customizable intern desks, corkboard, standup hub, server room, pantry, playroom (UNO & Tic-Tac-Toe), and four enterable Filipino-inspired landmarks: **Jabili**, **Starsbak** (with Damo Matcha), **Seven Evelyn**, and **Moby Gym** (with Boxing Ring).
-- **Vehicles & Streetscape** — 5 PH motorcycles + TODA tricycles (TFT speedometer, lean-driven physics, Bomba rev-bombing, Web Audio `AudioWorklet` synth), multi-skin **BAYAN** Jeepneys, Torbetet, Ilocos Empanada, and a roaming Malunggay Pandesal vendor with spatial jingle.
-- **Competitive Mini-Games** — **Karting GP** across 6 circuits with 14 superpower karts, `1v1–3v3` & Kuroko **Basketball**, **Racket Rivals Badminton**, **Pickleball**, **Perya Color Game**, and **Express Delivery Hustle** with 3D beacons and speed cameras.
-- **Island Grind Progression** — Persistent Pesos wallet, Street Rep, win streaks, daily bounties, prestige shop, supply crates, food buffs, and an FPS & island leaderboard (`/api/world/progression`, `/api/world/fps-leaderboard`).
+```text
+  THE ISLAND POCKET GUIDE (210m × 145m · Multiplayer Realtime)
+  ──────────────────────────────────────────────────────────────────────────
+  EAT & HANG OUT  │ OJT Studio (custom desks, corkboard, UNO & Tic-Tac-Toe)
+                  │ Enterable Jabili, Starsbak (Damo Matcha), Seven Evelyn
+                  │ Torbetet, Ilocos Empanada & roaming Malunggay Pandesal
+  ────────────────┼─────────────────────────────────────────────────────────
+  RIDE & RACE     │ 5 PH Motorcycles + TODA Tricycles (TFT speedo, lean
+                  │ physics, Bomba rev-bombing & AudioWorklet engine synth)
+                  │ Multi-skin BAYAN Jeepneys · Karting GP (6 circuits,
+                  │ 14 karts with unique superpowers & chassis-tinted VFX)
+  ────────────────┼─────────────────────────────────────────────────────────
+  SETTLE SCORES   │ Moby Gym + Boxing Ring · 1v1–3v3 & Kuroko Basketball
+                  │ Racket Rivals Badminton · Pickleball · Perya Color Game
+                  │ Express Delivery Hustle (3D beacons & speed cameras)
+  ────────────────┼─────────────────────────────────────────────────────────
+  ISLAND GRIND    │ Pesos wallet · Street Rep · Win Streaks · Daily Bounties
+                  │ Prestige Shop · Supply Crates · Food Buffs · Leaderboards
+```
 
-## Architecture & Security
+**4-Tier Graphics Pact:** `potato` (30 FPS survival mode, zero blur/shadows) &rarr; `eco` &rarr; `balanced` &rarr; `high` (full `AgXToneMapping`, layered glows, spring motion, and 3D VFX) — verified automatically via headless Playwright WebGL2 contact sheets (`npm run verify:visual`).
+
+## Architecture & Invariants
 
 ```mermaid
 flowchart LR
-  Client["Next.js 16 PWA<br/>(React 19 + Tailwind v4)"]
-  World["/world Lazy Chunk<br/>(Three.js + AudioWorklet + Realtime)"]
-  Proxy["src/proxy.ts<br/>(Session & Route Guards)"]
-  API["App Router API<br/>(<=60 LOC handlers + Zod)"]
-  DB[("Supabase PostgreSQL<br/>(Strict RLS, Zero Anon)")]
-  Storage[("Private Buckets<br/>ojt-photos · ojt-docs")]
-
-  Client --> Proxy --> API
-  Client -. dynamic import .-> World
-  API --> DB
-  API -->|Signed PUT / 3600s Signed GET| Storage
-  World <-->|Presence & Broadcast| DB
+  PWA["Next.js 16 + React 19 PWA<br/>(Vercel sin1)"] --> Proxy["src/proxy.ts<br/>Session & Route Guards"]
+  PWA -. lazy dynamic import .-> Three["/world Three.js 0.187<br/>Static Batching · InstancedMesh · AudioWorklet"]
+  Proxy --> API["App Router API<br/>(<=60 LOC handlers + Zod)"]
+  API --> DB[("Supabase PostgreSQL<br/>Zero-Recursion RLS · Zero Anon")]
+  API -->|Signed PUT / 3600s Signed GET| Storage[("Private Buckets<br/>ojt-photos · ojt-docs")]
+  Three <-->|Realtime Presence & Broadcast| DB
 ```
 
-- **Zero-Recursion RLS & Invite Gate:** Membership is enforced via `POST /api/auth/verify-invite` and `private.is_workspace_member()` / `private.is_workspace_admin()` database helpers. `profiles.role` is immutable to non-service clients, and private media is served exclusively through short-lived signed URLs.
-- **Egress & Bundle Discipline:** Thumb-first SSR (`480px`), lazy full-res signing (`1920px`) on lightbox open, zero `zod` in client bundles, and a daily Vercel Cron job (`/api/cron/cleanup-orphans`) to sweep orphaned uploads.
-- **Performance Guardrails for 3D:** Static geometry batching (`optimizeStaticSubtree()`), `InstancedMesh` frustum culling, `shadowMap.autoUpdate = false` with 12m dynamic rebake, and automated Playwright WebGL2 contact-sheet visual verification.
+- **Security:** Invite-code gate (`/api/auth/verify-invite`), `server-only` guards enforced by `npm run audit`, immutable `profiles.role`, constant-time secret checks, and daily orphan cleanup cron (`/api/cron/cleanup-orphans`).
+- **Egress Hygiene:** Thumb-first SSR (`480px`), lazy full-resolution signing (`1920px`) on lightbox open, zero `zod` in client chunks, and strict `< 500 LOC` file caps.
 
-## Stack
-
-| Category | Packages |
-| :--- | :--- |
-| **Core** | Next.js `16.5.1`, React `19.3.1`, TypeScript `5.8`, Tailwind CSS `4.3` |
-| **Backend & Auth** | `@supabase/ssr`, `@supabase/supabase-js`, PostgreSQL RLS, `zod`, `server-only` |
-| **Media & Export** | `@jsquash/webp`, `exifr`, `fflate`, Service Worker (`public/sw.js`) |
-| **3D Engine** | `three ^0.187.0` (dynamically imported) |
-| **Testing & QA** | Vitest `5.1`, Playwright Core (WebGL2 visual harness), ESLint 9 |
-
-## Development & Verification
-
-### Setup
+## Run & Verify
 
 ```bash
 git clone https://github.com/kurtstanleydev/it-ojt.git
 cd it-ojt
 npm install
-cp .env.example .env.local
+cp .env.example .env.local   # Add Supabase URL/keys, CRON_SECRET & invite bootstrap code
+npm run dev
 ```
-
-Configure the environment variables in `.env.local`:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-
-# Server-only (never expose with NEXT_PUBLIC_)
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-SUPABASE_STORAGE_BUCKET=ojt-photos
-CRON_SECRET=long-random-secret
-WORKSPACE_INVITE_BOOTSTRAP_CODE=initial-invite-code
-```
-
-### Scripts
 
 ```bash
-npm run dev             # Launch Next.js dev server
-npm run verify:fast     # Staggered audit + typecheck + scoped eslint & vitest
+npm run verify:fast     # Staggered audit + tsc + scoped eslint & vitest
 npm run verify:visual   # Playwright WebGL2 + DOM HUD contact-sheet assertions
-npm run map             # Regenerate docs/world-map.md from 3D world sources
+npm run map             # Auto-generate docs/world-map.md from 3D sources
 npm run verify:ship     # Full release gate: audit, tsc, eslint, vitest, next build
 ```
 
-See [`docs/schema-reference.md`](docs/schema-reference.md) and [`docs/world-invariants.md`](docs/world-invariants.md) for deep technical documentation.
+Deep references: [`docs/schema-reference.md`](docs/schema-reference.md) · [`docs/world-invariants.md`](docs/world-invariants.md)
