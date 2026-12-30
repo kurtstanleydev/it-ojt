@@ -1,10 +1,6 @@
 <div align="center">
 
-<img src="public/images/world-arrival-island.webp" alt="IT OJT 3D Philippine Island World" width="220" />
-
-<h1>IT OJT Workspace &amp; 3D Philippine Island</h1>
-
-<p><em>Quiet Swiss practicum documentation from 8 AM to 5 PM. A multiplayer Three.js Philippine streetscape the second you clock out.</em></p>
+<img src=".github/readme-banner.svg" alt="IT OJT — 08:00 AM Practicum Workspace / 05:01 PM 3D Philippine Island" width="100%" />
 
 <p>
   <a href="https://it-ojt.vercel.app"><strong>Launch Workspace</strong></a>
