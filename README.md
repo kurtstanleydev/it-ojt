@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/images/world-arrival-island.webp" alt="IT OJT 3D Philippine Island World" width="840" />
+<img src="public/images/world-arrival-island.webp" alt="IT OJT 3D Philippine Island World" width="220" />
 
 <h1>IT OJT Workspace &amp; 3D Philippine Island</h1>
 
